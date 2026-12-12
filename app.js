@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.88.4';
+const APP_VERSION = '4.88.5';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -6251,7 +6251,7 @@ const renderDashboard = () => {
     const monthName0 = now.toLocaleDateString('en-US', { month: 'long' });
     const change = monthChange();
     $('dash-balance-sub').textContent = (Math.abs(change) >= 0.005 || s.income > 0 || s.spent > 0
-        ? `${change >= 0 ? '+' : '−'}${formatCompact(Math.abs(change), cur)} in ${monthName0}${s.income > 0 ? ` · ${Math.max(0, Math.round((s.net / s.income) * 100))}% of income left` : ''}`
+        ? `${change >= 0 ? '+' : '−'}${formatCompact(Math.abs(change), cur)} in ${monthName0}${s.income > 0 ? (s.net < 0 ? ` · spent ${formatCompact(-s.net, cur)} more than came in` : ` · ${Math.round((s.net / s.income) * 100)}% of income left`) : ''}`
         : `Nothing in or out yet in ${monthName0}`) + comingNote;
     if (hideIt) $('dash-balance-sub').textContent = acc ? 'Balance hidden · tap the eye to show it' : 'Total hidden · tap the eye to show it';
     setMoney($('dash-income'), s.income, cur, 12);
@@ -6348,8 +6348,9 @@ window.addEventListener('resize', () => { clearTimeout(deskFitTimer); deskFitTim
 let deskRange = (() => { try { return localStorage.getItem('VELA_DESK_RANGE') === 'months' ? 'months' : 'days'; } catch (e) { return 'days'; } })();
 const deskArrow = () => `<svg class="ic dk-arrow" aria-hidden="true"><use href="#i-arrow-up"/></svg>`;
 const deskSegs = (pct, n = 10, over = false) => {
-    const on = over ? n : pct > 0 ? Math.max(1, Math.min(n, Math.round((pct / 100) * n))) : 0; // any spending shows at least one
-    return Array.from({ length: n }, (_, i) => `<i class="${i < on ? (over ? 'on over' : 'on') : ''}" style="--i:${i}"></i>`).join('');
+    // over: pct is how much of the spending the income covered; those pieces are white, the rest (spent beyond income) pink.
+    const on = over ? Math.max(0, Math.min(n - 1, Math.round((pct / 100) * n))) : pct > 0 ? Math.max(1, Math.min(n, Math.round((pct / 100) * n))) : 0; // any spending shows at least one
+    return Array.from({ length: n }, (_, i) => `<i class="${over ? (i < on ? 'on' : 'on over') : i < on ? 'on' : ''}" style="--i:${i}"></i>`).join('');
 };
 const deskNiceMax = (v) => {
     if (!(v > 0)) return 1;
@@ -6511,8 +6512,10 @@ const renderDesk = () => {
     if (hid) showHidden($('dk-bal'), cur); else countUp($('dk-bal'), viewBalance(), cur);
     $('dk-bal').classList.toggle('is-negative', !hid && viewBalance() < -0.004);
     const leftPct = s.income > 0 ? Math.max(0, Math.min(100, (s.net / s.income) * 100)) : 0;
-    $('dk-bal-tag').textContent = s.income > 0 ? (s.net < 0 ? 'Spent more than came in' : `${Math.round(leftPct)}% of income left`) : s.spent > 0 ? 'No income yet this month' : 'Nothing in or out yet';
-    $('dk-bal-segs').innerHTML = deskSegs(leftPct, 10, s.income > 0 && s.net < 0); // over: all pieces in a warning colour
+    const overspent = s.income > 0 && s.net < 0;
+    $('dk-bal-tag').textContent = s.income > 0 ? (overspent ? `Spent ${formatCompact(-s.net, cur)} more than came in` : `${Math.round(leftPct)}% of income left`) : s.spent > 0 ? 'No income yet this month' : 'Nothing in or out yet';
+    // Overspent: white pieces = the part of spending your income covered, pink = spent beyond income.
+    $('dk-bal-segs').innerHTML = overspent ? deskSegs((s.income / s.spent) * 100, 10, true) : deskSegs(leftPct, 10);
     $('dk-bal-segs').hidden = !(s.income > 0);
     $('dk-bal-foot').innerHTML = `In <strong>${escapeHtml(formatCompact(s.income, cur))}</strong> · out <strong>${escapeHtml(formatCompact(s.spent, cur))}</strong> this month`;
 
@@ -7222,9 +7225,9 @@ const renderBubbles = (entries, total) => {
     const top = entries.slice(0, BUBBLE_SLOTS.length);
     const first = top.length ? top[0][1] : 0;
     // Size follows spending (area), and the circles are packed snugly around the biggest one.
-    const sizes = top.map(([, v]) => Math.max(0.2, 0.44 * Math.sqrt(first > 0 ? v / first : 0)));
+    const sizes = top.map(([, v]) => Math.max(0.23, 0.42 * Math.sqrt(first > 0 ? v / first : 0)));
     const placed = [];
-    const gap = 0.022;
+    const gap = 0.05; // room for the share rings
     sizes.forEach((d, i) => {
         const r = d / 2;
         if (!i) { placed.push({ x: 0, y: 0, r }); return; }

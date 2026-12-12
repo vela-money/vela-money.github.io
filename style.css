@@ -6980,7 +6980,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 /* Money bar on Home: spent more than came in fills every piece in a warning colour instead of showing all empty */
 @media (min-width: 960px) {
     .dk-segs i.on.over { background: #ff5c8a; }
-    .dk-hl .dk-segs i.on.over { background: #ffd0dc; box-shadow: inset 0 0 0 2px #ff5c8a; }
+    .dk-hl .dk-segs i.on.over { background: #ff4f86; box-shadow: 0 0 12px -2px rgba(255, 79, 134, 0.7); }
 }
 @media (min-width: 960px) {
     .appbar .appbar-titles { flex-direction: row; align-items: center; gap: 10px; }
@@ -7022,50 +7022,6 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .lock-forgot-btns .btn { min-height: 50px; }
 @media (prefers-reduced-motion: reduce) { .lock-forgot, .lock-forgot-card { transition: none; } }
 
-/* Phone menu bar (4.88.4): five equal tabs and ONE glass pill that slides to the open tab.
-   Only transform and opacity move, so it stays smooth; each tab no longer has its own bubble. */
-@media (max-width: 959px) {
-    body { --tab-i: 0; }
-    body[data-view="activity"] { --tab-i: 1; }
-    body[data-view="plan"] { --tab-i: 2; }
-    body[data-view="analytics"] { --tab-i: 3; }
-    body[data-view="settings"] { --tab-i: 4; }
-    .tabbar.tabbar { gap: 0 !important; padding: 6px !important; height: 66px; justify-content: stretch; isolation: isolate; contain: layout paint; }
-    .tabbar .tab-glass {
-        position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5);
-        border-radius: 999px; pointer-events: none; will-change: transform;
-        transform: translate3d(calc(var(--tab-i) * 100%), 0, 0);
-        transition: transform 0.5s cubic-bezier(0.32, 1.25, 0.5, 1);
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1));
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -8px 16px -10px rgba(var(--primary-hi-rgb), 0.55), 0 8px 22px -10px rgba(var(--primary-hi-rgb), 0.75);
-    }
-    html[data-theme="light"] .tabbar .tab-glass { background: linear-gradient(180deg, #2a2833, #131218); border-color: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(19, 18, 24, 0.6); }
-    html .tabbar .tab, html .tabbar .tab.active, html[data-theme] .tabbar .tab, html[data-theme] .tabbar .tab.active {
-        position: relative; z-index: 1; flex: 1 1 0 !important; max-width: none !important; min-width: 0; height: 54px; padding: 0 !important;
-        display: flex; flex-direction: column !important; align-items: center; justify-content: center; gap: 1px !important;
-        background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible;
-        font-size: 10.5px !important; font-weight: 600; letter-spacing: 0.01em;
-        transition: color 0.3s ease, transform 0.15s ease;
-    }
-    .tabbar .tab { color: rgba(255, 255, 255, 0.6) !important; }
-    .tabbar .tab.active { color: #fff !important; }
-    html[data-theme="light"] .tabbar .tab { color: rgba(19, 18, 24, 0.55) !important; }
-    html[data-theme="light"] .tabbar .tab.active { color: #fff !important; }
-    .tabbar .tab-icon { width: 28px !important; height: 26px !important; transition: transform 0.45s cubic-bezier(0.32, 1.25, 0.5, 1); animation: none !important; }
-    .tabbar .tab .ic { width: 22px !important; height: 22px !important; }
-    .tabbar .tab-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; opacity: 0.75; transition: opacity 0.3s ease; }
-    .tabbar .tab.active .tab-label { opacity: 1; }
-    .tabbar .tab.active .tab-icon { transform: translateY(-1px) scale(1.06); }
-    .tabbar .tab:active { transform: scale(0.92); }
-}
-@media (max-width: 359.98px) {
-    .tabbar .tab, .tabbar .tab.active { font-size: 9.5px !important; height: 48px; }
-    .tabbar.tabbar { height: 60px; }
-}
-@media (max-width: 299.98px) { .tabbar .tab-label { display: none; } }
-@media (max-width: 959px) and (prefers-reduced-motion: reduce) { .tabbar .tab-glass, .tabbar .tab-icon { transition: none; } }
-
 /* "Report saved" card: saving animation, then a tick, then Share / Done */
 .file-card-wrap { position: fixed; inset: 0; z-index: 950; display: grid; place-items: end center; padding: 16px 16px calc(var(--safe-bottom, 0px) + 16px); background: rgba(6, 5, 14, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity 0.28s ease; }
 .file-card-wrap[hidden] { display: none; }
@@ -7101,24 +7057,90 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 @keyframes fileUp { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .file-card-wrap, .file-card, .file-tick, .file-doc { transition: none; animation: none !important; } .file-ring { animation: none; } }
 
-/* Insights bubbles (4.88.4): glossy spheres in each category's colour, sized by spending, packed snugly.
-   A thin white ring around each shows its share. */
+/* Insights bubbles (4.88.5): glass bubbles. Tinted see-through glass inside, a ring in the category's colour
+   that shows its share, a bright rim and a soft glow. Sized by spending and packed neatly. */
 .bubbles .bubble, .bubbles .bubble.is-top {
-    background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--c, #8b5cf6) 70%, #fff 30%) 0%, color-mix(in srgb, var(--c, #8b5cf6) 85%, #1a0830) 45%, color-mix(in srgb, var(--c, #8b5cf6) 50%, #0c0416) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.28), inset 0 -12px 24px rgba(0, 0, 0, 0.28), 0 16px 32px -16px var(--c, #000);
-    overflow: visible; gap: 1px;
-    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+    --bc: color-mix(in oklch, var(--c, #8b5cf6) 62%, rgb(var(--primary-rgb))); /* the category colour, tuned to your Vela colour */
+    background: radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--bc) 45%, transparent), transparent 70%),
+                radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.22), transparent 42%),
+                color-mix(in srgb, var(--bc) 16%, rgba(20, 12, 40, 0.42));
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    -webkit-backdrop-filter: blur(10px) saturate(150%); backdrop-filter: blur(10px) saturate(150%);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), inset 0 -14px 26px -12px color-mix(in srgb, var(--bc) 70%, transparent),
+                0 0 34px -10px var(--bc), 0 18px 34px -20px rgba(0, 0, 0, 0.7);
+    overflow: visible; gap: 1px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
 }
 .bubbles .bubble::before, .bubbles .bubble.is-top::before {
-    content: ''; position: absolute; inset: -6px; z-index: -1; border-radius: 50%;
-    background: conic-gradient(rgba(255, 255, 255, 0.95) calc(var(--share) * 1%), rgba(255, 255, 255, 0.14) 0);
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    content: ''; position: absolute; inset: -7px; z-index: -1; border-radius: 50%;
+    background: conic-gradient(from -90deg, var(--bc) calc(var(--share) * 1%), rgba(255, 255, 255, 0.1) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+    filter: drop-shadow(0 0 6px var(--bc));
 }
-.bubbles .bubble::after { content: ''; position: absolute; left: 18%; top: 9%; width: 38%; height: 20%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.45), transparent); pointer-events: none; }
+.bubbles .bubble::after { content: ''; position: absolute; left: 20%; top: 8%; width: 42%; height: 18%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.4), transparent); pointer-events: none; }
+.bubbles .bubble .ic { color: color-mix(in srgb, var(--bc) 45%, #fff); }
 .bubbles .bubble-pct { font-weight: 800; }
 .bubbles .bubble.is-top .bubble-pct { font-size: clamp(14px, calc(var(--d) * 100cqw * 0.17), 26px); }
 .bubbles .bubble.is-top .bubble-name { font-size: clamp(11px, calc(var(--d) * 100cqw * 0.08), 15px); }
 .bubbles .bubble.is-top .ic { width: clamp(18px, calc(var(--d) * 100cqw * 0.14), 28px); height: clamp(18px, calc(var(--d) * 100cqw * 0.14), 28px); }
-:root[data-theme="light"] .bubbles .bubble::before { background: conic-gradient(rgba(255, 255, 255, 0.95) calc(var(--share) * 1%), rgba(255, 255, 255, 0.22) 0); }
+:root[data-theme="light"] .bubbles .bubble { background: radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--bc) 55%, transparent), transparent 70%), radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.3), transparent 42%), color-mix(in srgb, var(--bc) 22%, rgba(40, 24, 110, 0.4)); }
+html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* =========================================================================
+   Computer redesign (4.88.5)
+   ========================================================================= */
+@media (min-width: 960px) {
+    /* Settings: your profile on the left (stays in view), the settings list on the right */
+    #tab-settings.active { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); column-gap: 22px; row-gap: 18px; align-items: start; }
+    #tab-settings > .pg-head { grid-column: 1 / -1; }
+    #tab-settings > .profile-card { grid-column: 1; grid-row: 2 / span 30; position: sticky; top: 84px; padding: 26px 22px; }
+    #tab-settings > .settings-group, #tab-settings > .app-version, #tab-settings > .powered-by { grid-column: 2; }
+    #tab-settings .profile-card .profile-top { flex-direction: column; align-items: center; text-align: center; gap: 12px; }
+    #tab-settings .profile-card .avatar-btn { margin: 0 auto; }
+    #tab-settings .profile-card .avatar { width: 96px; height: 96px; font-size: 38px; }
+    #tab-settings .profile-card .inline-form { flex-direction: column; align-items: stretch; gap: 10px; }
+    #tab-settings .profile-card .inline-form .btn { width: 100%; }
+    #tab-settings .settings-group > h3, #tab-settings .settings-group > .group-title, #tab-settings .settings-group > p:first-child { margin-left: 6px; }
+    #tab-settings .settings-group { margin: 0; }
+    #tab-settings .app-version, #tab-settings .powered-by { text-align: left; margin: 0 6px; }
+
+    /* Activity: the filters sit together in one tidy panel */
+    #tab-activity > .segmented-full { width: 100%; display: flex; }
+    #tab-activity > .segmented-full > * { flex: 1 1 0; }
+    #tab-activity #activity-status, #tab-activity #activity-chips {
+        display: flex; flex-wrap: wrap; gap: 6px; padding: 14px; border-radius: 22px; background: var(--dk-card); border: 1px solid var(--dk-line); overflow: visible;
+    }
+    #tab-activity #activity-status::before, #tab-activity #activity-chips::before {
+        content: 'Show'; flex: 0 0 100%; margin: 0 0 4px 4px; font-size: 12px; font-weight: 600; color: var(--text-3);
+    }
+    #tab-activity #activity-chips::before { content: 'Category'; }
+    #tab-activity #activity-status .chip, #tab-activity #activity-chips .chip { min-height: 32px; height: 32px; padding: 0 11px; font-size: 12.5px; margin: 0; }
+}
+
+/* Phone menu bar (4.88.5): the round tabs as before, the open one grows to show its name.
+   Every tab is glass; only the open tab's width changes, and the name fades in after it, so nothing is cut. */
+@media (max-width: 959px) {
+    html .tabbar .tab, html[data-theme] .tabbar .tab {
+        position: relative; isolation: isolate;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -6px 12px -8px rgba(255, 255, 255, 0.18), 0 6px 14px -10px rgba(0, 0, 0, 0.6) !important;
+        transition: flex-basis 0.38s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.15s ease !important;
+        font-size: 14px !important; will-change: flex-basis;
+    }
+    html .tabbar .tab::after { content: ''; position: absolute; left: 14%; right: 14%; top: 1px; height: 40%; border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent); pointer-events: none; z-index: -1; }
+    html .tabbar .tab.active, html[data-theme] .tabbar .tab.active {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12)) !important;
+        border-color: rgba(255, 255, 255, 0.3) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -10px 18px -10px rgba(var(--primary-hi-rgb), 0.6), 0 0 24px -8px rgba(var(--primary-hi-rgb), 0.8) !important;
+    }
+    html[data-theme="light"] .tabbar .tab { background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(240, 238, 248, 0.8)) !important; border-color: rgba(19, 18, 24, 0.08) !important; box-shadow: inset 0 1px 0 #fff, 0 4px 10px -8px rgba(30, 20, 60, 0.4) !important; }
+    html[data-theme="light"] .tabbar .tab::after { display: none; }
+    html[data-theme="light"] .tabbar .tab.active { background: linear-gradient(180deg, #2c2a36, #131218) !important; border-color: rgba(255, 255, 255, 0.08) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 18px -10px rgba(19, 18, 24, 0.6) !important; }
+    .tabbar .tab-label { display: inline-block; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: opacity 0.2s ease, max-width 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    .tabbar .tab.active .tab-label { max-width: 90px; opacity: 1; transition: opacity 0.25s 0.12s ease, max-width 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+    .tabbar .tab-glass { display: none; }
+}
+@media (max-width: 359.98px) { html .tabbar .tab.active .tab-label { max-width: 70px; } html .tabbar .tab, html[data-theme] .tabbar .tab { font-size: 12.5px !important; } }
+@media (max-width: 299.98px) { .tabbar .tab-label { display: none; } }
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) { html .tabbar .tab, .tabbar .tab-label { transition: none !important; } }
