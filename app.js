@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.88.3';
+const APP_VERSION = '4.88.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -7221,21 +7221,42 @@ const renderBubbles = (entries, total) => {
     const cur = dcur();
     const top = entries.slice(0, BUBBLE_SLOTS.length);
     const first = top.length ? top[0][1] : 0;
+    // Size follows spending (area), and the circles are packed snugly around the biggest one.
+    const sizes = top.map(([, v]) => Math.max(0.2, 0.44 * Math.sqrt(first > 0 ? v / first : 0)));
+    const placed = [];
+    const gap = 0.022;
+    sizes.forEach((d, i) => {
+        const r = d / 2;
+        if (!i) { placed.push({ x: 0, y: 0, r }); return; }
+        let best = null;
+        placed.forEach((p) => {
+            for (let a = 0; a < 360; a += 6) {
+                const t = (a + i * 37) * Math.PI / 180;
+                const x = p.x + Math.cos(t) * (p.r + r + gap), y = p.y + Math.sin(t) * (p.r + r + gap);
+                if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r + gap - 1e-6)) continue;
+                const cost = Math.hypot(x * 0.8, y * 1.25); // a little wider than tall, like the card
+                if (!best || cost < best.cost) best = { x, y, cost };
+            }
+        });
+        placed.push({ x: best.x, y: best.y, r });
+    });
+    const minX = Math.min(...placed.map((p) => p.x - p.r)), maxX = Math.max(...placed.map((p) => p.x + p.r));
+    const minY = Math.min(...placed.map((p) => p.y - p.r)), maxY = Math.max(...placed.map((p) => p.y + p.r));
+    const pad = 0.06, span = Math.max(maxX - minX, 0.5), k = (1 - pad * 2) / Math.max(span, 0.88);
+    const offX = 0.5 - ((minX + maxX) / 2) * k, offY = pad + 0.03 - minY * k;
     box.innerHTML = top.length ? top.map(([catId, v], i) => {
         const cat = catById(catId, 'expense');
         const share = total > 0 ? (v / total) * 100 : 0;
-        const [x, y, max] = BUBBLE_SLOTS[i];
-        const d = max * (0.68 + 0.32 * Math.sqrt(first > 0 ? v / first : 0));
+        const p = placed[i];
+        const x = offX + p.x * k, y = offY + p.y * k, d = p.r * 2 * k;
         const iconId = ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other';
-        const pct = share < 1 && share > 0 ? '<1' : share >= 10 ? share.toFixed(1) : share.toFixed(1);
-        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x};--y:${y};--d:${d.toFixed(3)};--share:${share.toFixed(2)};--i:${i};--c:${catColor(cat)}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
+        const pct = share < 1 && share > 0 ? '<1' : share.toFixed(share >= 10 ? 0 : 1);
+        return `<button type="button" class="bubble${i === 0 ? ' is-top' : ''}" style="--x:${x.toFixed(4)};--y:${y.toFixed(4)};--d:${d.toFixed(4)};--share:${share.toFixed(2)};--i:${i};--c:${catColor(cat)}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense" aria-label="${escapeHtml(cat.name)}: ${escapeHtml(formatCurrency(v, cur))}, ${Math.round(share)}% of spending. See its entries">
             ${icon(iconId)}<span class="bubble-name">${escapeHtml(cat.name)}</span><span class="bubble-pct">${pct}%</span>
         </button>`;
     }).join('') : `<p class="bubbles-empty">No spending in this period yet. Add an expense and it shows up here.</p>`;
     box.classList.toggle('is-empty', !top.length);
-    // As tall as the bubbles need (two categories need less room than six).
-    const sizes = top.map(([, v], i) => BUBBLE_SLOTS[i][2] * (0.68 + 0.32 * Math.sqrt(first > 0 ? v / first : 0)));
-    box.style.setProperty('--h', top.length ? Math.max(...top.map((_, i) => BUBBLE_SLOTS[i][1] + sizes[i] / 2)).toFixed(3) * 1 + 0.11 : 1.05);
+    box.style.setProperty('--h', top.length ? ((maxY - minY) * k + (pad + 0.03) * 2).toFixed(4) : 1.05);
     const totalEl = $('bubbles-total');
     if (totalEl) countUp(totalEl, total, cur);
     const tiles = $('bubbles-top');
@@ -12508,8 +12529,11 @@ const unlockAnimated = () => {
 };
 
 // Shows the animated fingerprint scanner when fingerprint unlock is on and the phone supports it.
+const PIN_LAST_KEY = 'vela-pin-last';
+const pinDue = () => { const t = Number(localStorage.getItem(PIN_LAST_KEY) || 0); return !t || Date.now() - t > 7 * 864e5; };
+const bioAllowedNow = () => !!(state.config.lock.biometric && biometricAvailable && !pinDue());
 const setLockBio = () => {
-    const bio = !!(state.config.lock.biometric && biometricAvailable);
+    const bio = bioAllowedNow();
     $('lock-screen').classList.toggle('has-bio', bio);
     $('fp-wrap').hidden = !bio;
     $('lock-title').textContent = bio ? 'Unlock Vela' : 'Enter your PIN';
@@ -12530,10 +12554,12 @@ const showLock = () => {
     buildKeypad($('lock-keypad'), 'lock', false);
     $('lock-screen').classList.remove('unlocking');
     $('lock-dots').classList.remove('ok');
+    $('lock-forgot').hidden = true; $('lock-forgot').classList.remove('open');
     setLockBio();
     $('lock-screen').classList.add('active');
     document.documentElement.classList.add('is-locked');
-    if (state.config.lock.biometric && biometricAvailable) setTimeout(tryBiometricUnlock, 450);
+    if (bioAllowedNow()) setTimeout(tryBiometricUnlock, 450);
+    else if (state.config.lock.biometric && biometricAvailable) { $('lock-msg').textContent = 'Enter your PIN. Vela asks for it every 7 days.'; }
 };
 
 const unlock = () => {
@@ -12592,6 +12618,7 @@ const onLockKey = async (k) => {
     const ok = await pinMatches(attempt);
     if (ok) {
         pinRight();
+        try { localStorage.setItem(PIN_LAST_KEY, String(Date.now())); } catch (e) { /* ignore */ }
         $('lock-dots').classList.add('ok');
         if ($('fp-scanner') && !$('fp-wrap').hidden) setScanner('success', 'Welcome back');
         haptic('MEDIUM');
@@ -12607,21 +12634,38 @@ const onLockKey = async (k) => {
     msg.dataset.error = 'true';
 };
 
+// Forgot PIN: the question opens inside the PIN screen, so nothing behind the lock is shown and it can't open behind it.
 const forgotPin = () => {
     const cloud = canSync();
-    showConfirm({
-        title: 'Reset Vela on this phone?',
-        message: cloud
-            ? 'You will be signed out and the PIN removed. Sign in again to get your synced data back.'
-            : 'The only way to remove a forgotten PIN is to delete all Vela data on this phone. This cannot be undone.',
-        confirmLabel: cloud ? 'Sign out and reset' : 'Delete everything',
-        onConfirm: async () => {
-            if (cloud) { try { await supabaseClient.auth.signOut(); } catch (err) { /* ignore */ } }
-            storage.remove(STORAGE_KEY);
-            try { localStorage.removeItem(SHOP_LOGO_KEY); } catch (e) { /* ignore */ }
-            window.location.reload();
-        }
-    });
+    $('lock-forgot-title').textContent = cloud ? 'Reset Vela on this phone?' : 'Delete Vela data on this phone?';
+    $('lock-forgot-msg').textContent = cloud
+        ? 'You will be signed out and the PIN removed. Sign in again to get your synced data back.'
+        : 'The only way to remove a forgotten PIN is to delete all Vela data on this phone. This cannot be undone.';
+    const ok = $('lock-forgot-ok');
+    ok.textContent = cloud ? 'Sign out and reset' : 'Delete everything';
+    ok.disabled = false;
+    $('lock-forgot').hidden = false;
+    requestAnimationFrame(() => $('lock-forgot').classList.add('open'));
+    setTimeout(() => $('lock-forgot-cancel').focus({ preventScroll: true }), 60);
+};
+
+const closeForgotPin = () => {
+    const el = $('lock-forgot');
+    el.classList.remove('open');
+    setTimeout(() => { if (!el.classList.contains('open')) el.hidden = true; }, 260);
+};
+
+const resetForForgotPin = async () => {
+    const ok = $('lock-forgot-ok');
+    if (ok.disabled) return;
+    ok.disabled = true;
+    ok.textContent = 'Resetting…';
+    const cloud = canSync();
+    // Sign out, but never wait more than 4 seconds (no internet must not leave the person stuck here).
+    if (cloud) { try { await Promise.race([supabaseClient.auth.signOut({ scope: 'local' }), wait(4000)]); } catch (err) { /* ignore */ } }
+    storage.remove(STORAGE_KEY);
+    try { localStorage.removeItem(SHOP_LOGO_KEY); localStorage.removeItem(PIN_LAST_KEY); } catch (e) { /* ignore */ }
+    window.location.reload();
 };
 
 const pinFlowMessage = () => {
@@ -12721,7 +12765,7 @@ const checkBiometric = async () => {
     }
     if (currentTab === 'settings') renderSettings();
     // The lock can appear before the phone reports fingerprint support (cold start): upgrade it now.
-    if (isLocked() && state.config.lock.biometric && biometricAvailable) {
+    if (isLocked() && bioAllowedNow()) {
         setLockBio();
         setTimeout(tryBiometricUnlock, 300);
     }
@@ -12734,10 +12778,20 @@ const saveFile = async (fileName, content, mime, isBase64 = false) => {
     const fs = nativePlugin('Filesystem');
     const share = nativePlugin('Share');
     if (fs && share) {
-        const written = await fs.writeFile(isBase64
-            ? { path: fileName, data: content, directory: 'CACHE' }
-            : { path: fileName, data: content, directory: 'CACHE', encoding: 'utf8' });
-        await share.share({ title: fileName, url: written.uri, dialogTitle: 'Save or send' });
+        // Save first (with the "file ready" card), then let the person share it if they want.
+        const kind = (fileName.split('.').pop() || 'FILE').toUpperCase();
+        fileCard.busy(`Saving ${kind === 'CSV' ? 'your spreadsheet' : kind === 'JSON' ? 'your backup' : 'your file'}`, kind);
+        const started = Date.now();
+        let saved;
+        try { saved = await saveToPhone(fileName, content, isBase64); } catch (err) { fileCard.failed(); throw err; }
+        await wait(Math.max(0, 900 - (Date.now() - started)));
+        fileCard.done({
+            title: kind === 'CSV' ? 'Spreadsheet saved' : kind === 'JSON' ? 'Backup saved' : 'File saved', name: fileName, where: saved.where,
+            share: async () => {
+                try { await share.share({ title: fileName, url: saved.uri, dialogTitle: 'Send your file' }); }
+                catch (err) { if (!shareCancelled(err)) showToast("Couldn't open sharing. The file is still saved.", 'error'); }
+            }
+        });
         return;
     }
     let blob;
@@ -12760,6 +12814,76 @@ const saveFile = async (fileName, content, mime, isBase64 = false) => {
 };
 
 const shareCancelled = (err) => /cancel/i.test(String(err && err.message));
+
+// Saves a file into the phone's Documents/Vela folder (falls back to Vela's own storage if the phone refuses).
+const saveToPhone = async (fileName, content, isBase64) => {
+    const fs = nativePlugin('Filesystem');
+    const opts = (directory, path) => (isBase64
+        ? { path, data: content, directory, recursive: true }
+        : { path, data: content, directory, recursive: true, encoding: 'utf8' });
+    try {
+        const w = await fs.writeFile(opts('DOCUMENTS', `Vela/${fileName}`));
+        return { uri: w.uri, where: 'Saved in Documents › Vela on your phone' };
+    } catch (err) {
+        const w = await fs.writeFile(opts('DATA', fileName));
+        return { uri: w.uri, where: 'Saved in Vela. Tap Share to keep a copy anywhere.' };
+    }
+};
+
+// The "file ready" card: a saving animation, then a tick, then Share / Done.
+const fileCard = (() => {
+    let el = null;
+    const build = () => {
+        el = document.createElement('div');
+        el.className = 'file-card-wrap';
+        el.innerHTML = `<div class="file-card" role="dialog" aria-modal="true" aria-labelledby="file-card-title">
+            <div class="file-anim" aria-hidden="true">
+                <span class="file-doc"><i></i><i></i><i></i><b>PDF</b></span>
+                <span class="file-ring"></span>
+                <span class="file-tick">${icon('i-check')}</span>
+            </div>
+            <h3 id="file-card-title"></h3>
+            <p class="file-name"></p>
+            <p class="file-where"></p>
+            <div class="file-btns">
+                <button class="btn btn-secondary" type="button" data-file="done">Done</button>
+                <button class="btn btn-primary" type="button" data-file="share">${icon('i-upload')}<span>Share</span></button>
+            </div>
+        </div>`;
+        document.body.appendChild(el);
+        el.addEventListener('click', (e) => {
+            if (e.target === el || e.target.closest('[data-file="done"]')) close();
+            else if (e.target.closest('[data-file="share"]') && el._share) el._share();
+        });
+        return el;
+    };
+    const close = () => { if (!el) return; el.classList.remove('open'); setTimeout(() => { if (el && !el.classList.contains('open')) el.hidden = true; }, 300); };
+    const busy = (title, kind = 'PDF') => {
+        if (!el) build();
+        el.hidden = false;
+        el.classList.remove('done', 'failed');
+        el.querySelector('.file-doc b').textContent = kind;
+        el.querySelector('#file-card-title').textContent = title;
+        el.querySelector('.file-name').textContent = '';
+        el.querySelector('.file-where').textContent = '';
+        el.querySelector('.file-btns').hidden = true;
+        requestAnimationFrame(() => el.classList.add('open'));
+    };
+    const done = ({ title, name, where, share }) => {
+        if (!el) busy(title);
+        el.querySelector('#file-card-title').textContent = title;
+        el.querySelector('.file-name').textContent = name;
+        el.querySelector('.file-where').textContent = where;
+        el._share = share;
+        el.querySelector('[data-file="share"]').hidden = !share;
+        el.querySelector('.file-btns').hidden = false;
+        el.classList.add('done');
+        haptic('MEDIUM');
+        setTimeout(() => el.querySelector('[data-file="done"]').focus({ preventScroll: true }), 400);
+    };
+    const failed = () => { if (el) { el.classList.add('failed'); close(); } };
+    return { busy, done, close, failed, isOpen: () => !!(el && !el.hidden) };
+})();
 
 const exportCsv = async () => {
     if (!state.transactions.length) { showToast('Nothing to export yet.', 'info'); return; }
@@ -12883,65 +13007,121 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
     const R = W - 16;
     let y;
 
-    doc.setFillColor(...col.band);
-    doc.rect(0, 0, W, 38, 'F');
-    doc.setFillColor(...col.a);
-    doc.rect(0, 36, W / 2, 2, 'F');
-    doc.setFillColor(...col.second);
-    doc.rect(W / 2, 36, W / 2, 2, 'F');
-    doc.setTextColor(255, 255, 255);
+    const gray = [112, 112, 128], ink = [24, 22, 34], line = [226, 224, 236];
+    const fmtDay = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const from = new Date(Y, M, 1), to = isYear ? new Date(Y, 11, 31) : new Date(Y, M + 1, 0);
+    const ref = `VR-${Y}${isYear ? '' : pad2(M + 1)}-${generateId().replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}`;
+    // The Vela sail, drawn (no picture needed)
+    const logo = (x, y0, size) => {
+        doc.setFillColor(...col.band);
+        doc.roundedRect(x, y0, size, size, size * 0.26, size * 0.26, 'F');
+        const u = size / 24;
+        const P = (px, py) => [x + px * u, y0 + py * u];
+        doc.setFillColor(176, 132, 255);
+        doc.triangle(...P(8.5, 6), ...P(8.5, 18), ...P(4, 17), 'F');
+        doc.setFillColor(255, 42, 95);
+        doc.triangle(...P(10.5, 5), ...P(19, 16), ...P(10.5, 19), 'F');
+        doc.setDrawColor(255, 255, 255);
+        doc.setLineWidth(size * 0.05);
+        doc.line(...P(9.5, 4), ...P(9.5, 20));
+        doc.setLineWidth(0.2);
+    };
+    logo(L, 14, 13);
+    doc.setTextColor(...ink);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.text('Vela', L, 17);
+    doc.setFontSize(18);
+    doc.text('Vela', L + 17, 20.5);
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(12);
-    doc.text(isYear ? `Year report - ${Y}` : `Monthly report - ${monthName(Y, M)}`, L, 26);
-    doc.setFontSize(8.5);
-    doc.text(`${displayName()} - generated ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - amounts in ${cur}`, L, 32);
-    y = 50;
+    doc.setFontSize(8);
+    doc.setTextColor(...gray);
+    doc.text('Personal money records', L + 17, 25.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(...ink);
+    doc.text(isYear ? 'Annual Money Statement' : 'Monthly Money Statement', R, 19, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...col.a);
+    doc.text('PRIVATE AND CONFIDENTIAL', R, 24.5, { align: 'right' });
 
-    const boxes = [
-        ['Income', money(s.income), [46, 125, 50]],
-        ['Spent', money(s.spent), [216, 27, 96]],
-        ['Net', money(s.net), s.net >= 0 ? [46, 125, 50] : [216, 27, 96]],
-        isYear ? ['Kept', `${s.income > 0 ? Math.round((s.net / s.income) * 100) : 0}%`, col.a] : ['Budget used', `${Math.round(s.budgetPct)}%`, col.a]
+    // Statement details
+    y = 34;
+    doc.setDrawColor(...line);
+    doc.setFillColor(250, 249, 253);
+    doc.roundedRect(L, y, R - L, 26, 2.5, 2.5, 'FD');
+    const details = [
+        ['Prepared for', displayName()], ['Statement period', `${fmtDay(from)} - ${fmtDay(to)}`], ['Currency', `${cur} (${CURRENCIES[cur] ? CURRENCIES[cur].name : cur})`],
+        ['Date generated', fmtDay(new Date())], ['Reference', ref], ['Entries', String(s.list.length)]
     ];
-    const bw = (R - L - 9) / 4;
-    boxes.forEach(([label, value, rgb], i) => {
-        const x = L + i * (bw + 3);
-        doc.setDrawColor(225, 225, 235);
-        doc.setFillColor(248, 247, 252);
-        doc.roundedRect(x, y, bw, 22, 2, 2, 'FD');
-        doc.setTextColor(110, 110, 125);
-        doc.setFontSize(8);
-        doc.text(label.toUpperCase(), x + 4, y + 7);
-        doc.setTextColor(rgb[0], rgb[1], rgb[2]);
+    details.forEach(([k, v], i) => {
+        const cx = L + 5 + (i % 3) * ((R - L - 10) / 3), cy = y + 8 + Math.floor(i / 3) * 11;
+        doc.setFontSize(7);
+        doc.setTextColor(...gray);
+        doc.text(k.toUpperCase(), cx, cy);
+        doc.setFontSize(9.5);
+        doc.setTextColor(...ink);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.text(value, x + 4, y + 16);
+        doc.text(doc.splitTextToSize(String(v), (R - L - 10) / 3 - 4)[0] || '', cx, cy + 4.6);
         doc.setFont('helvetica', 'normal');
     });
     y += 34;
 
-    const ensure = (h) => { if (y + h > 280) { doc.addPage(); y = 20; } };
+    // Summary
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(...ink);
+    doc.text('Summary', L, y);
+    doc.setFont('helvetica', 'normal');
+    y += 4;
+    const boxes = [
+        ['Money in', money(s.income), [22, 128, 76]],
+        ['Money out', money(s.spent), [200, 30, 80]],
+        [s.net >= 0 ? 'Net saved' : 'Net short', money(s.net), s.net >= 0 ? [22, 128, 76] : [200, 30, 80]],
+        isYear ? ['Kept of income', `${s.income > 0 ? Math.round((s.net / s.income) * 100) : 0}%`, col.a] : ['Budget used', `${Math.round(s.budgetPct)}%`, col.a]
+    ];
+    const bw = (R - L) / 4;
+    doc.setDrawColor(...line);
+    doc.roundedRect(L, y, R - L, 20, 2.5, 2.5, 'S');
+    boxes.forEach(([label, value, rgb], i) => {
+        const x = L + i * bw;
+        if (i) doc.line(x, y + 4, x, y + 16);
+        doc.setFillColor(...rgb);
+        doc.circle(x + 5.5, y + 6.6, 1, 'F');
+        doc.setTextColor(...gray);
+        doc.setFontSize(7.5);
+        doc.text(label.toUpperCase(), x + 8, y + 7.4);
+        doc.setTextColor(...rgb);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11.5);
+        doc.text(value, x + 5, y + 15);
+        doc.setFont('helvetica', 'normal');
+    });
+    y += 32;
+
+    let zebra = 0;
+    const ensure = (h) => { if (y + h > 268) { doc.addPage(); y = 22; } };
     const fx = isYear ? { income: 0, total: 0, items: [] } : fixedForMonth(Y, M);
     const sectionTitle = (t) => {
         ensure(14);
+        doc.setFillColor(...col.a);
+        doc.rect(L, y - 3.6, 1.2, 4.6, 'F');
         doc.setTextColor(25, 25, 33);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
-        doc.text(t, L, y);
+        doc.setFontSize(11);
+        doc.text(t, L + 3.5, y);
         doc.setFont('helvetica', 'normal');
         y += 6;
+        zebra = 0;
     };
     const tableRow = (cols, widths, opts = {}) => {
         ensure(8);
         if (opts.header) {
-            doc.setFillColor(...col.pale);
-            doc.rect(L, y - 4.5, R - L, 7, 'F');
+            doc.setFillColor(...ink);
+            doc.roundedRect(L, y - 4.6, R - L, 7, 1.5, 1.5, 'F');
             doc.setFont('helvetica', 'bold');
-            doc.setTextColor(...col.ink);
+            doc.setTextColor(255, 255, 255);
         } else {
+            if (zebra++ % 2) { doc.setFillColor(248, 247, 252); doc.rect(L, y - 4.5, R - L, 6.5, 'F'); }
             doc.setTextColor(40, 40, 50);
         }
         doc.setFontSize(9);
@@ -12954,7 +13134,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
         });
         doc.setFont('helvetica', 'normal');
         y += 6.5;
-        if (!opts.header) { doc.setDrawColor(236, 236, 242); doc.line(L, y - 4, R, y - 4); }
+
     };
     if (isYear && s.months.length) {
         sectionTitle('Month by month');
@@ -12968,9 +13148,13 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
     if (fx.income > 0 || fx.total > 0) {
         sectionTitle('After fixed expenses');
         tableRow(['', 'Amount'], [140, 38], { header: true, alignRight: [1] });
-        tableRow(['Income', money(fx.income)], [140, 38], { alignRight: [1] });
+        tableRow(['Money in this month', money(fx.income)], [140, 38], { alignRight: [1] });
         fx.items.forEach((i) => tableRow([`  ${i.name} (${i.paid ? 'paid' : 'due'} ${shortDate(i.date)})`, `-${money(i.amount)}`], [140, 38], { alignRight: [1] }));
         tableRow(['Fixed expenses total', `-${money(fx.total)}`], [140, 38], { alignRight: [1] });
+        // "Left" starts from the balance now (paid bills have already left it), so show that math plainly.
+        tableRow(['Balance now', money(fx.balance)], [140, 38], { alignRight: [1] });
+        if (fx.due > 0) tableRow(['Fixed expenses still to pay', `-${money(fx.due)}`], [140, 38], { alignRight: [1] });
+        if (fx.goals > 0) tableRow(['Set aside for savings goals', `-${money(fx.goals)}`], [140, 38], { alignRight: [1] });
         doc.setFont('helvetica', 'bold');
         tableRow([fx.left >= 0 ? 'Left for everything else' : 'Short this month', money(fx.left)], [140, 38], { alignRight: [1] });
         doc.setFont('helvetica', 'normal');
@@ -13014,22 +13198,77 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
         doc.text(isYear ? 'No entries this year.' : 'No entries this month.', L, y);
     }
 
+    // Important information (last page)
+    y += 10;
+    const notes = [
+        'This statement was made by the Vela app from the entries recorded in it. It is for personal records only. It is not a bank statement, tax document or proof of funds.',
+        'Amounts in other currencies are converted with the exchange rate set in Vela on the date this statement was generated, so they can differ from your bank.',
+        'Privacy: this file was created on your own device. Vela does not send it anywhere or keep a copy. It contains your financial information, so share it only with people you trust.',
+        'Read how Vela handles your data: vela-money.github.io/privacy'
+    ];
+    doc.setFontSize(7.8);
+    const noteLines = notes.map((n) => doc.splitTextToSize(n, R - L - 12));
+    const boxH = 12 + noteLines.reduce((h, ls) => h + ls.length * 3.6 + 1.6, 0);
+    ensure(boxH + 4);
+    doc.setDrawColor(...line);
+    doc.setFillColor(250, 249, 253);
+    doc.roundedRect(L, y, R - L, boxH, 2.5, 2.5, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...ink);
+    doc.text('Important information', L + 6, y + 7);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(...gray);
+    let ny = y + 12.5;
+    noteLines.forEach((ls) => { doc.text(ls, L + 6, ny); ny += ls.length * 3.6 + 1.6; });
+
     const pages = doc.getNumberOfPages();
     for (let i = 1; i <= pages; i++) {
         doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(150, 150, 160);
-        doc.text(`Vela - ${title} - page ${i} of ${pages}`, W / 2, 290, { align: 'center' });
+        if (i > 1) {
+            logo(L, 8, 7);
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...ink);
+            doc.text('Vela', L + 9.5, 13);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...gray);
+            doc.text(`${isYear ? 'Annual' : 'Monthly'} Money Statement - ${title} - ${ref}`, R, 13, { align: 'right' });
+            doc.setDrawColor(...line); doc.line(L, 17, R, 17);
+        }
+        doc.setDrawColor(...line);
+        doc.line(L, 281, R, 281);
+        doc.setFontSize(7);
+        doc.setTextColor(...gray);
+        doc.text('Vela  |  Powered by Zyton Labs  |  vela-money.github.io', L, 286);
+        doc.text(`Private and confidential  |  Page ${i} of ${pages}`, R, 286, { align: 'right' });
     }
 
     const fileName = isYear ? `vela-report-${Y}.pdf` : `vela-report-${Y}-${pad2(M + 1)}.pdf`;
     try {
-        if (isNative()) await saveFile(fileName, doc.output('datauristring').split(',')[1], 'application/pdf', true);
-        else doc.save(fileName);
-        showToast(`Report for ${title} is ready`, 'success');
         closeSheet('modal-pdf');
+        fileCard.busy(`Saving your ${title} report`);
+        const started = Date.now();
+        let where, share;
+        if (isNative()) {
+            const saved = await saveToPhone(fileName, doc.output('datauristring').split(',')[1], true);
+            where = saved.where;
+            share = async () => {
+                try { await nativePlugin('Share').share({ title: fileName, url: saved.uri, dialogTitle: 'Send your report' }); }
+                catch (err) { if (!shareCancelled(err)) showToast("Couldn't open sharing. The report is still saved.", 'error'); }
+            };
+        } else {
+            const blob = doc.output('blob');
+            doc.save(fileName);
+            where = 'Saved in your Downloads folder';
+            const file = typeof File === 'function' ? new File([blob], fileName, { type: 'application/pdf' }) : null;
+            if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                share = async () => { try { await navigator.share({ files: [file], title: fileName }); } catch (err) { /* closed */ } };
+            }
+        }
+        await wait(Math.max(0, 1100 - (Date.now() - started))); // let the saving animation play
+        fileCard.done({ title: 'Report saved', name: fileName, where, share });
     } catch (err) {
-        if (!shareCancelled(err)) showToast("Couldn't create the PDF. Try again.", 'error');
+        fileCard.failed();
+        showToast("Couldn't save the PDF. Try again.", 'error');
     }
 };
 
@@ -13553,6 +13792,8 @@ const initEvents = () => {
         if (isSheetOpen('modal-pin') && /^[0-9]$/.test(e.key)) { onPinKey(e.key); return; }
         if (isSheetOpen('modal-pin') && e.key === 'Backspace') { onPinKey('del'); return; }
         if (e.key !== 'Escape') return;
+        if (fileCard.isOpen()) { fileCard.close(); return; }
+        if (!$('lock-forgot').hidden) { closeForgotPin(); return; }
         if (!$('receipt-viewer').hidden) { closeReceiptViewer(); return; }
         if (isConfirmOpen()) { closeConfirm(); return; }
         const top = openSheets[openSheets.length - 1];
@@ -13560,6 +13801,7 @@ const initEvents = () => {
     });
 
     window.addEventListener('popstate', (e) => {
+        if (fileCard.isOpen()) fileCard.close();
         if (isConfirmOpen()) closeConfirm();
         if (openSheets.length) {
             const top = openSheets[openSheets.length - 1];
@@ -13904,6 +14146,9 @@ const initEvents = () => {
     });
     $('btn-sms-all').addEventListener('click', () => { [...smsQueue].filter(smsAddAllReady).forEach((i) => (smsMatchFor(i) ? smsConfirmMatch(i.id) : smsAdd(i.id))); });
     $('btn-forgot-pin').addEventListener('click', forgotPin);
+    $('lock-forgot-cancel').addEventListener('click', closeForgotPin);
+    $('lock-forgot-ok').addEventListener('click', resetForForgotPin);
+    $('lock-forgot').addEventListener('click', (e) => { if (e.target === $('lock-forgot')) closeForgotPin(); });
 
     $('btn-report-pdf').addEventListener('click', () => openPdfSheet());
     $('btn-export-csv').addEventListener('click', (e) => withBusy(e.currentTarget, exportCsv));

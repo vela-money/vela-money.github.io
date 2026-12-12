@@ -65,7 +65,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.88.3">
+    <link rel="stylesheet" href="style.css?v=4.88.4">
 </head>
 <body data-view="dashboard">
 
@@ -787,11 +787,12 @@
 
         <!-- ================= TAB BAR ================= -->
         <nav class="tabbar" aria-label="Main navigation">
-            <button class="tab active" type="button" data-tab="dashboard"><span class="tab-icon"><svg class="ic"><use href="#i-home"/></svg></span>Home</button>
-            <button class="tab" type="button" data-tab="activity"><span class="tab-icon"><svg class="ic"><use href="#i-activity"/></svg></span>Activity</button>
-            <button class="tab" type="button" data-tab="plan"><span class="tab-icon"><svg class="ic"><use href="#i-plan"/></svg></span>Plan</button>
-            <button class="tab" type="button" data-tab="analytics"><span class="tab-icon"><svg class="ic"><use href="#i-pie"/></svg></span>Insights</button>
-            <button class="tab" type="button" data-tab="settings"><span class="tab-icon"><svg class="ic"><use href="#i-settings"/></svg></span>Settings</button>
+            <span class="tab-glass" aria-hidden="true"></span>
+            <button class="tab active" type="button" data-tab="dashboard"><span class="tab-icon"><svg class="ic"><use href="#i-home"/></svg></span><span class="tab-label">Home</span></button>
+            <button class="tab" type="button" data-tab="activity"><span class="tab-icon"><svg class="ic"><use href="#i-activity"/></svg></span><span class="tab-label">Activity</span></button>
+            <button class="tab" type="button" data-tab="plan"><span class="tab-icon"><svg class="ic"><use href="#i-plan"/></svg></span><span class="tab-label">Plan</span></button>
+            <button class="tab" type="button" data-tab="analytics"><span class="tab-icon"><svg class="ic"><use href="#i-pie"/></svg></span><span class="tab-label">Insights</span></button>
+            <button class="tab" type="button" data-tab="settings"><span class="tab-icon"><svg class="ic"><use href="#i-settings"/></svg></span><span class="tab-label">Settings</span></button>
         </nav>
 
         <button class="fab" type="button" data-action="quick-add" aria-label="Add new entry"><svg class="ic"><use href="#i-plus"/></svg></button>
@@ -2234,6 +2235,17 @@
         </div>
         <div class="keypad" id="lock-keypad"></div>
         <button class="btn btn-ghost btn-sm" type="button" id="btn-forgot-pin">Forgot PIN?</button>
+        <div class="lock-forgot" id="lock-forgot" hidden>
+            <div class="lock-forgot-card" role="alertdialog" aria-modal="true" aria-labelledby="lock-forgot-title" aria-describedby="lock-forgot-msg">
+                <span class="lock-forgot-ic"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>
+                <h3 id="lock-forgot-title">Reset Vela on this phone?</h3>
+                <p id="lock-forgot-msg"></p>
+                <div class="lock-forgot-btns">
+                    <button class="btn btn-secondary" type="button" id="lock-forgot-cancel">Cancel</button>
+                    <button class="btn btn-danger-solid" type="button" id="lock-forgot-ok">Sign out and reset</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ================= AUTH & ONBOARDING ================= -->
@@ -2330,7 +2342,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.88.3"></script>
+    <script src="app.js?v=4.88.4"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

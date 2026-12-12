@@ -7008,3 +7008,117 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 @media (min-width: 960px) { .vela-home.is-lock { top: 24px; left: 24px; } }
 @keyframes velaHomeIn { from { opacity: 0; transform: translateX(-10px); } }
 @media (prefers-reduced-motion: reduce) { .vela-home, .vela-home .ic, .vela-home.is-dash, .vela-home.is-lock { transition: none; animation: none; } .vela-home:hover .vela-home-sail { animation: none; } }
+/* Forgot PIN: the question sits inside the PIN screen */
+.lock-forgot { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: rgba(8, 6, 18, 0.55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); opacity: 0; transition: opacity 0.25s ease; }
+.lock-forgot[hidden] { display: none; }
+.lock-forgot.open { opacity: 1; }
+.lock-forgot-card { width: min(100%, 380px); padding: 26px 22px 20px; border-radius: 28px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); text-align: center; transform: translateY(18px) scale(0.97); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.lock-forgot.open .lock-forgot-card { transform: none; }
+.lock-forgot-ic { width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 92, 122, 0.14); color: #ff5c7a; }
+.lock-forgot-ic .ic { width: 24px; height: 24px; }
+.lock-forgot-card h3 { margin: 0 0 8px; font-size: 1.2rem; color: var(--text); }
+.lock-forgot-card p { margin: 0 0 20px; color: var(--text-2); font-size: 0.95rem; line-height: 1.5; }
+.lock-forgot-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lock-forgot-btns .btn { min-height: 50px; }
+@media (prefers-reduced-motion: reduce) { .lock-forgot, .lock-forgot-card { transition: none; } }
+
+/* Phone menu bar (4.88.4): five equal tabs and ONE glass pill that slides to the open tab.
+   Only transform and opacity move, so it stays smooth; each tab no longer has its own bubble. */
+@media (max-width: 959px) {
+    body { --tab-i: 0; }
+    body[data-view="activity"] { --tab-i: 1; }
+    body[data-view="plan"] { --tab-i: 2; }
+    body[data-view="analytics"] { --tab-i: 3; }
+    body[data-view="settings"] { --tab-i: 4; }
+    .tabbar.tabbar { gap: 0 !important; padding: 6px !important; height: 66px; justify-content: stretch; isolation: isolate; contain: layout paint; }
+    .tabbar .tab-glass {
+        position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5);
+        border-radius: 999px; pointer-events: none; will-change: transform;
+        transform: translate3d(calc(var(--tab-i) * 100%), 0, 0);
+        transition: transform 0.5s cubic-bezier(0.32, 1.25, 0.5, 1);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.1));
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -8px 16px -10px rgba(var(--primary-hi-rgb), 0.55), 0 8px 22px -10px rgba(var(--primary-hi-rgb), 0.75);
+    }
+    html[data-theme="light"] .tabbar .tab-glass { background: linear-gradient(180deg, #2a2833, #131218); border-color: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(19, 18, 24, 0.6); }
+    html .tabbar .tab, html .tabbar .tab.active, html[data-theme] .tabbar .tab, html[data-theme] .tabbar .tab.active {
+        position: relative; z-index: 1; flex: 1 1 0 !important; max-width: none !important; min-width: 0; height: 54px; padding: 0 !important;
+        display: flex; flex-direction: column !important; align-items: center; justify-content: center; gap: 1px !important;
+        background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible;
+        font-size: 10.5px !important; font-weight: 600; letter-spacing: 0.01em;
+        transition: color 0.3s ease, transform 0.15s ease;
+    }
+    .tabbar .tab { color: rgba(255, 255, 255, 0.6) !important; }
+    .tabbar .tab.active { color: #fff !important; }
+    html[data-theme="light"] .tabbar .tab { color: rgba(19, 18, 24, 0.55) !important; }
+    html[data-theme="light"] .tabbar .tab.active { color: #fff !important; }
+    .tabbar .tab-icon { width: 28px !important; height: 26px !important; transition: transform 0.45s cubic-bezier(0.32, 1.25, 0.5, 1); animation: none !important; }
+    .tabbar .tab .ic { width: 22px !important; height: 22px !important; }
+    .tabbar .tab-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; opacity: 0.75; transition: opacity 0.3s ease; }
+    .tabbar .tab.active .tab-label { opacity: 1; }
+    .tabbar .tab.active .tab-icon { transform: translateY(-1px) scale(1.06); }
+    .tabbar .tab:active { transform: scale(0.92); }
+}
+@media (max-width: 359.98px) {
+    .tabbar .tab, .tabbar .tab.active { font-size: 9.5px !important; height: 48px; }
+    .tabbar.tabbar { height: 60px; }
+}
+@media (max-width: 299.98px) { .tabbar .tab-label { display: none; } }
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) { .tabbar .tab-glass, .tabbar .tab-icon { transition: none; } }
+
+/* "Report saved" card: saving animation, then a tick, then Share / Done */
+.file-card-wrap { position: fixed; inset: 0; z-index: 950; display: grid; place-items: end center; padding: 16px 16px calc(var(--safe-bottom, 0px) + 16px); background: rgba(6, 5, 14, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity 0.28s ease; }
+.file-card-wrap[hidden] { display: none; }
+.file-card-wrap.open { opacity: 1; }
+@media (min-width: 600px) { .file-card-wrap { place-items: center; } }
+.file-card { width: min(100%, 400px); padding: 28px 22px 20px; border-radius: 30px; text-align: center; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.65); transform: translateY(40px) scale(0.96); transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.file-card-wrap.open .file-card { transform: none; }
+.file-card h3 { margin: 14px 0 6px; font-size: 1.25rem; color: var(--text); }
+.file-name { margin: 0; font-weight: 600; color: var(--text); font-size: 0.95rem; word-break: break-all; }
+.file-where { margin: 4px 0 0; color: var(--text-2); font-size: 0.88rem; }
+.file-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.file-btns[hidden] { display: none; }
+.file-btns .btn { min-height: 52px; gap: 8px; }
+.file-btns .btn[hidden] { display: none; }
+.file-btns:has(.btn[hidden]) { grid-template-columns: 1fr; }
+.file-btns .btn .ic { width: 18px; height: 18px; }
+.file-card-wrap.done .file-btns { animation: fileUp 0.45s 0.15s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.file-anim { position: relative; width: 96px; height: 96px; margin: 0 auto; display: grid; place-items: center; }
+.file-doc { position: relative; width: 52px; height: 64px; border-radius: 10px; background: linear-gradient(160deg, #fff, #ece9f6); box-shadow: 0 10px 24px -10px rgba(var(--primary-rgb), 0.7); display: flex; flex-direction: column; gap: 5px; padding: 12px 10px 0; animation: fileBob 1.4s ease-in-out infinite; transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s; }
+.file-doc::after { content: ''; position: absolute; top: 0; right: 0; width: 14px; height: 14px; border-bottom-left-radius: 6px; background: linear-gradient(225deg, transparent 50%, #d6d1e8 50%); }
+.file-doc i { display: block; height: 4px; border-radius: 2px; background: #d8d3ea; }
+.file-doc i:nth-child(2) { width: 75%; } .file-doc i:nth-child(3) { width: 55%; }
+.file-doc b { position: absolute; left: 6px; bottom: 7px; padding: 1px 5px; border-radius: 5px; font-size: 9px; font-weight: 800; color: #fff; background: #ff2a5f; letter-spacing: 0.04em; }
+.file-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(var(--primary-rgb), 0.18); border-top-color: var(--primary); animation: fileSpin 0.9s linear infinite; transition: opacity 0.3s; }
+.file-tick { position: absolute; right: 4px; bottom: 4px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: #12b76a; box-shadow: 0 0 0 4px var(--surface); transform: scale(0); transition: transform 0.45s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.file-tick .ic { width: 18px; height: 18px; stroke-width: 3; }
+.file-card-wrap.done .file-ring { opacity: 0; animation: none; }
+.file-card-wrap.done .file-doc { animation: fileLand 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.file-card-wrap.done .file-tick { transform: scale(1); }
+@keyframes fileSpin { to { transform: rotate(360deg); } }
+@keyframes fileBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes fileLand { 0% { transform: translateY(-8px) scale(1.05); } 60% { transform: translateY(2px) scale(0.98); } 100% { transform: none; } }
+@keyframes fileUp { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .file-card-wrap, .file-card, .file-tick, .file-doc { transition: none; animation: none !important; } .file-ring { animation: none; } }
+
+/* Insights bubbles (4.88.4): glossy spheres in each category's colour, sized by spending, packed snugly.
+   A thin white ring around each shows its share. */
+.bubbles .bubble, .bubbles .bubble.is-top {
+    background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--c, #8b5cf6) 70%, #fff 30%) 0%, color-mix(in srgb, var(--c, #8b5cf6) 85%, #1a0830) 45%, color-mix(in srgb, var(--c, #8b5cf6) 50%, #0c0416) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.28), inset 0 -12px 24px rgba(0, 0, 0, 0.28), 0 16px 32px -16px var(--c, #000);
+    overflow: visible; gap: 1px;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+.bubbles .bubble::before, .bubbles .bubble.is-top::before {
+    content: ''; position: absolute; inset: -6px; z-index: -1; border-radius: 50%;
+    background: conic-gradient(rgba(255, 255, 255, 0.95) calc(var(--share) * 1%), rgba(255, 255, 255, 0.14) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+.bubbles .bubble::after { content: ''; position: absolute; left: 18%; top: 9%; width: 38%; height: 20%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.45), transparent); pointer-events: none; }
+.bubbles .bubble-pct { font-weight: 800; }
+.bubbles .bubble.is-top .bubble-pct { font-size: clamp(14px, calc(var(--d) * 100cqw * 0.17), 26px); }
+.bubbles .bubble.is-top .bubble-name { font-size: clamp(11px, calc(var(--d) * 100cqw * 0.08), 15px); }
+.bubbles .bubble.is-top .ic { width: clamp(18px, calc(var(--d) * 100cqw * 0.14), 28px); height: clamp(18px, calc(var(--d) * 100cqw * 0.14), 28px); }
+:root[data-theme="light"] .bubbles .bubble::before { background: conic-gradient(rgba(255, 255, 255, 0.95) calc(var(--share) * 1%), rgba(255, 255, 255, 0.22) 0); }
