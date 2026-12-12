@@ -9,9 +9,9 @@ This guide explains how to set up your Supabase project step-by-step to enable a
 This is the most common problem. Supabase's **Site URL** is still its default, `http://localhost:3000`, so after Google sign-in or an email confirmation link, Supabase sends people there instead of back to Vela.
 
 1. Supabase dashboard → **Authentication** → **URL Configuration**.
-2. **Site URL:** `https://dinsara0611.github.io/vela/`
+2. **Site URL:** `https://vela-money.github.io/`
 3. **Redirect URLs**, add each of these:
-   - `https://dinsara0611.github.io/vela/`
+   - `https://vela-money.github.io/`
    - `io.github.dinsara0611.vela://auth-callback` (the Android app)
    - `http://localhost:5510/` (testing on your computer)
 4. Click **Save**.
@@ -174,9 +174,9 @@ To enable Google sign-in:
 7. Copy the generated **Client ID** and **Client Secret**.
 8. Go back to Supabase -> **Authentication** -> **Providers** -> **Google**, toggle it **ON**, paste the client ID and secret, and click **Save**.
 9. In Supabase, go to **Authentication** -> **URL Configuration**:
-   - **Site URL:** `https://dinsara0611.github.io/vela/`
+   - **Site URL:** `https://vela-money.github.io/`
    - **Redirect URLs:** add all three:
-     - `https://dinsara0611.github.io/vela/` (website)
+     - `https://vela-money.github.io/` (website)
      - `io.github.dinsara0611.vela://auth-callback` (Android app — without it, Google sign-in in the app returns to the website instead of the app)
      - `http://localhost:5510/` (local testing)
 

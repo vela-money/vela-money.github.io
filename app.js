@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.87.3';
+const APP_VERSION = '4.88.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11944,7 +11944,7 @@ const deleteMyAccount = () => {
 
 // Sign in or sign up with a phone number and a 6-digit SMS code (Supabase phone sign-in).
 // The code fills in by itself where the phone allows it: Chrome on Android reads it from the SMS (WebOTP, needs the
-// "@dinsara0611.github.io #123456" line at the end of the SMS template), and keyboards offer it from the message
+// "@vela-money.github.io #123456" line at the end of the SMS template), and keyboards offer it from the message
 // (autocomplete="one-time-code"). Vela never reads other messages for this and never keeps the code.
 const phone = { e164: '', step: 'number', resendAt: 0, timer: 0, otpAbort: null, busy: false };
 // Every country's calling code. Names come from the phone's own language (Intl.DisplayNames), sorted A to Z.

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Contact Vela: questions, problems and ideas</title>
     <meta name="description" content="Ask a question about Vela, report a problem, share an idea or make a privacy request.">
-    <link rel="canonical" href="https://dinsara0611.github.io/vela/website/contact.html">
+    <link rel="canonical" href="https://vela-money.github.io/website/contact.html">
     <meta name="theme-color" content="#f6f2fb">
     <link rel="icon" type="image/png" href="../icon-192.png">
     <link rel="apple-touch-icon" href="../icon-192.png">
@@ -334,7 +334,7 @@
             if (b1) { form.subject.focus(); return; }
             if (b2) { form.msg.focus(); return; }
             if (b3) { form.agree.focus(); return; }
-            var url = 'https://github.com/dinsara0611/vela/issues/new?title=' + encodeURIComponent('[' + topic + '] ' + subject) + '&body=' + encodeURIComponent(msg + '\n\n(Sent from the Vela website contact page)');
+            var url = 'https://github.com/vela-money/vela-money.github.io/issues/new?title=' + encodeURIComponent('[' + topic + '] ' + subject) + '&body=' + encodeURIComponent(msg + '\n\n(Sent from the Vela website contact page)');
             var win = window.open(url, '_blank');
             if (win) win.opener = null;
             send.classList.add('is-loading');

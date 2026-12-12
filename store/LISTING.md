@@ -39,7 +39,7 @@ Ask questions like "How much did I spend on food this month?" or "Add kottu 1200
 
 Vela is a personal budgeting tool. It does not move money, give loans or connect to your bank account.
 
-Privacy policy: https://dinsara0611.github.io/vela/privacy.html
+Privacy policy: https://vela-money.github.io/privacy.html
 
 ## Category
 Finance
@@ -49,7 +49,7 @@ Budget, Expense tracker, Personal finance, Money manager, Bill reminder
 
 ## Contact details
 Email: (your Zyton Labs Gmail)
-Website: https://dinsara0611.github.io/vela/
+Website: https://vela-money.github.io/
 
 ## Graphics (files in this folder)
 | Play Console field | File |

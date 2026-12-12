@@ -19,8 +19,8 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const APP_URL = "https://dinsara0611.github.io/vela/app/";
-const ICON = "https://dinsara0611.github.io/vela/icon-192.png";
+const APP_URL = "https://vela-money.github.io/app/";
+const ICON = "https://vela-money.github.io/icon-192.png";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 // The same look as the sign-in code email (supabase/email-templates/magic-link.html): violet header with the
