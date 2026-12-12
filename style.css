@@ -7144,3 +7144,27 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
 @media (max-width: 359.98px) { html .tabbar .tab.active .tab-label { max-width: 70px; } html .tabbar .tab, html[data-theme] .tabbar .tab { font-size: 12.5px !important; } }
 @media (max-width: 299.98px) { .tabbar .tab-label { display: none; } }
 @media (max-width: 959px) and (prefers-reduced-motion: reduce) { html .tabbar .tab, .tabbar .tab-label { transition: none !important; } }
+
+/* Computer Insights in the Home dashboard's style (4.88.6): the bubbles sit on a dark dashboard card,
+   and the spending list is the one coloured card, like the balance card on Home. */
+@media (min-width: 960px) {
+    .view:not(#tab-dashboard) .bubbles-card#spend-bubbles-card {
+        background: radial-gradient(60% 70% at 30% 50%, color-mix(in srgb, var(--primary-solid) 16%, transparent), transparent 70%), var(--dk-card);
+        border: 1px solid var(--dk-line); box-shadow: none; border-radius: 28px; padding: 14px; gap: 14px;
+    }
+    #spend-bubbles-card .bubbles-sheet {
+        background: var(--primary-grad); color: var(--on-primary, #fff); border-radius: 24px; padding: 24px;
+        box-shadow: 0 24px 44px -26px var(--primary-glow); position: relative; overflow: hidden;
+        --text: #fff; --text-2: rgba(255, 255, 255, 0.82); --text-3: rgba(255, 255, 255, 0.7);
+    }
+    #spend-bubbles-card .bubbles-sheet::before { content: ''; position: absolute; inset: -40% -25% auto auto; width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 65%); pointer-events: none; }
+    #spend-bubbles-card .bubbles-head .link, #spend-bubbles-card .bubbles-head a, #spend-bubbles-card .bubbles-head button { color: #fff; }
+    #spend-bubbles-card .bubbles-total { color: #fff; }
+    #spend-bubbles-card .bubble-tile { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    #spend-bubbles-card .bubble-tile:hover { background: rgba(255, 255, 255, 0.2); border-color: rgba(255, 255, 255, 0.3); }
+    #spend-bubbles-card .bubble-tile-head, #spend-bubbles-card .bubble-tile-head .ic { color: #fff; }
+    #spend-bubbles-card .bubble-tile-share i { background: rgba(255, 255, 255, 0.22); }
+    #spend-bubbles-card .bubble-tile-share i::after { background: #fff; }
+    #spend-bubbles-card .bubble-tile-share b { color: rgba(255, 255, 255, 0.9); }
+    :root[data-theme="light"] .view:not(#tab-dashboard) .bubbles-card#spend-bubbles-card { background: radial-gradient(60% 70% at 30% 50%, color-mix(in srgb, var(--primary-solid) 30%, transparent), transparent 70%), #1b1924; border-color: transparent; }
+}
