@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.89.2';
+const APP_VERSION = '4.89.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -7330,7 +7330,7 @@ const renderBubbles = (entries, total) => {
     const top = entries.slice(0, BUBBLE_SLOTS.length);
     const first = top.length ? top[0][1] : 0;
     // Size follows spending (area), and the circles are packed snugly around the biggest one.
-    const sizes = top.map(([, v]) => Math.max(0.23, 0.42 * Math.sqrt(first > 0 ? v / first : 0)));
+    const sizes = top.map(([, v]) => Math.max(0.26, 0.42 * Math.sqrt(first > 0 ? v / first : 0)));
     const placed = [];
     const gap = 0.05; // room for the share rings
     sizes.forEach((d, i) => {
