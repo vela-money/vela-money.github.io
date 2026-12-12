@@ -1,7 +1,7 @@
 <!-- Vela: "Magic link or OTP" email. Paste into Supabase → Authentication → Emails → Magic link or OTP
      (subject: Your Vela code: {{ .Token }}). Needs custom SMTP. Tables and inline styles so Gmail, Outlook and
      phone mail apps (light and dark) show it the same.
-     No sign-in link on purpose: mail scanners open links, and opening it would use up the code before it is typed. The logo is a transparent PNG (email-logo.png on the site). -->
+     No sign-in link on purpose: mail scanners open links, and opening it would use up the code before it is typed. No pictures, links or hidden text: those make spam filters suspicious. -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,17 +12,13 @@
 <title>Your Vela code</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f2f9;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your Vela code is {{ .Token }}. It works for 1 hour.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2f9;">
   <tr>
     <td align="center" style="padding:36px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
         <tr>
           <td align="center" style="padding:0 0 22px;">
-            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-              <td style="vertical-align:middle;"><img src="https://vela-money.github.io/email-logo.png" width="34" height="34" alt="" style="display:block;border:0;"></td>
-              <td style="vertical-align:middle;padding-left:8px;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#6d28d9;">Vela</td>
-            </tr></table>
+            <div style="font-size:26px;font-weight:800;letter-spacing:-0.5px;color:#6d28d9;">Vela</div>
           </td>
         </tr>
         <tr>
