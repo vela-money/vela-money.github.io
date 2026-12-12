@@ -7350,3 +7350,114 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
     .tx-list.dk-tx { padding: 4px 8px 8px; }
     .tx-list.dk-tx > li > .tx, .tx-list.dk-tx > li:first-child > .tx, .tx-list.dk-tx > li:last-child > .tx { border-radius: 16px; }
 }
+
+/* =========================================================================
+   Liquid glass, like the reference video (4.88.8). Every tab on phones: a frosted inside and a thin rim that is
+   bright on the top-left and bottom-right corners and fades away in between (two backgrounds: the fill on the
+   padding box, the rim gradient on the border box). The chosen tab in a switcher is solid white.
+   ========================================================================= */
+@media (max-width: 959px) {
+    :root {
+        --lg-fill: rgba(28, 28, 34, 0.42);
+        --lg-fill-on: rgba(255, 255, 255, 0.14);
+        --lg-rim: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 32%, rgba(255, 255, 255, 0.04) 62%, rgba(255, 255, 255, 0.4));
+        --lg-rim-soft: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.05) 35%, rgba(255, 255, 255, 0.03) 65%, rgba(255, 255, 255, 0.22));
+    }
+    /* the bar itself: frosted, with the rim */
+    html .tabbar.tabbar {
+        border: 1px solid transparent !important;
+        background: linear-gradient(var(--lg-fill), var(--lg-fill)) padding-box, var(--lg-rim-soft) border-box !important;
+        -webkit-backdrop-filter: blur(24px) saturate(170%) !important; backdrop-filter: blur(24px) saturate(170%) !important;
+        box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.85) !important;
+    }
+    /* each tab: a glass circle */
+    html .tabbar .tab, html[data-theme] .tabbar .tab {
+        border: 1px solid transparent !important;
+        background: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)) padding-box, var(--lg-rim-soft) border-box !important;
+        box-shadow: none !important;
+        color: rgba(255, 255, 255, 0.82) !important;
+    }
+    /* the open tab: lighter glass and a brighter rim, with a soft light from below like the video */
+    html .tabbar .tab.active, html[data-theme] .tabbar .tab.active {
+        background: radial-gradient(90% 120% at 50% 130%, rgba(var(--primary-hi-rgb), 0.38), transparent 60%) padding-box,
+                    linear-gradient(var(--lg-fill-on), var(--lg-fill-on)) padding-box, var(--lg-rim) border-box !important;
+        color: #fff !important;
+    }
+    /* switchers: a glass track with the rim; the chosen one solid white */
+    .segmented {
+        border: 1px solid transparent !important;
+        background: linear-gradient(var(--lg-fill), var(--lg-fill)) padding-box, var(--lg-rim-soft) border-box !important;
+    }
+    .segmented button[aria-pressed="true"] { background: #fff !important; color: #131218 !important; box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.6) !important; }
+    /* filter chips and the round buttons at the top: the same glass */
+    .chip, .appbar .icon-btn.bordered, .appbar .currency-chip {
+        border: 1px solid transparent !important;
+        background: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)) padding-box, var(--lg-rim-soft) border-box !important;
+    }
+    .chip[aria-pressed="true"], .chip.active { background: linear-gradient(#fff, #fff) padding-box, linear-gradient(#fff, #fff) border-box !important; color: #131218 !important; }
+
+    /* light mode: frosted white glass with a soft grey rim; the chosen one solid black */
+    html[data-theme="light"] {
+        --lg-fill: rgba(255, 255, 255, 0.62);
+        --lg-rim: linear-gradient(135deg, rgba(255, 255, 255, 1), rgba(19, 18, 24, 0.08) 35%, rgba(19, 18, 24, 0.05) 65%, rgba(255, 255, 255, 0.9));
+        --lg-rim-soft: linear-gradient(135deg, rgba(255, 255, 255, 1), rgba(19, 18, 24, 0.07) 35%, rgba(19, 18, 24, 0.05) 65%, rgba(255, 255, 255, 0.85));
+    }
+    html[data-theme="light"] .tabbar .tab { background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)) padding-box, var(--lg-rim-soft) border-box !important; color: rgba(19, 18, 24, 0.66) !important; }
+    html[data-theme="light"] .tabbar .tab.active { background: linear-gradient(#131218, #131218) padding-box, linear-gradient(#131218, #131218) border-box !important; color: #fff !important; }
+    html[data-theme="light"] .segmented:not(.on-panel) button[aria-pressed="true"] { background: #131218 !important; color: #fff !important; }
+    html[data-theme="light"] .chip { background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6)) padding-box, var(--lg-rim-soft) border-box !important; }
+    html[data-theme="light"] .chip[aria-pressed="true"], html[data-theme="light"] .chip.active { background: linear-gradient(#131218, #131218) padding-box, linear-gradient(#131218, #131218) border-box !important; color: #fff !important; }
+    /* on the coloured top panel the glass stays light (white rim) in both themes */
+    .on-panel.segmented, .on-panel .segmented { background: linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.1)) padding-box, linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.1) 35%, rgba(255, 255, 255, 0.06) 65%, rgba(255, 255, 255, 0.45)) border-box !important; }
+    .on-panel.segmented button[aria-pressed="true"], .on-panel .segmented button[aria-pressed="true"] { background: #fff !important; color: #131218 !important; }
+}
+
+/* Income / Spent card on phone Home (4.88.8): the same liquid glass, its stacked cards behind too */
+@media (max-width: 959px) {
+    .hero-stack {
+        border: 1px solid transparent !important;
+        background: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04)) padding-box, var(--lg-rim) border-box !important;
+        -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+        box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.7);
+    }
+    .hero-stack::before, .hero-stack::after {
+        border: 1px solid transparent !important; border-bottom: 0 !important;
+        background: linear-gradient(rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.06)) padding-box, var(--lg-rim-soft) border-box !important;
+    }
+    .hero-stack::after { background: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)) padding-box, var(--lg-rim-soft) border-box !important; }
+    .hero-stack .flow {
+        border: 1px solid transparent !important;
+        background: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)) padding-box, var(--lg-rim-soft) border-box !important;
+    }
+    html.native .hero-stack { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 959px) {
+    .act-pill, .act-round {
+        border: 1px solid transparent !important;
+        background: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)) padding-box, var(--lg-rim-soft) border-box !important;
+    }
+    html[data-theme="light"] .act-pill, html[data-theme="light"] .act-round { background: linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7)) padding-box, var(--lg-rim-soft) border-box !important; }
+}
+
+/* Income / Spent: two whole cards stacked behind (like cards in a wallet), not cut-off strips (4.88.8) */
+@media (max-width: 959px) {
+    .hero-stack { isolation: isolate; margin-top: 22px !important;
+        background: linear-gradient(rgba(42, 30, 66, 0.82), rgba(30, 22, 48, 0.86)) padding-box, var(--lg-rim) border-box !important; }
+    .hero-stack::before, .hero-stack::after {
+        top: -11px !important; bottom: 11px; height: auto !important; left: 5% !important; right: 5% !important;
+        border-radius: 20px !important; border: 1px solid transparent !important; z-index: -1;
+        background: linear-gradient(rgba(60, 46, 90, 0.75), rgba(60, 46, 90, 0.75)) padding-box, var(--lg-rim-soft) border-box !important;
+    }
+    .hero-stack::after { top: -21px !important; bottom: 21px; left: 10% !important; right: 10% !important; z-index: -2; opacity: 0.75;
+        background: linear-gradient(rgba(72, 56, 106, 0.6), rgba(72, 56, 106, 0.6)) padding-box, var(--lg-rim-soft) border-box !important; }
+}
+@media (max-width: 959px) {
+    .hero-stack { background: linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05)) padding-box, var(--lg-rim) border-box !important; }
+    /* only the part above the front card shows: whole rounded tops, nothing seen through the front */
+    .hero-stack::before { clip-path: inset(0 0 calc(100% - 12px) 0); opacity: 1 !important;
+        background: linear-gradient(rgb(74, 58, 104), rgb(66, 51, 94)) padding-box, var(--lg-rim-soft) border-box !important; }
+    .hero-stack::after { clip-path: inset(0 0 calc(100% - 12px) 0); opacity: 1 !important;
+        background: linear-gradient(rgb(58, 45, 84), rgb(52, 40, 76)) padding-box, var(--lg-rim-soft) border-box !important; }
+    html[data-theme="light"] .hero-stack::before { background: linear-gradient(rgb(110, 84, 200), rgb(100, 74, 190)) padding-box, var(--lg-rim-soft) border-box !important; }
+    html[data-theme="light"] .hero-stack::after { background: linear-gradient(rgb(92, 66, 182), rgb(84, 60, 172)) padding-box, var(--lg-rim-soft) border-box !important; }
+}
