@@ -42,7 +42,7 @@ function layout(o: { preheader: string; title: string; intro: string; body: stri
 ${o.body}
 <div style="text-align:center;padding-top:22px;"><a href="${APP_URL}" style="display:inline-block;padding:13px 30px;border-radius:999px;background:#6d28d9;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">${esc(o.button)}</a></div>
 </td></tr>
-<tr><td align="center" style="padding:22px 12px 0;font-size:12.5px;line-height:1.6;color:#8a839e;">${o.foot}</td></tr>
+<tr><td align="center" style="padding:22px 12px 0;font-size:12.5px;line-height:1.6;color:#8a839e;">${o.foot}<div style="padding-top:14px;font-size:12px;color:#a39cb8;">Powered by <strong style="color:#6d28d9;">Zyton Labs</strong></div></td></tr>
 </table></td></tr></table></body></html>`;
 }
 

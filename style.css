@@ -4563,6 +4563,11 @@ body.approve-waiting { overflow: hidden; }
 .mfa-overlay { z-index: 450; } /* above the "approve on your other phone" screen */
 .mfa-setup { display: grid; justify-items: center; gap: 8px; margin: var(--sp-3) 0; }
 .mfa-qr { width: 200px; height: 200px; border-radius: 16px; background: #ffffff; padding: 8px; }
+.mfa-phone { display: grid; gap: 8px; width: 100%; text-align: center; }
+.mfa-phone[hidden], .mfa-qr[hidden] { display: none; }
+.mfa-open { text-decoration: none; }
+.mfa-key-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.mfa-copy { width: auto; min-height: 40px; padding: 0 16px; }
 .mfa-secret { font-size: var(--fs-sm); letter-spacing: 0.08em; word-break: break-all; text-align: center; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); user-select: all; }
 .mfa-code { font-size: 1.6rem; letter-spacing: 0.4em; text-align: center; }
 .mfa-row { margin: var(--sp-2) 0; }
@@ -6108,7 +6113,7 @@ html[data-font="clear"] { --font-display: 'Atkinson Hyperlegible', system-ui, sa
     .sidebar-brand .gradient-text { display: none; }
     .sidebar-brand .brand-mark { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
     .sidebar-brand .brand-mark svg { width: 26px; height: 26px; }
-    .sidebar > .btn-primary { width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%; font-size: 0; gap: 0; display: grid; place-items: center; position: relative; }
+    .sidebar > .btn-primary { width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 50%; font-size: 0; gap: 0; display: flex; align-items: center; justify-content: center; line-height: 0; position: relative; }
     .sidebar > .btn-primary .ic { width: 22px; height: 22px; }
     .sidebar-nav { align-items: center; gap: 8px; }
     .sidebar .side-link {
@@ -6797,3 +6802,209 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .main.has-panel .appbar:not(.is-scrolled) .brand-mark { background: none !important; border: 0 !important; box-shadow: none !important; }
 .brand-mark svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 8px var(--primary-glow, transparent)); }
 .sidebar-brand .brand-mark svg { width: 36px; height: 36px; }
+
+/* "Powered by Zyton Labs" line (sign-in screen and Settings) */
+.powered-by { margin: var(--sp-4) 0 0; text-align: center; font-size: var(--fs-xs, 0.75rem); color: var(--text-3); letter-spacing: 0.02em; }
+.powered-by strong { font-weight: 700; background: linear-gradient(90deg, var(--primary), var(--pal-pink, #ff2a5f)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* "Vela home" pill on the sign-in screen (website only): back to the main page */
+.auth-home {
+    position: absolute; z-index: 2; top: calc(var(--safe-top) + 14px); left: 16px; display: inline-flex; align-items: center; gap: 6px;
+    height: 38px; padding: 0 14px 0 8px; border-radius: 999px; text-decoration: none; color: #fff; font-size: 13.5px; font-weight: 600;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    transition: background 0.2s ease, transform 0.2s ease, gap 0.2s ease;
+}
+.auth-home .ic { width: 16px; height: 16px; transition: transform 0.2s ease; }
+.auth-home-sail { width: 18px; height: 18px; }
+.auth-home:hover { background: rgba(255, 255, 255, 0.18); }
+.auth-home:hover .ic { transform: translateX(-3px); }
+.auth-home:active { transform: scale(0.97); }
+.auth-home:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (min-width: 960px) and (min-height: 600px) { .auth-home { top: 22px; left: 22px; } }
+@media (prefers-reduced-motion: reduce) { .auth-home, .auth-home .ic { transition: none; } }
+@media not all and (min-width: 960px) and (min-height: 600px) { .auth-hero:has(.auth-home) { padding-top: calc(var(--safe-top) + var(--sp-8) + 40px); } }
+
+/* =========================================================================
+   Insights on a computer (960 px and wider): a dashboard, not the phone layout stretched.
+   Toolbar row, six figures in one row, the bubbles on their gradient panel beside a ranked list of the biggest
+   categories, then the charts and breakdowns side by side.
+   ========================================================================= */
+.bubble-tile-share { display: none; }
+@media not all and (min-width: 960px) { .bubbles-top > .bubble-tile:nth-child(n+3) { display: none; } }
+@media (min-width: 960px) {
+    #tab-analytics.active { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    #tab-analytics > * { grid-column: 1 / -1; min-width: 0; }
+    #tab-analytics > .view-bar { grid-column: 1 / span 5; min-width: 0; align-self: center; }
+    #tab-analytics > .insights-scope { grid-column: 6 / span 3; align-self: center; }
+    #tab-analytics > .segmented:not(.insights-scope) { grid-column: 9 / -1; align-self: center; }
+    #tab-analytics > .insights-scope[hidden] + .segmented { grid-column: 6 / -1; justify-self: end; min-width: 380px; }
+
+    /* figures: one row of six */
+    #tab-analytics .metric-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+    #tab-analytics .metric-grid > .metric { padding: 18px 18px 16px; min-height: 118px; justify-content: space-between; animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-analytics .metric-grid > .metric:nth-child(2) { animation-delay: 40ms; }
+    #tab-analytics .metric-grid > .metric:nth-child(3) { animation-delay: 80ms; }
+    #tab-analytics .metric-grid > .metric:nth-child(4) { animation-delay: 120ms; }
+    #tab-analytics .metric-grid > .metric:nth-child(5) { animation-delay: 160ms; }
+    #tab-analytics .metric-grid > .metric:nth-child(6) { animation-delay: 200ms; }
+    #tab-analytics .metric-grid > .metric:hover { transform: translateY(-3px); }
+    #tab-analytics .metric-value { font-size: 22px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* bubbles panel: gradient on the left, the ranked list on a light sheet on the right */
+    .view:not(#tab-dashboard) .bubbles-card#spend-bubbles-card {
+        display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 18px; align-items: stretch;
+        padding: 18px; background: var(--hero-bg); border: 0; box-shadow: 0 30px 60px -40px var(--primary-glow); border-radius: 32px;
+        animation: insRise 0.6s var(--dk-ease) both;
+    }
+    #spend-bubbles-card .bubbles { width: 100%; max-width: 500px; justify-self: center; align-self: center; margin: 8px 0; }
+    #spend-bubbles-card .bubbles.is-empty { max-width: none; }
+    #spend-bubbles-card .bubble { transition: transform 0.35s var(--dk-ease), box-shadow 0.35s var(--dk-ease); }
+    #spend-bubbles-card .bubble:hover { transform: translate(-50%, -50%) scale(1.06); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.55), inset 0 0 0 6px rgba(255, 255, 255, 0.06); z-index: 2; }
+    #spend-bubbles-card .bubble-name { font-size: 12.5px; }
+    #spend-bubbles-card .bubble-pct { font-size: 16px; }
+    #spend-bubbles-card .bubbles-sheet { margin: 0; padding: 26px; border-radius: 24px; text-align: left; display: flex; flex-direction: column; }
+    #spend-bubbles-card .bubbles-total { font-size: 40px; margin: 6px 0 18px; }
+    #spend-bubbles-card .bubbles-top { grid-template-columns: 1fr; gap: 8px; }
+    #spend-bubbles-card .bubble-tile {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head amt" "share share"; align-items: center; column-gap: 12px; row-gap: 8px;
+        padding: 12px 14px; border-radius: 16px; border: 1px solid transparent; cursor: pointer;
+        transition: transform 0.3s var(--dk-ease), border-color 0.3s, background 0.3s;
+        animation: insRise 0.55s var(--dk-ease) both;
+    }
+    #spend-bubbles-card .bubble-tile:nth-child(2) { animation-delay: 50ms; }
+    #spend-bubbles-card .bubble-tile:nth-child(3) { animation-delay: 100ms; }
+    #spend-bubbles-card .bubble-tile:nth-child(4) { animation-delay: 150ms; }
+    #spend-bubbles-card .bubble-tile:nth-child(5) { animation-delay: 200ms; }
+    #spend-bubbles-card .bubble-tile:hover { transform: translateX(4px); border-color: color-mix(in srgb, var(--primary-solid) 30%, transparent); }
+    #spend-bubbles-card .bubble-tile-head { grid-area: head; justify-content: flex-start; flex-direction: row-reverse; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: var(--text); }
+    #spend-bubbles-card .bubble-tile-head .ic { color: var(--c, var(--primary)); }
+    #spend-bubbles-card .bubble-tile-amt { grid-area: amt; font-size: 16px; }
+    #spend-bubbles-card .bubble-tile-share { grid-area: share; display: flex; align-items: center; gap: 10px; }
+    #spend-bubbles-card .bubble-tile-share i { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-pressed, rgba(127, 127, 127, 0.18)); position: relative; overflow: hidden; }
+    #spend-bubbles-card .bubble-tile-share i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 1%); border-radius: inherit; background: var(--primary-grad); transform-origin: left; animation: tileBar 0.9s var(--dk-ease) 0.2s both; }
+    #spend-bubbles-card .bubble-tile-share b { font-size: 12px; font-weight: 700; color: var(--text-2); min-width: 3ch; text-align: right; }
+
+    /* charts and breakdowns */
+    #tab-analytics .chart-pair { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; }
+    #tab-analytics .chart-pair > section, #tab-analytics > section.card { padding: 22px; animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-analytics #category-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #tab-analytics > #section-breakdown-card:not([hidden]) { grid-column: 1 / span 6; }
+    #tab-analytics > #section-breakdown-card:not([hidden]) + section.card { grid-column: 7 / -1; }
+    #tab-analytics #income-breakdown { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #tab-analytics > #section-breakdown-card:not([hidden]) + section.card #income-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) and (max-width: 1240px) {
+    #tab-analytics .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #tab-analytics .chart-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@keyframes insRise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes tileBar { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+    #tab-analytics .metric-grid > .metric, #spend-bubbles-card, #spend-bubbles-card .bubble-tile, #spend-bubbles-card .bubble-tile-share i::after,
+    #tab-analytics .chart-pair > section, #tab-analytics > section.card { animation: none; }
+}
+@media (min-width: 960px) {
+    #spend-bubbles-card .bubble-tile-head { justify-content: flex-end; }
+    #spend-bubbles-card .bubbles-sheet { justify-content: center; }
+}
+@media (min-width: 1240px) { #tab-analytics #category-breakdown { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Home on a computer: Trip and Funds as dashboard cards, side by side */
+@media (min-width: 960px) {
+    #tab-dashboard.active > #dash-trip:not(:empty) { grid-column: 1; }
+    #tab-dashboard.active > #dash-trip:not(:empty) + #dash-sections:not(:empty) { grid-column: 2; }
+    #tab-dashboard.active > #dash-trip:empty + #dash-sections { grid-column: 1 / -1; }
+    #tab-dashboard > #dash-trip > .trip-card, #tab-dashboard > #dash-sections > .sec-home {
+        height: 100%; margin: 0; padding: 24px; border-radius: 28px; background: var(--dk-card); border: 1px solid var(--dk-line); box-shadow: none;
+        transition: transform 0.35s var(--dk-ease), box-shadow 0.35s var(--dk-ease), border-color 0.3s; animation: insRise 0.6s var(--dk-ease) both;
+    }
+    #tab-dashboard > #dash-trip > .trip-card:hover, #tab-dashboard > #dash-sections > .sec-home:hover { transform: translateY(-2px); box-shadow: 0 22px 40px -30px rgba(0, 0, 0, 0.55); border-color: color-mix(in srgb, var(--primary-solid) 22%, var(--dk-line)); }
+    #tab-dashboard > #dash-trip .trip-badge { width: 44px; height: 44px; border-radius: 50%; background: var(--dk-raise); }
+    #tab-dashboard > #dash-trip .trip-amount .amount { font-size: 34px; letter-spacing: -0.03em; }
+    #tab-dashboard > #dash-trip .meter { height: 10px; border-radius: 999px; }
+    #tab-dashboard > #dash-trip .trip-actions .btn, #tab-dashboard > #dash-sections .sec-home-divide { height: 46px; border-radius: 999px; }
+    #tab-dashboard > #dash-trip .trip-actions .btn-secondary { background: var(--dk-raise); border: 1px solid var(--dk-line); }
+    #tab-dashboard > #dash-trip .trip-actions .btn-primary, #tab-dashboard > #dash-sections .sec-home-divide { background: var(--dk-ink); color: var(--dk-on-ink); box-shadow: none; }
+    #tab-dashboard > #dash-sections .sec-home .card-title, #tab-dashboard > #dash-trip .trip-title > span:first-child { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+    #tab-dashboard > #dash-sections .sec-chip { border-radius: 999px; background: var(--dk-raise); border: 1px solid var(--dk-line); }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: reduce) { #tab-dashboard > #dash-trip > .trip-card, #tab-dashboard > #dash-sections > .sec-home { animation: none; } }
+/* Home on a computer: Payments as one dashboard card with compact rows */
+@media (min-width: 960px) {
+    #tab-dashboard.active > #due-section:not([hidden]) { padding: 22px 24px; border-radius: 28px; background: var(--dk-card); border: 1px solid var(--dk-line); animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-dashboard > #due-section .section-head h2 { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+    #tab-dashboard > #due-section .pay-list { gap: 0; }
+    #tab-dashboard > #due-section .pay-row { padding: 12px 6px; border: 0; border-radius: 0; background: transparent; box-shadow: none; transition: background 0.25s; }
+    #tab-dashboard > #due-section .pay-row + .pay-row { border-top: 1px solid var(--dk-line); }
+    #tab-dashboard > #due-section .pay-row:hover { background: color-mix(in srgb, var(--dk-raise) 60%, transparent); border-radius: 16px; }
+    #tab-dashboard > #due-section .pay-row[data-status="overdue"] { background: linear-gradient(90deg, rgba(255, 42, 95, 0.08), transparent 60%); border-radius: 16px; }
+    #tab-dashboard > #due-section .pay-end { flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+    #tab-dashboard > #due-section .pay-end .btn-primary { border-radius: 999px; background: var(--dk-ink); color: var(--dk-on-ink); box-shadow: none; }
+    #tab-dashboard > #due-section .pay-later-btn { margin: 0; }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: reduce) { #tab-dashboard.active > #due-section { animation: none; } }
+/* Top bar on a computer: same colour as the page, no strip line, lined up with the page column, rate in the middle */
+@media (min-width: 960px) {
+    .appbar { padding-left: max(32px, calc((100% - 1320px) / 2 + 32px)); padding-right: max(32px, calc((100% - 1320px) / 2 + 32px)); border-bottom-color: transparent; transition: box-shadow 0.3s; }
+    html .appbar, html[data-theme] .appbar, html[data-theme] .appbar.is-scrolled { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; }
+    html[data-theme="light"] .appbar.is-scrolled { background: color-mix(in srgb, #eae9f2 80%, transparent); }
+    html:not([data-theme="light"]) .appbar.is-scrolled { background: rgba(0, 0, 0, 0.8); }
+    html .appbar.is-scrolled { -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+    .appbar .page-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .appbar-titles { justify-content: center; align-self: center; }
+    .appbar .rate-chip { height: 36px; padding: 0 14px; border-radius: 999px; background: var(--dk-raise); border: 1px solid var(--dk-line); color: var(--text-2); font-weight: 500; }
+    .appbar.is-scrolled { box-shadow: 0 12px 30px -24px rgba(0, 0, 0, 0.45); }
+    .view.active > .pg-head { margin-top: 10px; }
+}
+@media (min-width: 960px) {
+    /* Home side cards: their own height, not stretched with a big empty middle */
+    .dk-side .dk-linkcard { flex: 0 0 auto; min-height: 0; gap: 6px; }
+    .dk-side .dk-linkcard > strong { margin-top: 14px; }
+    html:not([data-theme="light"]) .appbar.is-scrolled { background: rgba(13, 12, 18, 0.94); }
+    html[data-theme="light"] .appbar.is-scrolled { background: color-mix(in srgb, #eae9f2 94%, transparent); }
+}
+@media (min-width: 960px) {
+    :root:root .appbar.appbar { border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    :root:root .appbar.appbar:not(.is-scrolled) { background: transparent; }
+    :root:root:not([data-theme="light"]) .appbar.appbar.is-scrolled { background: #000; }
+    :root:root[data-theme="light"] .appbar.appbar.is-scrolled { background: rgb(234, 233, 242); }
+}
+/* Totals on a coloured card (any Premium colour): white figures that read on every colour, a small coloured dot says which is which */
+@media (min-width: 960px) {
+    #tab-activity .summary-strip .amount { color: #fff !important; font-weight: 700; font-size: 1.05rem; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.18); }
+    #tab-activity .summary-item > span:first-child { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
+    #tab-activity .summary-item > span:first-child::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
+    #tab-activity .summary-item:nth-child(1) > span:first-child::before { background: #22c55e; }
+    #tab-activity .summary-item:nth-child(2) > span:first-child::before { background: #ff2a5f; }
+}
+/* Money bar on Home: spent more than came in fills every piece in a warning colour instead of showing all empty */
+@media (min-width: 960px) {
+    .dk-segs i.on.over { background: #ff5c8a; }
+    .dk-hl .dk-segs i.on.over { background: #ffd0dc; box-shadow: inset 0 0 0 2px #ff5c8a; }
+}
+@media (min-width: 960px) {
+    .appbar .appbar-titles { flex-direction: row; align-items: center; gap: 10px; }
+    body.is-premium .appbar .vp-name { margin: 0; font-size: 14px; }
+}
+/* "Vela home": back to the Vela website from the dashboard (computers) and from the PIN screen (web) */
+.vela-home {
+    display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 8px; border-radius: 999px; text-decoration: none;
+    font-size: 13.5px; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--border); flex: none;
+    transition: background 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, gap 0.3s ease;
+}
+.vela-home .ic { width: 16px; height: 16px; color: var(--text-2); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.vela-home-sail { width: 18px; height: 18px; transform-origin: 50% 90%; }
+.vela-home:hover { gap: 8px; transform: translateY(-1px); box-shadow: 0 10px 22px -14px rgba(0, 0, 0, 0.45); }
+.vela-home:hover .ic { transform: translateX(-3px); }
+.vela-home:hover .vela-home-sail { animation: velaSway 0.9s ease-in-out; }
+.vela-home:active { transform: scale(0.97); }
+.vela-home:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@keyframes velaSway { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-10deg); } 65% { transform: rotate(6deg); } }
+.vela-home.is-dash { display: none; }
+@media (min-width: 960px) {
+    .vela-home.is-dash { display: inline-flex; background: var(--dk-raise); border-color: var(--dk-line); animation: velaHomeIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both 0.15s; }
+}
+.vela-home.is-lock { position: fixed; z-index: 3; top: calc(var(--safe-top, 0px) + 16px); left: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); animation: velaHomeIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both 0.2s; }
+@media (min-width: 960px) { .vela-home.is-lock { top: 24px; left: 24px; } }
+@keyframes velaHomeIn { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: reduce) { .vela-home, .vela-home .ic, .vela-home.is-dash, .vela-home.is-lock { transition: none; animation: none; } .vela-home:hover .vela-home-sail { animation: none; } }

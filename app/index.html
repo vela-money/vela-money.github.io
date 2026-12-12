@@ -30,6 +30,8 @@
                 var look = JSON.parse(localStorage.getItem('vela-look') || 'null') || {};
                 var acc = (look.v === 5 && look.accent === 'glow') ? 'violet' : look.accent;
                 if (!onboarded) acc = 'violet'; // the sign-in screen always shows the main colour
+                var lookOn = localStorage.getItem('vela-look-on') === '1'; // colour and font are Vela Premium
+                if (!lookOn) { acc = 'violet'; look.font = 'vela'; look.vars = null; }
                 if (acc && acc !== 'violet') root.setAttribute('data-accent', acc);
                 if (onboarded && look.accent === 'custom' && look.vars && look.vars[theme === 'light' ? 'light' : 'dark']) {
                     var cv = look.vars[theme === 'light' ? 'light' : 'dark'];
@@ -56,13 +58,14 @@
     <meta name="apple-mobile-web-app-title" content="Vela">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.88.2">
+    <link rel="stylesheet" href="style.css?v=4.88.3">
 </head>
 <body data-view="dashboard">
 
@@ -229,6 +232,7 @@
                     <div class="appbar-titles">
                         <span class="vp-name" aria-label="Vela Premium"><b>Vela</b><span class="vp-word">Premium</span></span>
                         <h1 class="page-title" id="page-title">Home</h1>
+                        <a class="vela-home is-dash" id="dash-home" href="./"><svg class="ic"><use href="#i-chevron-left"/></svg><svg class="vela-home-sail" aria-hidden="true"><use href="#logo-sail"/></svg><span>Vela home</span></a>
                         <button class="rate-chip" type="button" id="rate-chip">
                             <span class="status-dot" id="connection-indicator"></span>
                             <span id="current-rate-display">1 USD = 300.00 LKR</span>
@@ -776,6 +780,7 @@
 
                     <p class="app-version" id="app-version">Vela. Exchange rates from open.er-api.com</p>
                     <p class="app-version"><a href="https://vela-money.github.io/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+                    <p class="powered-by">Powered by <strong>Zyton Labs</strong></p>
                 </section>
             </main>
         </div>
@@ -1011,9 +1016,17 @@
             <div class="sheet-body">
                 <p class="card-sub" id="mfa-intro"></p>
                 <div class="mfa-setup" id="mfa-setup" hidden>
+                    <div class="mfa-phone" id="mfa-phone">
+                        <a class="btn btn-primary btn-block mfa-open" id="mfa-open" href="#">Add Vela to my authenticator app</a>
+                        <span class="field-hint">Opens Google Authenticator (or the one you use) with Vela ready to save. Then come back here.</span>
+                    </div>
                     <img class="mfa-qr" id="mfa-qr" alt="QR code to scan with your authenticator app">
-                    <span class="field-hint">Can't scan? Type this key in the app:</span>
-                    <code class="mfa-secret" id="mfa-secret"></code>
+                    <span class="field-hint" id="mfa-key-hint">Can't scan? Type this key in the app:</span>
+                    <div class="mfa-key-row">
+                        <code class="mfa-secret" id="mfa-secret"></code>
+                        <button type="button" class="btn btn-secondary mfa-copy" id="btn-mfa-copy">Copy key</button>
+                    </div>
+                    <button type="button" class="link-btn" id="btn-mfa-showqr" hidden>Using another phone? Show the QR code</button>
                 </div>
                 <div class="field">
                     <label class="field-label" for="mfa-code">6-digit code</label>
@@ -2203,6 +2216,7 @@
 
     <!-- ================= APP LOCK ================= -->
     <div class="lock" id="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+        <a class="vela-home is-lock" id="lock-home" href="./"><svg class="ic"><use href="#i-chevron-left"/></svg><svg class="vela-home-sail" aria-hidden="true"><use href="#logo-sail"/></svg><span>Vela home</span></a>
         <div class="lock-head">
             <div class="auth-logo"><svg aria-hidden="true"><use href="#logo-sail"/></svg></div>
             <h2 class="lock-title" id="lock-title">Enter your PIN</h2>
@@ -2228,6 +2242,7 @@
         <div class="auth-panel">
             <div class="auth-step active" id="auth-step-1">
                 <div class="auth-hero">
+                    <a class="auth-home" id="auth-home" href="./"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"/></svg><svg class="auth-home-sail" aria-hidden="true"><use href="#logo-sail"/></svg><span>Vela home</span></a>
                     <div class="auth-card" aria-hidden="true">
                         <span class="auth-chip"></span>
                         <svg class="auth-card-sail"><use href="#logo-sail"/></svg>
@@ -2287,6 +2302,7 @@
                     <div class="field"><label class="field-label" for="signup-password">Password</label><input type="password" id="signup-password" class="input" placeholder="At least 6 characters" required minlength="6" autocomplete="new-password"></div>
                     <button type="submit" class="btn btn-primary btn-block" id="btn-submit-signup">Create account</button>
                 </form>
+                <p class="powered-by">Powered by <strong>Zyton Labs</strong></p>
             </div>
 
             <div class="auth-step" id="auth-step-2">
@@ -2314,7 +2330,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.88.2"></script>
+    <script src="app.js?v=4.88.3"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

@@ -7,7 +7,8 @@
     <meta name="description" content="Ask a question about Vela, report a problem, share an idea or make a privacy request.">
     <link rel="canonical" href="https://vela-money.github.io/website/contact">
     <meta name="theme-color" content="#f6f2fb">
-    <link rel="icon" type="image/png" href="../icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="../favicon-96.png">
     <link rel="apple-touch-icon" href="../icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -81,7 +82,8 @@
 
         /* Ways to reach us */
         .ways { padding: 70px var(--gut) 20px; }
-        .ways-in { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+        .ways-in { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+        @media (max-width: 1100px) { .ways-in { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .way { position: relative; padding: 26px; border-radius: 26px; background: #fff; box-shadow: inset 0 0 0 1px var(--slip), 0 24px 50px -40px rgba(45, 27, 105, .6); text-decoration: none; display: flex; flex-direction: column; gap: 10px; transition: transform .35s var(--ease), box-shadow .35s; }
         .way:hover { transform: translateY(-4px); box-shadow: inset 0 0 0 2px var(--violet), 0 30px 60px -40px rgba(45, 27, 105, .8); }
         .way i { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--c); color: #fff; }
@@ -163,7 +165,43 @@
         .arriving .leave i { left: 50%; top: 50%; transform: scale(200); animation: shut .8s cubic-bezier(.7, 0, .2, 1) .1s forwards; }
         @keyframes shut { to { transform: scale(0); } }
 
+        /* Vela Help chat */
+        .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+        .chat { padding: 20px var(--gut) 10px; }
+        .chat-in { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 48px; align-items: center; }
+        .chat-h h2 { font-size: clamp(2.2rem, 4.6vw, 3.4rem); line-height: 1; }
+        .chat-h p { color: var(--ink-2); }
+        .chatbox { background: #fff; border-radius: 30px; box-shadow: 0 40px 70px -44px rgba(45, 27, 105, .6), inset 0 0 0 1px var(--slip); display: flex; flex-direction: column; height: 520px; overflow: hidden; }
+        .chat-top { display: flex; align-items: center; gap: 12px; padding: 16px 20px; background: linear-gradient(135deg, #6d28d9, #4c1d95 60%, #be185d); color: #fff; }
+        .chat-top b { display: block; font-family: var(--display); font-size: 1.05rem; }
+        .chat-top small { display: block; font-size: .82rem; color: rgba(255, 255, 255, .8); }
+        .chat-av { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .16); position: relative; }
+        .chat-av svg { width: 24px; height: 24px; }
+        .chat-av::after { content: ''; position: absolute; right: 1px; bottom: 1px; width: 10px; height: 10px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 2px #5b21b6; }
+        .chat-log { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+        .msg { max-width: 82%; padding: 11px 15px; border-radius: 20px; font-size: .97rem; line-height: 1.5; white-space: pre-wrap; animation: msgIn .4s var(--ease); }
+        .msg.them { align-self: flex-start; background: var(--paper); border-bottom-left-radius: 6px; }
+        .msg.me { align-self: flex-end; background: var(--violet); color: #fff; border-bottom-right-radius: 6px; }
+        .msg.note { align-self: center; background: #fff4e5; color: #8a4b00; font-size: .9rem; text-align: center; }
+        .msg.typing { display: inline-flex; gap: 5px; padding: 15px 16px; }
+        .msg.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); animation: dot 1.1s infinite ease-in-out; }
+        .msg.typing i:nth-child(2) { animation-delay: .15s; } .msg.typing i:nth-child(3) { animation-delay: .3s; }
+        @keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: .45; } 40% { transform: translateY(-5px); opacity: 1; } }
+        @keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+        .chat-chips { display: flex; gap: 8px; padding: 0 18px 12px; overflow-x: auto; scrollbar-width: none; }
+        .chat-chips button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--slip); background: #fff; font: 600 .88rem var(--body); color: var(--ink); cursor: pointer; transition: border-color .2s, transform .2s; }
+        .chat-chips button:hover { border-color: var(--lilac); transform: translateY(-1px); }
+        .chat-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--slip); }
+        .chat-form input { flex: 1; min-width: 0; min-height: 50px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--slip); font: 500 1rem var(--body); color: var(--ink); background: var(--cream); }
+        .chat-form input:focus { outline: none; border-color: var(--violet); }
+        .chat-form button { width: 50px; height: 50px; flex: none; border-radius: 50%; border: 0; background: var(--violet); color: #fff; display: grid; place-items: center; cursor: pointer; transition: transform .2s, background .2s; }
+        .chat-form button:hover { background: var(--violet-deep); transform: translateX(2px); }
+        .chat-form button:disabled { opacity: .5; cursor: default; transform: none; }
+        .chat-form button svg { width: 20px; height: 20px; }
+
         @media (max-width: 860px) {
+            .chat-in { grid-template-columns: 1fr; gap: 24px; }
+            .chatbox { height: 480px; border-radius: 24px; }
             .nav-pill a.text { display: none; }
             .nav-pill a.text.keep { display: inline-block; }
             .frame { padding: 120px 22px 50px; }
@@ -214,7 +252,12 @@
 
         <section class="ways" aria-label="Ways to reach us">
             <div class="ways-in">
-                <a class="way rise" href="#write" style="--c:#6d28d9">
+                <a class="way rise" href="#chat" style="--c:#db2777">
+                    <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></i>
+                    <b>Chat with Vela Help</b><span>Quick answers about Vela from our AI helper, any time.</span>
+                    <u>Start a chat <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></u>
+                </a>
+                <a class="way rise" href="#write" style="--c:#6d28d9;--d:.04s">
                     <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></i>
                     <b>Ask or report</b><span>A question, something that isn't working, or an idea for Vela.</span>
                     <u>Write to us <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></u>
@@ -229,6 +272,34 @@
                     <b>Privacy</b><span>What Vela keeps, what it never sends, and your rights.</span>
                     <u>Read the policy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></u>
                 </a>
+            </div>
+        </section>
+
+        <section class="chat" id="chat" aria-labelledby="chat-h">
+            <div class="chat-in">
+                <div class="chat-h rise">
+                    <span class="small">Vela Help · AI</span>
+                    <h2 id="chat-h">Ask <em class="s">anything about Vela.</em></h2>
+                    <p>Our AI helper answers questions about Vela: what it does, Premium, bank tracking, your account and privacy. For a problem it can't solve, write to us below.</p>
+                    <div class="honest"><b>Good to know</b>Answers come from AI (Google Gemini) and can be wrong. Don't type passwords, codes, card numbers or money details. Chats aren't saved by Vela.</div>
+                </div>
+                <div class="chatbox rise" style="--d:.1s">
+                    <div class="chat-top"><span class="chat-av"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(255,255,255,0.4)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span><b>Vela Help</b><small id="chat-state">AI helper · usually answers in seconds</small></span></div>
+                    <div class="chat-log" id="chat-log" role="log" aria-live="polite">
+                        <div class="msg them">Hi! I'm Vela Help. Ask me anything about Vela.</div>
+                    </div>
+                    <div class="chat-chips" id="chat-chips">
+                        <button type="button">Is Vela free?</button>
+                        <button type="button">How does bank tracking work?</button>
+                        <button type="button">What do I get with Premium?</button>
+                        <button type="button">How do I delete my account?</button>
+                    </div>
+                    <form class="chat-form" id="chat-form">
+                        <label class="sr" for="chat-in">Your question</label>
+                        <input id="chat-in" maxlength="500" autocomplete="off" placeholder="Type your question…">
+                        <button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                    </form>
+                </div>
             </div>
         </section>
 
@@ -282,7 +353,7 @@
 
     <footer>
         <div class="wrap">
-            <span>Vela by Zyton Labs</span>
+            <span>Vela · Powered by Zyton Labs</span>
             <nav aria-label="Footer">
                 <a href="../">Vela website</a>
                 <a href="contact" aria-current="page">Contact us</a>
@@ -410,6 +481,43 @@
         addEventListener('pageshow', function (e) { if (e.persisted) undoLeave(); });
         // Back from the Vela app: the website page stayed open behind it
         document.addEventListener('visibilitychange', function () { if (toApp && document.visibilityState === 'visible') { toApp = false; undoLeave(); } });
+    })();
+    </script>
+    <script>
+    // Vela Help chat: questions go to Vela's helper (a Supabase function that asks Google Gemini). Nothing is saved.
+    (function () {
+        var URL_HELP = 'https://qtgkbpfqrcczrdmhglhq.supabase.co/functions/v1/vela-help';
+        var log = document.getElementById('chat-log'), form = document.getElementById('chat-form'), input = document.getElementById('chat-in');
+        var btn = form.querySelector('button'), chips = document.getElementById('chat-chips');
+        var history = [], busy = false;
+        var add = function (cls, text) { var d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+        var typing = function () { var d = document.createElement('div'); d.className = 'msg them typing'; d.setAttribute('aria-label', 'Vela Help is typing'); d.innerHTML = '<i></i><i></i><i></i>'; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+        var ask = function (q) {
+            q = (q || '').trim();
+            if (!q || busy) return;
+            busy = true; btn.disabled = true; input.value = '';
+            add('me', q);
+            history.push({ role: 'user', text: q });
+            var t = typing();
+            var ctrl = window.AbortController ? new AbortController() : null;
+            var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
+            fetch(URL_HELP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-10) }), signal: ctrl ? ctrl.signal : undefined })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+                .then(function (res) {
+                    t.remove();
+                    if (res.ok && res.j.text) { add('them', res.j.text.replace(/\*\*/g, '')); history.push({ role: 'model', text: res.j.text }); return; }
+                    history.pop();
+                    var e = res.j.error;
+                    add('note', e === 'slow_down' ? 'You\u2019ve asked a lot in a short time. Please try again in a little while, or write to us below.'
+                        : e === 'busy_today' ? 'Vela Help has answered a lot of questions today. Please write to us below and we\u2019ll answer.'
+                        : res.status === 404 || e === 'not_configured' ? 'Vela Help isn\u2019t switched on yet. Please write to us below and we\u2019ll answer.'
+                        : 'Vela Help couldn\u2019t answer right now. Try again, or write to us below.');
+                })
+                .catch(function () { t.remove(); history.pop(); add('note', 'Couldn\u2019t reach Vela Help. Check your connection and try again, or write to us below.'); })
+                .then(function () { clearTimeout(timer); busy = false; btn.disabled = false; input.focus(); });
+        };
+        form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });
+        chips.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) ask(b.textContent); });
     })();
     </script>
 </body>

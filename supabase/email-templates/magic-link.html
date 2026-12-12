@@ -1,39 +1,48 @@
 <!-- Vela: "Magic link or OTP" email. Paste into Supabase → Authentication → Emails → Magic link or OTP
-     (subject: Your Vela code: {{ .Token }}). Needs custom SMTP. Tables and inline styles so Gmail, Outlook and
-     phone mail apps (light and dark) show it the same.
-     No sign-in link on purpose: mail scanners open links, and opening it would use up the code before it is typed. No pictures, links or hidden text: those make spam filters suspicious. -->
+     (subject: Your Vela code: {{ .Token }}). Needs custom SMTP.
+     Safe design: no links, pictures or hidden text (spam filters distrust them, and mail scanners open links,
+     which would use up the code). The header colour is a CSS gradient with a plain colour fallback. -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <title>Your Vela code</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f2f9;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2f9;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f2f9" style="background:#f4f2f9;">
   <tr>
-    <td align="center" style="padding:36px 16px;">
+    <td align="center" style="padding:32px 14px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
         <tr>
-          <td align="center" style="padding:0 0 22px;">
-            <div style="font-size:26px;font-weight:800;letter-spacing:-0.5px;color:#6d28d9;">Vela</div>
+          <td align="center" bgcolor="#6d28d9" style="background:#6d28d9;background-image:linear-gradient(135deg,#7c3aed 0%,#6d28d9 45%,#db2777 100%);border-radius:24px 24px 0 0;padding:30px 24px 26px;">
+            <div style="font-size:30px;line-height:1;font-weight:800;letter-spacing:-0.8px;color:#ffffff;">Vela</div>
+            <div style="padding-top:8px;font-size:13px;line-height:1.4;color:#efe7ff;">Your money, in one place</div>
           </td>
         </tr>
         <tr>
-          <td style="background:#ffffff;border-radius:22px;border:1px solid #e9e4f5;padding:34px 28px 30px;" align="center">
+          <td align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:0 0 24px 24px;border:1px solid #e9e4f5;border-top:0;padding:32px 26px 30px;">
             <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;font-weight:700;color:#17122b;">Your sign-in code</h1>
-            <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#57516b;">Type it in Vela. It works for 1 hour.</p>
+            <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#57516b;">Type this code in Vela to sign in.</p>
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>
-              <td align="center" style="padding:16px 22px 16px 34px;border-radius:16px;background:#f3edff;border:1px solid #ddd0fb;font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:1;font-weight:700;letter-spacing:12px;color:#4c1d95;">{{ .Token }}</td>
+              <td align="center" bgcolor="#f3edff" style="padding:18px 22px 18px 36px;border-radius:18px;background:#f3edff;border:2px dashed #c9b5fb;font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:36px;line-height:1;font-weight:700;letter-spacing:14px;color:#4c1d95;">{{ .Token }}</td>
+            </tr></table>
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px auto 0;"><tr>
+              <td style="padding:6px 14px;border-radius:999px;background:#fdf2f8;font-size:12.5px;font-weight:600;color:#be185d;">Works for 1 hour &middot; use it once</td>
             </tr></table>
           </td>
         </tr>
         <tr>
-          <td style="padding:22px 12px 0;font-size:12.5px;line-height:1.6;color:#8a839e;" align="center">
+          <td align="center" style="padding:22px 14px 0;font-size:12.5px;line-height:1.6;color:#8a839e;">
             Didn't ask for this? Ignore this email. Nobody can get in without the code.<br>
             Vela never asks for this code by phone, chat or another email.
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:18px 14px 0;font-size:12px;line-height:1.5;color:#a39cb8;">
+            Powered by <strong style="color:#6d28d9;">Zyton Labs</strong>
           </td>
         </tr>
       </table>

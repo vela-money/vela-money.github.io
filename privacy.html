@@ -2,39 +2,134 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vela Privacy Policy</title>
 <meta name="description" content="How Vela handles your money data, bank SMS and bank app notifications.">
+<link rel="canonical" href="https://vela-money.github.io/privacy">
+<meta name="theme-color" content="#f6f2fb">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim');</script>
 <style>
-    :root { --bg: #07070b; --card: #12121a; --text: #ecebf5; --text-2: #b4b2c8; --accent: #b47cff; --line: #262636; }
-    @media (prefers-color-scheme: light) { :root { --bg: #f7f6fb; --card: #ffffff; --text: #17161f; --text-2: #4d4b5e; --accent: #7a3cd6; --line: #e3e1ee; } }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
-    h1 { font-size: 30px; margin: 0 0 4px; }
-    h2 { font-size: 19px; margin: 32px 0 8px; color: var(--accent); }
-    p, li { color: var(--text-2); }
-    strong { color: var(--text); }
-    .meta { color: var(--text-2); font-size: 14px; margin-bottom: 24px; }
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
-    a { color: var(--accent); }
-    ul { padding-left: 20px; }
+    :root { --ink: #17122e; --ink-2: #4a4366; --ink-3: #6f6889; --paper: #f6f2fb; --card: #ffffff; --slip: #e6e1f2; --violet: #6d28d9; --violet-deep: #5b21b6; --sail: #ff2a5f;
+        --display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif; --serif: 'Instrument Serif', Georgia, serif; --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        --ease: cubic-bezier(.22, 1, .36, 1); --gut: clamp(20px, 4vw, 48px); }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 100px; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.65 var(--body); overflow-x: hidden; }
+    a { color: var(--violet); }
+    svg { display: block; }
+    :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 8px; }
+    h1, h2 { font-family: var(--display); margin: 0; font-weight: 800; letter-spacing: -0.035em; }
+    .btn { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 24px; border-radius: 999px; font: 600 1rem var(--body); text-decoration: none; transition: background .15s, transform .15s; }
+    .btn:active { transform: scale(.97); }
+    .btn-main { background: var(--violet); color: #fff; box-shadow: 0 12px 28px -12px rgba(109, 40, 217, .9); }
+    .btn-main:hover { background: var(--violet-deep); }
+    .btn svg { width: 18px; height: 18px; transition: transform .35s var(--ease); }
+    .btn-main:hover svg { transform: translateX(3px); }
+
+    .nav { position: fixed; top: calc(env(safe-area-inset-top) + 18px); left: 0; right: 0; z-index: 50; display: flex; justify-content: center; pointer-events: none; padding: 0 12px; }
+    .nav-pill { pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 16px; border-radius: 999px; background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 30px -16px rgba(23, 18, 46, .45), inset 0 0 0 1px rgba(255, 255, 255, .7); }
+    .brand { display: inline-flex; align-items: center; gap: 8px; font: 800 1.2rem var(--display); text-decoration: none; letter-spacing: -.02em; min-height: 44px; margin-right: 10px; color: var(--ink); }
+    .brand svg { width: 26px; height: 26px; }
+    .nav-pill a.text { font-weight: 600; font-size: .9rem; text-decoration: none; color: var(--ink-2); padding: 10px 12px; border-radius: 999px; }
+    .nav-pill a.text:hover, .nav-pill a.text[aria-current] { background: rgba(23, 18, 46, .06); color: var(--ink); }
+    .nav-pill .btn { min-height: 44px; padding: 0 20px; font-size: .92rem; margin-left: 6px; }
+
+    .top { padding: 12px; }
+    .frame { position: relative; overflow: hidden; border-radius: 30px; padding: 140px var(--gut) 56px; isolation: isolate; background: radial-gradient(70% 90% at 100% 0%, rgba(255, 42, 95, .16), transparent 60%), radial-gradient(80% 100% at 0% 100%, rgba(124, 58, 237, .2), transparent 60%), #efe8fb; }
+    .frame-in { max-width: 1180px; margin: 0 auto; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; color: var(--ink-2); background: rgba(255, 255, 255, .7); padding: 6px 14px 6px 8px; border-radius: 999px; }
+    .eyebrow svg { width: 22px; height: 22px; }
+    .frame h1 { font-size: clamp(3rem, 7.5vw, 6.2rem); line-height: .95; letter-spacing: -.045em; margin-top: 18px; }
+    .frame h1 em { display: block; font: italic 400 1.05em/.95 var(--serif); color: var(--violet); letter-spacing: -.01em; }
+    .meta { color: var(--ink-2); max-width: 46em; margin: 22px 0 0; font-size: .98rem; }
+    .promises { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
+    .promise { background: var(--card); border-radius: 22px; padding: 18px; box-shadow: 0 20px 40px -30px rgba(45, 27, 105, .5); display: flex; flex-direction: column; gap: 4px; transition: transform .35s var(--ease), box-shadow .35s var(--ease); }
+    .promise:hover { transform: translateY(-4px); box-shadow: 0 28px 50px -30px rgba(45, 27, 105, .6); }
+    .promise i { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 12%, #fff); margin-bottom: 8px; }
+    .promise i svg { width: 21px; height: 21px; }
+    .promise b { font-family: var(--display); font-size: 1.08rem; letter-spacing: -.02em; line-height: 1.25; }
+    .promise span { color: var(--ink-3); font-size: .92rem; line-height: 1.4; }
+
+    .body { max-width: 1180px; margin: 0 auto; padding: 36px var(--gut) 72px; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; align-items: start; }
+    .toc { position: sticky; top: 100px; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 130px); overflow: auto; padding-right: 6px; }
+    .toc b { font-family: var(--display); font-size: .95rem; margin: 0 0 8px 12px; }
+    .toc a { color: var(--ink-2); text-decoration: none; font-size: .9rem; font-weight: 500; padding: 7px 12px; border-radius: 12px; line-height: 1.3; transition: background .2s, color .2s; }
+    .toc a:hover { background: rgba(23, 18, 46, .05); color: var(--ink); }
+    .toc a.on { background: var(--card); color: var(--violet); font-weight: 600; box-shadow: 0 8px 20px -16px rgba(45, 27, 105, .6); }
+    .short { background: linear-gradient(135deg, #6d28d9, #4c1d95 60%, #be185d); color: #fff; border-radius: 26px; padding: 26px 28px; box-shadow: 0 30px 50px -34px rgba(109, 40, 217, .9); margin-bottom: 16px; }
+    .short h2 { font-size: 1.35rem; margin-bottom: 8px; }
+    .short p { margin: 0; color: rgba(255, 255, 255, .9); font-size: 1.08rem; }
+    .short strong { color: #fff; }
+    .sec { background: var(--card); border-radius: 26px; padding: 26px 28px; margin-bottom: 14px; border: 1px solid var(--slip); }
+    .sec h2 { font-size: 1.45rem; margin-bottom: 10px; }
+    .sec p, .sec li { color: var(--ink-2); }
+    .sec p { margin: 10px 0; }
+    .sec strong { color: var(--ink); }
+    .sec ul { padding-left: 0; list-style: none; margin: 10px 0; display: flex; flex-direction: column; gap: 10px; }
+    .sec li { position: relative; padding-left: 24px; }
+    .sec li::before { content: ''; position: absolute; left: 4px; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--violet); opacity: .55; }
+    .sec:target { box-shadow: 0 0 0 3px rgba(109, 40, 217, .35); }
+    .cta-row { margin-top: 16px !important; }
+    footer { padding: 30px var(--gut) calc(env(safe-area-inset-bottom) + 36px); border-top: 1px solid var(--slip); color: var(--ink-3); font-size: .92rem; }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; max-width: 1180px; margin: 0 auto; }
+    footer nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+    footer nav a { display: inline-block; padding: 10px 0; color: inherit; }
+    .anim .rise { opacity: 0; transform: translateY(24px); }
+    .anim .rise.in { opacity: 1; transform: none; transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: var(--d, 0s); }
+    @media (max-width: 960px) {
+        .body { grid-template-columns: 1fr; gap: 16px; }
+        .toc { display: none; }
+        .toc b { width: 100%; margin-left: 4px; }
+        .toc a { background: var(--card); border: 1px solid var(--slip); border-radius: 999px; padding: 8px 14px; }
+        .promises { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+        .nav-pill a.text { display: none; }
+        .nav-pill a.text.keep { display: inline-block; }
+        .frame { padding: 116px 22px 32px; }
+        .sec, .short { padding: 22px 20px; border-radius: 22px; }
+    }
+    @media (max-width: 420px) { .promises { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
+<header class="nav">
+    <div class="nav-pill">
+        <a class="brand" href="./" aria-label="Vela website home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#4a4366" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela</a>
+        <a class="text" href="./">Home</a>
+        <a class="text keep" href="privacy" aria-current="page">Privacy</a>
+        <a class="text keep" href="website/contact">Contact</a>
+        <a class="btn btn-main" href="app/?auth=signin">Sign in</a>
+    </div>
+</header>
 <main>
-<h1>Vela Privacy Policy</h1>
-<p class="meta">Last updated: 8 December 2026 · Applies to the Vela app on Android and the web · Written to meet Sri Lanka's Personal Data Protection Act, No. 9 of 2022 (PDPA)</p>
-
-<div class="card">
-<p><strong>In short:</strong> Vela keeps your money records on your phone. If you create an account, they are also stored in your own private account on Vela's cloud servers (outside Sri Lanka) so you can use them on another device. Bank SMS and bank app notifications are read on your phone only and are never sent to Vela's servers or to any AI. Vela never asks for your bank password, PIN or one-time codes, has no ads or tracking, and never sells or shares your data.</p>
-</div>
-
+<section class="top">
+    <div class="frame">
+        <div class="frame-in">
+            <span class="eyebrow rise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#4a4366" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela Privacy Policy</span>
+            <h1 class="rise" style="--d:.1s">Your money, <em>kept private.</em></h1>
+            <p class="meta rise" style="--d:.2s">Last updated: 8 December 2026 · Applies to the Vela app on Android and the web · Written to meet Sri Lanka's Personal Data Protection Act, No. 9 of 2022 (PDPA)</p>
+            <div class="promises"><div class="promise rise" style="--c:#7c3aed;--d:0.3s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></i><b>Bank messages stay on your phone</b><span>Never sent to Vela's servers or to any AI.</span></div><div class="promise rise" style="--c:#e11d48;--d:0.4s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></i><b>No passwords, PINs or codes</b><span>Vela never asks for them.</span></div><div class="promise rise" style="--c:#0f9d63;--d:0.5s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></i><b>No ads, no tracking</b><span>No analytics either.</span></div><div class="promise rise" style="--c:#d97706;--d:0.6s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M12 3v18"/><circle cx="12" cy="12" r="9"/></svg></i><b>Never sold or shared</b><span>Your data is yours.</span></div></div>
+        </div>
+    </div>
+</section>
+<div class="body">
+    <nav class="toc" aria-label="On this page"><b>On this page</b><a href="#who-is-responsible-for-your-data">Who is responsible for your data</a><a href="#what-vela-stores-and-why">What Vela stores, and why</a><a href="#your-consent">Your consent</a><a href="#bank-sms-tracking-optional-android">Bank SMS tracking (optional, Android)</a><a href="#bank-app-tracking-optional-android">Bank app tracking (optional, Android)</a><a href="#automatic-recording-optional-off-by-defa">Automatic recording (optional, off by default)</a><a href="#vela-ai-optional">Vela AI (optional)</a><a href="#data-stored-outside-sri-lanka">Data stored outside Sri Lanka</a><a href="#vela-premium">Vela Premium</a><a href="#other-services">Other services</a><a href="#how-long-data-is-kept">How long data is kept</a><a href="#rights">Your rights</a><a href="#security">Security</a><a href="#children">Children</a><a href="#changes-to-this-policy">Changes to this policy</a></nav>
+    <div class="content">
+        <section class="short rise"><p><strong>In short:</strong> Vela keeps your money records on your phone. If you create an account, they are also stored in your own private account on Vela's cloud servers (outside Sri Lanka) so you can use them on another device. Bank SMS and bank app notifications are read on your phone only and are never sent to Vela's servers or to any AI. Vela never asks for your bank password, PIN or one-time codes, has no ads or tracking, and never sells or shares your data.</p></section>
+<section class="sec rise" id="who-is-responsible-for-your-data">
 <h2>Who is responsible for your data</h2>
 <p>Vela is made and run by an independent developer in Sri Lanka, who is the <strong>data controller</strong> and also acts as Vela's <strong>Data Protection Officer</strong>.</p>
-<!-- TODO: add the Vela contact email here when it exists -->
-<p>Contact for privacy questions and requests: open an issue at <a href="https://github.com/vela-money/vela-money.github.io/issues">github.com/vela-money/vela-money.github.io/issues</a> asking to be contacted. Don't write personal or money details in the issue, because issues are public. A private Vela email address will be added here soon.</p>
-
+<p>Contact for privacy questions and requests: use the <a href="website/contact">Contact page</a> (choose the Privacy topic). Don't write personal or money details in your message. A private Vela email address will be added here soon.</p>
+<p class="cta-row"><a class="btn btn-main" href="website/contact">Contact the Vela team <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+</section>
+<section class="sec rise" id="what-vela-stores-and-why">
 <h2>What Vela stores, and why</h2>
 <ul>
 <li><strong>Your entries:</strong> income, expenses, transfers, accounts, budgets, bills, savings goals, debts, categories, notes and receipt photos you add. <em>Why:</em> this is the app's purpose, tracking your own money.</li>
@@ -42,7 +137,8 @@
 <li><strong>If you create an account:</strong> your email (or Google sign-in), name, optional profile photo, and the devices you use Vela on (device name, when it was last used, and whether you approved it). <em>Why:</em> to sign you in, sync your data and protect your account.</li>
 </ul>
 <p>Before you sign in, none of this leaves your phone. The only thing sent is an anonymous error report when something breaks, which you can turn off (see "Other services").</p>
-
+</section>
+<section class="sec rise" id="your-consent">
 <h2>Your consent</h2>
 <p>Vela processes your data on the basis of your <strong>consent</strong>:</p>
 <ul>
@@ -51,7 +147,8 @@
 <li>Vela AI: Vela asks you once before your first question.</li>
 </ul>
 <p>You can withdraw consent any time: turn tracking off, stop using Vela AI, sign out, or delete your account (see "Your rights").</p>
-
+</section>
+<section class="sec rise" id="bank-sms-tracking-optional-android">
 <h2>Bank SMS tracking (optional, Android)</h2>
 <ul>
 <li>Works only after you turn it on in Vela and allow the SMS permission in Android. Turn it off any time in Vela (Pause or Disconnect bank) or in Android (App info › Permissions › SMS).</li>
@@ -61,7 +158,8 @@
 <li>When first turned on, Vela also looks once at bank messages from the last 3 days, so you can add recent transactions.</li>
 <li>Without the SMS permission (and in the Google Play version) you can share or paste a bank SMS into Vela. It's read on your phone in the same way.</li>
 </ul>
-
+</section>
+<section class="sec rise" id="bank-app-tracking-optional-android">
 <h2>Bank app tracking (optional, Android)</h2>
 <ul>
 <li>A second, separate way: the transaction alerts that your bank's own app (for example Commercial Bank ePassbook, ComBank Digital or BOC Smart Passbook) shows as Android notifications. It works on its own or together with SMS tracking.</li>
@@ -69,13 +167,16 @@
 <li>The same rules as bank SMS apply: codes, login alerts and promotions are never kept; only what is needed is kept, encrypted on your phone; nothing is sent to Vela's servers or to any AI.</li>
 <li>When the SMS and the bank app report the same payment, Vela records it once. Money leaving one of your accounts and the same amount arriving in another of your accounts is recorded as one transfer (with the bank's transfer charge when the banks are different).</li>
 </ul>
-
+</section>
+<section class="sec rise" id="automatic-recording-optional-off-by-defa">
 <h2>Automatic recording (optional, off by default)</h2>
 <p>If you turn on <strong>"Add clear ones automatically"</strong>, a bank message or bank app alert that Vela can read with certainty is recorded straight away, even while Vela is closed, and Vela shows an "Expense recorded" (or "Income recorded") notification. Anything unclear, a bank Vela hasn't seen before (the first 3 times), or a possible repeat is never added on its own: Vela asks you instead. You can open, edit or delete any recorded entry, and turn automatic recording off at any time in Settings › Bank connections.</p>
-
+</section>
+<section class="sec rise" id="vela-ai-optional">
 <h2>Vela AI (optional)</h2>
 <p>If you use Vela AI, your question and a summary of your money (this month's totals, categories, budgets, and recent entries' names and amounts) are sent through Vela's server to <strong>Google Gemini</strong>, which is outside Sri Lanka, to answer you. Vela uses Google's free Gemini service, under whose terms <strong>Google may use what is sent to improve its products</strong>. Vela asks for your agreement before your first question. Bank SMS and bank app notifications are never sent to the AI. Don't type passwords, PINs or codes into the chat.</p>
-
+</section>
+<section class="sec rise" id="data-stored-outside-sri-lanka">
 <h2>Data stored outside Sri Lanka</h2>
 <ul>
 <li><strong>Supabase</strong> (cloud database and file storage) stores your account and synced data on servers outside Sri Lanka. Only you can read your data: access is locked to your account (row-level security).</li>
@@ -83,10 +184,12 @@
 <li><strong>Google sign-in</strong> (only if you choose it) confirms who you are.</li>
 </ul>
 <p>Data goes abroad only with your consent (by creating an account or using Vela AI) and is sent over encrypted HTTPS connections.</p>
-
+</section>
+<section class="sec rise" id="vela-premium">
 <h2>Vela Premium</h2>
 <p>Vela Premium is currently a free demo: no payment is taken and no payment details are collected. When paid plans start, payments will be handled by Google Play; Vela will never see or store your card number.</p>
-
+</section>
+<section class="sec rise" id="other-services">
 <h2>Other services</h2>
 <ul>
 <li>Exchange rates: Vela downloads public rates from open.er-api.com. No personal data is sent.</li>
@@ -94,7 +197,8 @@
 <li>Vela has no ads, no analytics and no tracking.</li>
 <li>Error reports: when something in Vela breaks, it sends a short technical note (what failed, where in the code, app version, Android or web, phone model, and which tab was open) so it can be fixed. Numbers, emails and quoted text are removed first, and it never includes your entries, amounts, names, account or bank messages, or anything that identifies you. Turn it off in Settings › Security (Send error reports).</li>
 </ul>
-
+</section>
+<section class="sec rise" id="how-long-data-is-kept">
 <h2>How long data is kept</h2>
 <ul>
 <li>On your phone: until you delete it, tap Delete data on this device, or uninstall Vela.</li>
@@ -102,8 +206,9 @@
 <li>In your account: until you delete it or delete your account. Deleting your account removes everything straight away.</li>
 <li>Vela AI chats are not saved on Vela's server.</li>
 </ul>
-
-<h2 id="rights">Your rights</h2>
+</section>
+<section class="sec rise" id="rights">
+<h2>Your rights</h2>
 <p>Under the PDPA you have the right to:</p>
 <ul>
 <li><strong>See and get a copy of your data:</strong> Settings › Back up (a full .json copy) or Export to spreadsheet (CSV).</li>
@@ -113,16 +218,50 @@
 <li><strong>Ask for a review of automatic decisions:</strong> any automatically recorded entry can be checked, changed or deleted by you, and automatic recording can be turned off.</li>
 <li><strong>Complain:</strong> to the Data Protection Authority of Sri Lanka.</li>
 </ul>
-<p>If you can't do something in the app (for example you can't sign in), contact us as shown above and we'll answer within 21 working days.</p>
-
+<p>If you can't do something in the app (for example you can't sign in), contact us as shown above (<a href="website/contact">Contact page</a>) and we'll answer within 21 working days.</p>
+</section>
+<section class="sec rise" id="security">
 <h2>Security</h2>
 <p>Data is sent over HTTPS. Each account can only read its own data. You can lock Vela with a PIN or fingerprint, and approve new devices that sign in to your account. Waiting bank detections are encrypted on the phone. If a data breach ever puts your data at risk, we will tell the Data Protection Authority and the affected users as the PDPA requires.</p>
-
+</section>
+<section class="sec rise" id="children">
 <h2>Children</h2>
 <p>Vela is meant for people aged 18 and over. Anyone under 18 should use Vela only with a parent's or guardian's consent.</p>
-
+</section>
+<section class="sec rise" id="changes-to-this-policy">
 <h2>Changes to this policy</h2>
 <p>If this policy changes in an important way, the date above will change.</p>
+</section>
+    </div>
+</div>
 </main>
+<footer>
+    <div class="wrap">
+        <span>Vela · Powered by Zyton Labs</span>
+        <nav aria-label="Footer">
+            <a href="./">Vela website</a>
+            <a href="website/contact">Contact us</a>
+            <a href="privacy" aria-current="page">Privacy policy</a>
+            <a href="privacy#delete">Delete your data</a>
+        </nav>
+    </div>
+</footer>
+<script>
+(function () {
+    var items = document.querySelectorAll('.rise');
+    if (!('IntersectionObserver' in window) || !document.documentElement.classList.contains('anim')) { items.forEach(function (el) { el.classList.add('in'); }); }
+    else {
+        var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -8% 0px' });
+        items.forEach(function (el) { io.observe(el); });
+    }
+    // The section you are reading is marked in the side list.
+    var links = {};
+    document.querySelectorAll('.toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+    if ('IntersectionObserver' in window) {
+        var spy = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && links[e.target.id]) { document.querySelectorAll('.toc a.on').forEach(function (x) { x.classList.remove('on'); }); links[e.target.id].classList.add('on'); } }); }, { rootMargin: '-30% 0px -60% 0px' });
+        document.querySelectorAll('.sec').forEach(function (s) { spy.observe(s); });
+    }
+})();
+</script>
 </body>
 </html>

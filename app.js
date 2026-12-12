@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.88.2';
+const APP_VERSION = '4.88.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1447,6 +1447,21 @@ const hideSheet = (id) => {
     const idx = openSheets.indexOf(id);
     if (idx !== -1) openSheets.splice(idx, 1);
     if (!openSheets.length) document.body.classList.remove('sheet-open');
+    if (id === 'modal-look' || id === 'modal-premium') lookSheetClosed(id);
+};
+// Look sheet closed without Premium: offer Premium to keep the colour; Premium closed without starting it: Vela's
+// own look comes back.
+const lookSheetClosed = (id) => {
+    if (!lookTrying) return;
+    if (premiumDemo()) { lookTrying = false; return; }
+    if (id === 'modal-look' && lookIsCustom()) {
+        setTimeout(() => { if (lookTrying && !isSheetOpen('modal-look') && !isSheetOpen('modal-premium')) { openPremium(); showToast('Start Premium to keep this color and font.', 'info'); } }, 320);
+        return;
+    }
+    if (id === 'modal-look' && isSheetOpen('modal-premium')) return;
+    lookTrying = false;
+    applyLook();
+    if (lookIsCustom()) showToast('Back to Vela\u2019s look. Your colors come back when Premium is on.', 'info');
 };
 
 const openSheet = (id) => {
@@ -2742,11 +2757,18 @@ const customVars = (hex) => {
 };
 const CUSTOM_VAR_KEYS = Object.keys(customVars('#9b51e0').dark);
 // The sign-in screen always shows Vela's main colour: a person's own colour only shows once they are signed in.
+// Colour and font are Vela Premium. Without Premium they can be tried while the Look sheet is open (and while the
+// Premium sheet it leads to is open); closing that without starting Premium puts Vela's own look back. The choice is
+// kept, so it comes back once Premium is on, and goes again when Premium ends. Text size and Home cards stay free.
+let lookTrying = false;
+const lookLocked = () => !lookTrying && !premiumDemo();
+const LOOK_ON_KEY = 'vela-look-on';
+const lookIsCustom = () => look.accent !== 'violet' || look.font !== 'vela';
 const lookPlain = () => { const c = $('auth-overlay-container'); return document.documentElement.classList.contains('needs-auth') || !!(c && c.classList.contains('active')); };
 const applyCustomAccent = () => {
     const root = document.documentElement;
     CUSTOM_VAR_KEYS.forEach((k) => root.style.removeProperty(k));
-    if (look.accent !== 'custom' || !look.vars || lookPlain()) return;
+    if (look.accent !== 'custom' || !look.vars || lookPlain() || lookLocked()) return;
     const v = look.vars[root.getAttribute('data-theme') === 'light' ? 'light' : 'dark'];
     Object.entries(v).forEach(([k, val]) => root.style.setProperty(k, val));
 };
@@ -2833,9 +2855,9 @@ const applyHomeLayout = () => {
 };
 const applyLook = () => {
     const root = document.documentElement;
-    if (look.accent === 'violet' || lookPlain()) root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
+    if (look.accent === 'violet' || lookPlain() || lookLocked()) root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
     applyCustomAccent();
-    if (look.font === 'vela') root.removeAttribute('data-font'); else { loadLookFont(look.font); root.setAttribute('data-font', look.font); }
+    if (look.font === 'vela' || lookLocked()) root.removeAttribute('data-font'); else { loadLookFont(look.font); root.setAttribute('data-font', look.font); }
     root.style.fontSize = (LOOK_SIZES.find((s) => s[0] === look.size) || LOOK_SIZES[1])[2];
     applyHomeLayout();
     cssVarCache.clear();
@@ -2887,7 +2909,7 @@ const renderLook = () => {
             <button class="icon-btn" type="button" data-look-move="${k}" data-dir="1" aria-label="Move ${escapeHtml(def[2])} down" ${i === n - 1 ? 'disabled' : ''}>${icon('i-chevron-down', 'ic ic-sm')}</button>
             <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
     }).join('');
-    body.innerHTML = `<p class="look-note">Part of Vela Premium, open to everyone for now. Changes show straight away.</p>
+    body.innerHTML = `<p class="look-note">${premiumDemo() ? 'Part of Vela Premium. Changes show straight away.' : 'Color and font are part of Vela Premium: try them here, then start Premium to keep them. Text size and Home cards are free.'}</p>
         <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div><p class="look-sub">Gradients</p><div class="swatch-grid look-swatches">${grads}</div>${customHtml}<p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>
         <section class="look-sec"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
         <section class="look-sec"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>
@@ -2899,6 +2921,7 @@ const openLook = async () => {
     Object.keys(LOOK_FONT_URL).forEach(loadLookFont); // so each font button shows its own font
     const plugin = nativePlugin('AppIcon');
     lookIcon = null;
+    if (!premiumDemo()) { lookTrying = true; applyLook(); }
     if (plugin) { try { lookIcon = (await plugin.get()).icon || 'vela'; } catch (e) { lookIcon = null; /* older app build */ } }
     renderLook();
     openSheet('modal-look');
@@ -2971,6 +2994,8 @@ const updatePremiumDesc = () => {
     // With Premium on, Vela's name becomes "Vela Premium" (top bar, side bar), the way other apps show it.
     const on = !!premiumDemo();
     if (document.body.classList.contains('is-premium') !== on) document.body.classList.toggle('is-premium', on);
+    // Premium started or ended (also by running out): the saved colour and font come and go with it.
+    try { if ((localStorage.getItem(LOOK_ON_KEY) === '1') !== on) { localStorage.setItem(LOOK_ON_KEY, on ? '1' : '0'); applyLook(); } } catch (e) { applyLook(); }
     const el = $('premium-desc');
     if (!el) return;
     const d = premiumDemo();
@@ -6322,9 +6347,9 @@ let deskFitTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(deskFitTimer); deskFitTimer = setTimeout(() => { ['dk-spent', 'dk-bal'].forEach((id) => { const el = $(id); if (el && !el.classList.contains('is-masked')) shrinkToFit(el); }); }, 160); });
 let deskRange = (() => { try { return localStorage.getItem('VELA_DESK_RANGE') === 'months' ? 'months' : 'days'; } catch (e) { return 'days'; } })();
 const deskArrow = () => `<svg class="ic dk-arrow" aria-hidden="true"><use href="#i-arrow-up"/></svg>`;
-const deskSegs = (pct, n = 10) => {
-    const on = pct > 0 ? Math.max(1, Math.min(n, Math.round((pct / 100) * n))) : 0; // any spending shows at least one
-    return Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}" style="--i:${i}"></i>`).join('');
+const deskSegs = (pct, n = 10, over = false) => {
+    const on = over ? n : pct > 0 ? Math.max(1, Math.min(n, Math.round((pct / 100) * n))) : 0; // any spending shows at least one
+    return Array.from({ length: n }, (_, i) => `<i class="${i < on ? (over ? 'on over' : 'on') : ''}" style="--i:${i}"></i>`).join('');
 };
 const deskNiceMax = (v) => {
     if (!(v > 0)) return 1;
@@ -6487,7 +6512,7 @@ const renderDesk = () => {
     $('dk-bal').classList.toggle('is-negative', !hid && viewBalance() < -0.004);
     const leftPct = s.income > 0 ? Math.max(0, Math.min(100, (s.net / s.income) * 100)) : 0;
     $('dk-bal-tag').textContent = s.income > 0 ? (s.net < 0 ? 'Spent more than came in' : `${Math.round(leftPct)}% of income left`) : s.spent > 0 ? 'No income yet this month' : 'Nothing in or out yet';
-    $('dk-bal-segs').innerHTML = deskSegs(leftPct);
+    $('dk-bal-segs').innerHTML = deskSegs(leftPct, 10, s.income > 0 && s.net < 0); // over: all pieces in a warning colour
     $('dk-bal-segs').hidden = !(s.income > 0);
     $('dk-bal-foot').innerHTML = `In <strong>${escapeHtml(formatCompact(s.income, cur))}</strong> · out <strong>${escapeHtml(formatCompact(s.spent, cur))}</strong> this month`;
 
@@ -7214,9 +7239,10 @@ const renderBubbles = (entries, total) => {
     const totalEl = $('bubbles-total');
     if (totalEl) countUp(totalEl, total, cur);
     const tiles = $('bubbles-top');
-    if (tiles) tiles.innerHTML = entries.slice(0, 2).map(([catId, v]) => {
+    if (tiles) tiles.innerHTML = entries.slice(0, 5).map(([catId, v]) => { // phones show 2, computers 5
         const cat = catById(catId, 'expense');
-        return `<button type="button" class="bubble-tile" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense"><span class="bubble-tile-head"><span>${escapeHtml(cat.name)}</span>${icon(ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other', 'ic ic-sm')}</span><span class="bubble-tile-amt amount" data-cents>${escapeHtml(formatCurrency(v, cur)).replace(/([.,]\d{2})(\D*)$/, '<span class="cents">$1</span>$2')}</span></button>`;
+        const share = total > 0 ? Math.round((v / total) * 100) : 0;
+        return `<button type="button" class="bubble-tile" style="--c:${catColor(cat)};--share:${share}" data-bd-cat="${escapeHtml(catId)}" data-bd-type="expense"><span class="bubble-tile-head"><span>${escapeHtml(cat.name)}</span>${icon(ICON_CHOICES.includes(cat.icon) ? cat.icon : 'c-Other', 'ic ic-sm')}</span><span class="bubble-tile-amt amount" data-cents>${escapeHtml(formatCurrency(v, cur)).replace(/([.,]\d{2})(\D*)$/, '<span class="cents">$1</span>$2')}</span><span class="bubble-tile-share"><i></i><b>${share}%</b></span></button>`;
     }).join('');
 };
 const renderCategoryChart = (out, total) => {
@@ -13952,6 +13978,11 @@ const initEvents = () => {
     $('signup-code').addEventListener('input', () => { $('signup-code-msg').textContent = ''; if (suOtp().length === 6) confirmSignUpCode(); });
     $('signup-code').addEventListener('focus', suOtp);
     $('signup-code').addEventListener('blur', suOtp);
+    $('btn-mfa-copy').addEventListener('click', async () => {
+        const ok = mfaGate && mfaGate.secret ? await copyText(mfaGate.secret) : false;
+        showToast(ok ? 'Key copied. Paste it in your authenticator app.' : 'Couldn\u2019t copy. Type the key instead.', ok ? 'success' : 'error');
+    });
+    $('btn-mfa-showqr').addEventListener('click', (e) => { $('mfa-qr').hidden = false; e.currentTarget.hidden = true; });
     const apOtp = () => paintOtp($('approve-otp'), $('approve-code'));
     $('approve-code').addEventListener('input', () => { $('approve-code-msg').textContent = ''; if (apOtp().length === 6) approveWithEmailCode(); });
     $('approve-code').addEventListener('focus', apOtp);
@@ -14141,11 +14172,21 @@ const showMfaSheet = () => {
     if (!g) return;
     const enrol = g.mode === 'enrol';
     $('mfa-title').textContent = enrol ? 'Turn on two-step verification' : 'Enter your code';
-    $('mfa-intro').textContent = enrol
-        ? 'Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator…), then type the 6-digit code it shows.'
-        : 'Open your authenticator app and type the 6-digit code for Vela.';
+    // A phone can't scan its own screen: there the button hands Vela straight to the authenticator app,
+    // and the QR code is only for setting it up on another phone. Computers show the QR code first.
+    const onPhone = enrol && (isNative() || (window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 900));
+    $('mfa-intro').textContent = !enrol ? 'Open your authenticator app and type the 6-digit code for Vela.'
+        : onPhone ? 'Tap the button to add Vela to your authenticator app (Google Authenticator, Microsoft Authenticator…), then type the 6-digit code it shows.'
+            : 'Scan this with an authenticator app on your phone (Google Authenticator, Microsoft Authenticator…), then type the 6-digit code it shows.';
     $('mfa-setup').hidden = !enrol;
-    if (enrol) { $('mfa-qr').src = g.qr; $('mfa-secret').textContent = g.secret; }
+    if (enrol) {
+        $('mfa-qr').src = g.qr; $('mfa-secret').textContent = g.secret;
+        $('mfa-open').href = g.uri || '#';
+        $('mfa-phone').hidden = !onPhone || !g.uri;
+        $('mfa-qr').hidden = onPhone && !!g.uri;
+        $('btn-mfa-showqr').hidden = !onPhone || !g.uri;
+        $('mfa-key-hint').textContent = onPhone ? 'Nothing opened? Copy this key and paste it in the app:' : 'Can\u2019t scan? Type this key in the app:';
+    }
     $('mfa-code').value = '';
     $('btn-mfa-cancel').textContent = g.mode === 'login' ? 'Sign out' : 'Cancel';
     $('btn-mfa-help').hidden = g.mode !== 'login';
@@ -14265,6 +14306,13 @@ const makeRecoveryCodes = async (afterTurnOn = false) => {
     $('recovery-list').innerHTML = codes.map((c) => `<li><code>${c}</code></li>`).join('');
     openOrSwap('modal-recovery');
     updateMfaRow();
+};
+const copyText = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+        const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } t.remove();
+        return ok;
+    }
 };
 const copyRecoveryCodes = async () => {
     const text = `Vela recovery codes (each works once)\n${recoveryShown.join('\n')}`;
@@ -14439,7 +14487,7 @@ const toggleMfa = async () => {
     const day = new Date().toISOString().slice(0, 10);
     const { data, error } = await supabaseClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Vela ${day}`, issuer: `Vela ${day}` });
     if (error || !data) { showToast(`Couldn’t start it: ${(error && error.message) || 'try again'}`, 'error'); return; }
-    mfaGate = { mode: 'enrol', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+    mfaGate = { mode: 'enrol', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri };
     showMfaSheet();
 };
 const updateMfaRow = async () => {
@@ -15135,6 +15183,8 @@ const init = () => {
     if (state.config.lock.enabled) showLock();
     else document.documentElement.classList.remove('is-locked');
 
+    // The "Vela home" link on the sign-in screen goes to the website; the Android app has no website to go back to.
+    if (isNative()) ['auth-home', 'dash-home', 'lock-home'].forEach((id) => { if ($(id)) $(id).remove(); }); // the phone app has no website to go back to
     // Back from Google on the website: keep the token out of the address bar, then finish the sign-in.
     const googleBack = new URLSearchParams(location.hash.replace(/^#/, ''));
     const fromGoogle = /^w\./.test(googleBack.get('state') || '');
