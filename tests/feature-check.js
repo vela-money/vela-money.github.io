@@ -4130,7 +4130,7 @@ export async function run() {
         const top = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
         const onTop = !!top && !!top.closest('#approve-wait');
         const mfaAbove = Number(getComputedStyle($('modal-mfa')).zIndex) > Number(getComputedStyle($('approve-wait')).zIndex) && Number(getComputedStyle($('approve-wait')).zIndex) > Number(getComputedStyle($('auth-overlay-container')).zIndex);
-        const said = /no other phone/i.test($('approve-wait-note').textContent) && /reinstalled/.test($('approve-phones').textContent);
+        const said = /no other phone/i.test($('approve-wait-note').textContent) && /reinstalled|from before/.test($('approve-phones').textContent);
         g('endApproveWait')(false, null); await p; await wait(300);
         (0, eval)('supabaseClient = window.__realClient');
         return (onTop && mfaAbove && said) || `approval on top ${onTop} (top is ${top && (top.id || top.className)}), code box above ${mfaAbove}, says use the code ${said}`;

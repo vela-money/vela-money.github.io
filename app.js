@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.88.0';
+const APP_VERSION = '4.88.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11476,12 +11476,21 @@ const showApproveWait = () => {
         .then(({ data }) => {
             if (approvalGate !== g) return;
             const me = deviceKey().id;
-            const list = (data || []).filter((d) => d.approved && d.device_id !== me);
-            // A phone with this phone's name is usually this same phone before Vela was reinstalled: it can't say yes.
+            // One line per phone or computer: the same name seen more than once (reinstalled, browser cleared, Vela's
+            // new web address) is shown once, with the newest time. The list is already newest first.
+            const seen = new Set();
+            const list = (data || []).filter((d) => d.approved && d.device_id !== me).filter((d) => {
+                const k = (d.name || 'Phone').trim().toLowerCase();
+                if (seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+            // A device with this device's name is usually this same one from before: it can't say yes.
             const sameName = (d) => (d.name || '') === deviceName();
+            const before = isNative() ? ' (this phone, before Vela was reinstalled)' : ' (this computer, from before)';
             const others = list.filter((d) => !sameName(d));
             $('approve-phones').innerHTML = list.length
-                ? `<span class="approve-phones-title">Open Vela on one of these:</span>${list.slice(0, 4).map((d) => `<span class="approve-phone">${icon('x-phone', 'ic ic-sm')}<span>${escapeHtml(d.name || 'Phone')}${sameName(d) ? ' (probably this phone before you reinstalled)' : ''}</span><span>used ${escapeHtml(relTime(new Date(d.last_seen).getTime()))}</span></span>`).join('')}`
+                ? `<span class="approve-phones-title">Open Vela on one of these:</span>${list.slice(0, 4).map((d) => `<span class="approve-phone">${icon('x-phone', 'ic ic-sm')}<span>${escapeHtml(d.name || 'Phone')}${sameName(d) ? before : ''}</span><span>used ${escapeHtml(relTime(new Date(d.last_seen).getTime()))}</span></span>`).join('')}`
                 : '<span class="approve-phones-title">No other approved phone was found for this account.</span>';
             // No other real phone to approve: say so and open the help (use the authenticator code, or turn approval off).
             if (!others.length) {

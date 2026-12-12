@@ -6786,3 +6786,14 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .approve-code[hidden] { display: none; }
 .approve-wait-card .approve-code-label { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--text-2); text-align: left; }
 #approve-otp { margin: 4px 0 2px; }
+
+/* Sign-in on a computer: the Sign in / Create account switch and the Google button line up with the other boxes. */
+@media (min-width: 960px) and (min-height: 600px) {
+    #auth-step-1 > .segmented, #auth-step-1 > .btn-block { margin-right: 26px !important; width: auto; }
+}
+
+/* The Vela logo on its own, no box around it (top of the app and the computer side bar). */
+.brand-mark, .sidebar-brand .brand-mark, body.is-premium .brand-mark,
+.main.has-panel .appbar:not(.is-scrolled) .brand-mark { background: none !important; border: 0 !important; box-shadow: none !important; }
+.brand-mark svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 8px var(--primary-glow, transparent)); }
+.sidebar-brand .brand-mark svg { width: 36px; height: 36px; }
