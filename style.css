@@ -7518,3 +7518,59 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
     .hero-stack, html[data-theme="light"] .hero-stack { margin-top: 6px !important; background: rgba(255, 255, 255, 0.08) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     .hero-stack .flow, html[data-theme="light"] .hero-stack .flow { background: rgba(0, 0, 0, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; }
 }
+
+/* 4.89.1: the two cards behind Income / Spent are back, with exactly the front card's look; only their rounded
+   tops show above it (whole cards, nothing seen through the front). */
+@media (max-width: 959px) {
+    .hero-stack, html[data-theme="light"] .hero-stack { margin-top: 26px !important; }
+    .hero-stack::before, .hero-stack::after {
+        display: block !important; content: '' !important; position: absolute; z-index: -1;
+        top: -11px !important; bottom: 11px !important; height: auto !important; left: 5% !important; right: 5% !important;
+        border-radius: 20px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        background: rgba(255, 255, 255, 0.08) !important; opacity: 1 !important;
+        clip-path: inset(0 0 calc(100% - 12px) 0);
+    }
+    .hero-stack::after { top: -21px !important; bottom: 21px !important; left: 10% !important; right: 10% !important; opacity: 0.6 !important; z-index: -2; }
+    html[data-theme="light"] .hero-stack::before, html[data-theme="light"] .hero-stack::after { background: rgba(255, 255, 255, 0.08) !important; border-color: rgba(255, 255, 255, 0.14) !important; }
+}
+
+/* Unlock screen (4.89.1): more room around the fingerprint / face scanner, a softer pulse that never covers the
+   words, a slowly turning ring in your colour, and the "Vela home" button clear of the title on the web. */
+.lock.has-bio .lock-title { margin-bottom: 18px; }
+.lock.has-bio .fp-wrap { gap: 30px; margin: 8px 0 14px; }
+.lock-head .fp-scanner { width: 140px; height: 140px; }
+@keyframes fpPulse { 0% { transform: scale(1); opacity: 0.45; } 100% { transform: scale(1.22); opacity: 0; } }
+.lock-head .fp-scanner::before {
+    content: ''; position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0 30%, rgba(255, 255, 255, 0.55) 50%, rgba(var(--primary-hi-rgb), 0.9) 62%, rgba(255, 255, 255, 0) 80%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
+    animation: fpTurn 6s linear infinite;
+}
+.lock-head .fp-scanner[data-state="scanning"]::before { animation-duration: 1.2s; }
+.lock-head .fp-scanner[data-state="success"]::before, .lock-head .fp-scanner[data-state="error"]::before { opacity: 0; transition: opacity 0.3s; }
+@keyframes fpTurn { to { transform: rotate(360deg); } }
+.lock-head .fp-label { font-size: 15px; letter-spacing: 0.01em; }
+html[data-theme="light"] .lock-head .fp-scanner { background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.1) 70%); border-color: rgba(255, 255, 255, 0.5); }
+html[data-theme="light"] .lock .key { background: #fff; border: 1px solid rgba(19, 18, 24, 0.06); box-shadow: 0 6px 16px -12px rgba(30, 20, 60, 0.35); }
+html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb), 0.12); }
+@media (max-width: 959px) { html:not(.native) .lock .lock-head { padding-top: 72px; } }
+@media (prefers-reduced-motion: reduce) { .lock-head .fp-scanner::before { animation: none; } }
+
+/* Settings account card (4.89.1): the security rows sit together in one neat panel, lined up with the rest,
+   without the big gaps between them. */
+#settings-profile-card .mfa-row, #settings-profile-card .mfa-codes-row, #settings-profile-card .approval-row {
+    margin: 0 0 8px; padding: 12px 14px; border-radius: 18px; width: 100%;
+    background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1);
+}
+#settings-profile-card .mfa-row[hidden], #settings-profile-card .mfa-codes-row[hidden], #settings-profile-card .approval-row[hidden] { display: none; }
+#settings-profile-card .mfa-row .row-label span:last-child, #settings-profile-card .approval-row .setting-desc { font-size: 13px; line-height: 1.4; }
+#settings-profile-card .mfa-state { padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); font-size: 12.5px; font-weight: 700; }
+#settings-profile-card .approval-row .setting-row { padding: 0; gap: 12px; }
+#settings-profile-card .approval-row .device-list { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); gap: 2px; }
+#settings-profile-card .device-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+#settings-profile-card .device-row .row-label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#settings-profile-card .device-row .row-label span:last-child { font-size: 12.5px; opacity: 0.75; }
+#settings-profile-card .device-row .row-icon { width: 38px; height: 38px; flex: none; }
+#settings-profile-card .device-row .btn-sm { min-height: 34px; padding: 0 14px; }
+#settings-profile-card #btn-auth-logout { margin-top: 6px; }
