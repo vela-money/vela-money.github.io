@@ -7480,3 +7480,41 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
     html[data-theme="light"] .hero-stack::before { background: rgb(112, 86, 206) !important; border: 1px solid rgba(255, 255, 255, 0.22) !important; }
     html[data-theme="light"] .hero-stack::after { background: rgb(96, 70, 190) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; }
 }
+
+/* 4.89.0 (phones): no shiny glass edges, no cards stacked behind Income / Spent, and the chosen tab everywhere
+   (menu bar, switchers, chips) is in your Vela colour, not black or white. */
+@media (max-width: 959px) {
+    html .tabbar.tabbar, html[data-theme] .tabbar.tabbar {
+        background: rgba(22, 22, 28, 0.72) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: 0 16px 36px -16px rgba(0, 0, 0, 0.75) !important;
+    }
+    html[data-theme="light"] .tabbar.tabbar { background: rgba(255, 255, 255, 0.92) !important; border-color: rgba(19, 18, 24, 0.08) !important; box-shadow: 0 12px 30px -14px rgba(30, 20, 60, 0.3) !important; }
+    html .tabbar .tab, html[data-theme] .tabbar .tab {
+        background: rgba(255, 255, 255, 0.05) !important; border: 1px solid rgba(255, 255, 255, 0.06) !important; box-shadow: none !important;
+        color: rgba(255, 255, 255, 0.75) !important;
+    }
+    html[data-theme="light"] .tabbar .tab { background: rgba(19, 18, 24, 0.04) !important; border-color: rgba(19, 18, 24, 0.05) !important; color: rgba(19, 18, 24, 0.6) !important; }
+    html .tabbar .tab.active, html[data-theme] .tabbar .tab.active, html[data-theme="light"] .tabbar .tab.active {
+        background: var(--primary-grad) !important; border-color: transparent !important; color: var(--on-primary, #fff) !important;
+        box-shadow: 0 8px 20px -10px var(--primary-glow) !important;
+    }
+    .segmented, html[data-theme="light"] .segmented:not(.on-panel) { background: rgba(255, 255, 255, 0.05) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; }
+    html[data-theme="light"] .segmented:not(.on-panel) { background: #fff !important; border-color: rgba(19, 18, 24, 0.08) !important; }
+    .segmented button[aria-pressed="true"], html[data-theme="light"] .segmented:not(.on-panel) button[aria-pressed="true"] {
+        background: var(--primary-grad) !important; color: var(--on-primary, #fff) !important; box-shadow: 0 6px 16px -10px var(--primary-glow) !important;
+    }
+    .on-panel.segmented button[aria-pressed="true"], .on-panel .segmented button[aria-pressed="true"] { background: #fff !important; color: var(--primary-solid) !important; }
+    .chip, html[data-theme="light"] .chip { background: rgba(255, 255, 255, 0.05) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; }
+    html[data-theme="light"] .chip { background: #fff !important; border-color: rgba(19, 18, 24, 0.08) !important; }
+    .chip[aria-pressed="true"], .chip.active, html[data-theme="light"] .chip[aria-pressed="true"], html[data-theme="light"] .chip.active {
+        background: var(--primary-grad) !important; border-color: transparent !important; color: var(--on-primary, #fff) !important;
+    }
+    .chip[aria-pressed="true"] .chip-count, .chip.active .chip-count { background: rgba(255, 255, 255, 0.22) !important; color: #fff !important; }
+    .appbar .icon-btn.bordered, .appbar .currency-chip { background: rgba(255, 255, 255, 0.08) !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; }
+    .act-pill, .act-round { background: rgba(255, 255, 255, 0.05) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; }
+    html[data-theme="light"] .act-pill, html[data-theme="light"] .act-round { background: #fff !important; border-color: rgba(19, 18, 24, 0.06) !important; }
+    /* one clean Income / Spent card, nothing stacked behind it */
+    .hero-stack::before, .hero-stack::after { display: none !important; }
+    .hero-stack, html[data-theme="light"] .hero-stack { margin-top: 6px !important; background: rgba(255, 255, 255, 0.08) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .hero-stack .flow, html[data-theme="light"] .hero-stack .flow { background: rgba(0, 0, 0, 0.14) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; }
+}
