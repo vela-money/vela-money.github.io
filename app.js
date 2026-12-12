@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.88.1';
+const APP_VERSION = '4.88.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -21,6 +21,24 @@ const SUPABASE_ANON_KEY = 'sb_publishable_6douRkevjI23Thss5TjhnQ_thm-qkHt';
 
 // Deep link the Android app registers; Supabase returns here after Google sign-in.
 const NATIVE_AUTH_REDIRECT = 'io.github.dinsara0611.vela://auth-callback';
+
+// Google sign-in goes straight to Google (not through the Supabase address), so Google's screen names Vela's own
+// site. Google sends the person back to Vela's page with a one-time ID token; Supabase checks it (signInWithIdToken).
+// The return page must be listed under "Authorized redirect URIs" of this client in Google Cloud.
+const GOOGLE_CLIENT_ID = '993282465992-4lkv41qu4kvuolbkk5ogqfopq3qufegp.apps.googleusercontent.com';
+const GOOGLE_RETURN_URL = 'https://vela-money.github.io/app/';
+const GOOGLE_KEY = 'vela-google-pending';
+// Off until Google Cloud has the return pages above saved and the direct sign-in is tested; until then the
+// sign-in goes through Supabase as before.
+const GOOGLE_DIRECT = false;
+// The Android app opens Google in a browser tab; Google returns to the website, which hands the token to the app.
+(() => {
+    const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+    if (/^n\./.test(h.get('state') || '') && (h.get('id_token') || h.get('error')) && location.protocol === 'https:') {
+        document.documentElement.innerHTML = '<body style="font-family:sans-serif;background:#0f0d16;color:#eee;display:grid;place-items:center;height:100vh;margin:0">Opening Vela\u2026</body>';
+        location.replace(`${NATIVE_AUTH_REDIRECT}#${location.hash.replace(/^#/, '')}`);
+    }
+})();
 
 const PALETTE = ['pink', 'violet', 'orange', 'green', 'cyan', 'yellow', 'magenta', 'indigo', 'teal', 'slate'];
 const ICON_CHOICES = [
@@ -11805,8 +11823,12 @@ const handleSignIn = async (email, password) => {
 let noticeEmail = '';
 const showAuthNotice = (email) => {
     noticeEmail = email;
-    $('auth-notice-body').textContent = `We sent a link to ${email}. Open it on this phone, then come back and sign in. Check spam if it isn't in your inbox.`;
+    $('auth-notice-title').textContent = 'Type the code from your email';
+    $('auth-notice-body').textContent = `We sent a 6-digit code to ${email}. Not in your inbox? Look in Spam and tap "Not spam".`;
+    $('signup-code').value = ''; $('signup-code-msg').textContent = ''; $('signup-otp').classList.remove('ok', 'checking');
+    paintOtp($('signup-otp'), $('signup-code'));
     $('auth-notice').hidden = false;
+    setTimeout(() => $('signup-code').focus(), 50);
     $('signin-email').value = email;
     setAuthMode('signin');
 };
@@ -11815,7 +11837,26 @@ const resendConfirmation = async () => {
     if (!noticeEmail || !requireCloud()) return;
     const { error } = await supabaseClient.auth.resend({ type: 'signup', email: noticeEmail, options: { emailRedirectTo: authRedirectUrl() } });
     if (error) showToast(friendlyAuthError(error), 'error');
-    else showToast(`Sent another link to ${noticeEmail}`, 'success');
+    else showToast(`Sent a new code to ${noticeEmail}`, 'success');
+};
+// The 6-digit code from the "confirm your email" message: confirms the new account and signs in.
+const confirmSignUpCode = async () => {
+    const box = $('signup-otp');
+    const inp = $('signup-code');
+    const msg = $('signup-code-msg');
+    const token = inp.value.replace(/\D/g, '');
+    if (!noticeEmail || token.length < 6 || box.classList.contains('checking') || !requireCloud()) return;
+    box.classList.add('checking'); msg.textContent = 'Checking\u2026'; msg.dataset.error = 'false';
+    const { data, error } = await supabaseClient.auth.verifyOtp({ email: noticeEmail, token, type: 'signup' });
+    if (error || !data || !data.session) {
+        box.classList.remove('checking'); box.classList.add('shake'); setTimeout(() => box.classList.remove('shake'), 420);
+        msg.textContent = 'That code isn\u2019t right or it expired. Check the newest email.'; msg.dataset.error = 'true';
+        inp.value = ''; paintOtp(box, inp); inp.focus();
+        return;
+    }
+    box.classList.remove('checking'); box.classList.add('ok'); msg.textContent = 'Email confirmed';
+    hideAuthNotice();
+    await handleSession(data.session);
 };
 
 // Sign-in providers send errors back in the address (for example a blocked redirect). Show them once.
@@ -11853,17 +11894,57 @@ const handleGoogleSignIn = async () => {
     signSteps = [];
     clearAuthProblem();
     signStep('Opening Google');
-    const { data, error } = await supabaseClient.auth.signInWithOAuth({
-        provider: 'google',
-        // In the Android app Google opens in a real browser tab (Google blocks sign-in inside app web views).
-        options: { redirectTo: authRedirectUrl(), skipBrowserRedirect: native }
-    });
-    if (error) { showToast(friendlyAuthError(error), 'error'); return; }
-    if (native && data && data.url) {
-        const browser = nativePlugin('Browser');
-        if (browser) await browser.open({ url: data.url, presentationStyle: 'popover' });
-        else window.location.href = data.url;
+    if (!GOOGLE_DIRECT) {
+        const { data, error } = await supabaseClient.auth.signInWithOAuth({
+            provider: 'google',
+            // In the Android app Google opens in a real browser tab (Google blocks sign-in inside app web views).
+            options: { redirectTo: authRedirectUrl(), skipBrowserRedirect: native }
+        });
+        if (error) { showToast(friendlyAuthError(error), 'error'); return; }
+        if (native && data && data.url) {
+            const browser = nativePlugin('Browser');
+            if (browser) await browser.open({ url: data.url, presentationStyle: 'popover' });
+            else window.location.href = data.url;
+        }
+        return;
     }
+    // A fresh secret for this sign-in: Google puts its hash in the token, Supabase checks it against the secret.
+    const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const nonce = rand();
+    const id = rand();
+    const hashed = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))), (b) => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(GOOGLE_KEY, JSON.stringify({ nonce, id, at: Date.now() })); } catch (e) { /* storage blocked */ }
+    const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID,
+        // In the Android app Google opens in a real browser tab (Google blocks sign-in inside app web views).
+        redirect_uri: native ? GOOGLE_RETURN_URL : new URL('./', document.baseURI).href,
+        response_type: 'id_token',
+        scope: 'openid email profile',
+        nonce: hashed,
+        state: `${native ? 'n' : 'w'}.${id}`,
+        prompt: 'select_account'
+    });
+    if (native) {
+        const browser = nativePlugin('Browser');
+        if (browser) await browser.open({ url, presentationStyle: 'popover' });
+        else window.location.href = url;
+    } else window.location.href = url;
+};
+
+// Back from Google with an ID token (or a "cancelled"): sign in to Vela's cloud with it.
+const finishGoogleSignIn = async (params) => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(GOOGLE_KEY) || 'null'); localStorage.removeItem(GOOGLE_KEY); } catch (e) { /* storage blocked */ }
+    const token = params.get('id_token');
+    if (!token) { showAuthProblem(params.get('error') === 'access_denied' ? 'Google sign-in was cancelled.' : `Google sign-in didn't finish (${params.get('error') || 'no answer'}). Try again.`); return; }
+    if (!saved || (params.get('state') || '').slice(2) !== saved.id || Date.now() - saved.at > 15 * 60 * 1000) { showAuthProblem("This Google sign-in didn't start here or took too long. Tap Continue with Google again."); return; }
+    if (!supabaseClient) return;
+    signStep('Back from Google');
+    const { data, error } = await supabaseClient.auth.signInWithIdToken({ provider: 'google', token, nonce: saved.nonce });
+    if (error || !data || !data.session) { showAuthProblem(`Google sign-in didn't finish: ${error ? friendlyAuthError(error) : 'no sign-in came back'}`); return; }
+    signStep('Google accepted the sign-in');
+    await handleSession(data.session);
+    if (state.auth.completedOnboarding && handledUserId) showToast(`Signed in as ${displayName()}`, 'success');
 };
 
 const handleNativeAuthRedirect = async (url) => {
@@ -11876,6 +11957,8 @@ const handleNativeAuthRedirect = async (url) => {
     if (!supabaseClient) return;
     let parsed;
     try { parsed = new URL(url); } catch (err) { return; }
+    const direct = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+    if (/^n\./.test(direct.get('state') || '')) { await finishGoogleSignIn(direct); return; }
     const query = parsed.searchParams;
     const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
     const errorText = query.get('error_description') || hash.get('error_description');
@@ -13865,6 +13948,10 @@ const initEvents = () => {
     const mailOtp = () => paintOtp($('mfa-email-otp'), $('mfa-email-code'));
     $('mfa-email-code').addEventListener('input', () => { $('mfa-email-otp').classList.remove('ok'); mfaMailMsg(''); if (mailOtp().length === 6) confirmMfaReset(); });
     $('mfa-email-code').addEventListener('focus', mailOtp);
+    const suOtp = () => paintOtp($('signup-otp'), $('signup-code'));
+    $('signup-code').addEventListener('input', () => { $('signup-code-msg').textContent = ''; if (suOtp().length === 6) confirmSignUpCode(); });
+    $('signup-code').addEventListener('focus', suOtp);
+    $('signup-code').addEventListener('blur', suOtp);
     const apOtp = () => paintOtp($('approve-otp'), $('approve-code'));
     $('approve-code').addEventListener('input', () => { $('approve-code-msg').textContent = ''; if (apOtp().length === 6) approveWithEmailCode(); });
     $('approve-code').addEventListener('focus', apOtp);
@@ -15048,12 +15135,17 @@ const init = () => {
     if (state.config.lock.enabled) showLock();
     else document.documentElement.classList.remove('is-locked');
 
+    // Back from Google on the website: keep the token out of the address bar, then finish the sign-in.
+    const googleBack = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const fromGoogle = /^w\./.test(googleBack.get('state') || '');
+    if (fromGoogle) history.replaceState(null, '', location.pathname + location.search);
     initSupabase();
     initNative();
     if (supabaseClient) {
         // Defer work out of the callback: awaiting Supabase calls inside it can deadlock the client.
         supabaseClient.auth.onAuthStateChange((event, session) => { setTimeout(() => onAuthEvent(event, session), 0); });
     }
+    if (fromGoogle) splashDone.then(() => finishGoogleSignIn(googleBack));
 
     processRecurring();
     scheduleReminders();
