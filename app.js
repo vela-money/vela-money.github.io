@@ -11917,7 +11917,7 @@ const handleGoogleSignIn = async () => {
     const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
         client_id: GOOGLE_CLIENT_ID,
         // In the Android app Google opens in a real browser tab (Google blocks sign-in inside app web views).
-        redirect_uri: native ? GOOGLE_RETURN_URL : new URL('./', document.baseURI).href,
+        redirect_uri: native ? GOOGLE_RETURN_URL : `${location.origin}/app/`, // the exact page listed in Google Cloud
         response_type: 'id_token',
         scope: 'openid email profile',
         nonce: hashed,
