@@ -130,19 +130,30 @@ Deno.serve(async (req) => {
     }),
   };
 
-  const client = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: GMAIL, password: PASS } } });
+  const smtp = () => new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: GMAIL, password: PASS } } });
+  // 1. The team's copy first: the page waits only for this one.
+  const team = smtp();
   try {
-    await client.send({ from: `Vela Contact <${GMAIL}>`, to: TO, replyTo: `${name} <${email}>`, subject: toTeam.subject, content: toTeam.text, html: toTeam.html });
-    try {
-      await client.send({ from: `Vela <${GMAIL}>`, to: email, replyTo: `Vela <${GMAIL}>`, subject: toPerson.subject, content: toPerson.text, html: toPerson.html });
-    } catch (err) {
-      console.warn("Auto-reply failed", String(err).slice(0, 200)); // the team still has the message
-    }
+    await team.send({ from: `Vela Contact <${GMAIL}>`, to: TO, replyTo: `${name} <${email}>`, subject: toTeam.subject, content: toTeam.text, html: toTeam.html });
   } catch (err) {
     console.error("Contact mail failed", String(err).slice(0, 300));
     return json({ error: "send_failed" }, 502);
   } finally {
-    try { await client.close(); } catch { /* ignore */ }
+    try { await team.close(); } catch { /* ignore */ }
   }
+  // 2. The automatic reply goes out after the page already says "sent".
+  const autoReply = (async () => {
+    const c = smtp();
+    try {
+      await c.send({ from: `Vela <${GMAIL}>`, to: email, replyTo: `Vela <${GMAIL}>`, subject: toPerson.subject, content: toPerson.text, html: toPerson.html });
+    } catch (err) {
+      console.warn("Auto-reply failed", String(err).slice(0, 200)); // the team still has the message
+    } finally {
+      try { await c.close(); } catch { /* ignore */ }
+    }
+  })();
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === "function") rt.waitUntil(autoReply); else await autoReply;
   return json({ ok: true, ref });
 });

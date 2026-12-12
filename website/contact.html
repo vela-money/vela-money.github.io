@@ -121,6 +121,30 @@
         .agree { display: flex; gap: 12px; align-items: flex-start; font-size: .92rem; color: var(--ink-2); cursor: pointer; }
         .agree input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--violet); flex: none; }
         .agree.bad { color: #be123c; }
+        .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+        .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+        #send.is-loading { pointer-events: none; opacity: .85; }
+        #send.is-loading svg { animation: sendGo .8s ease-in-out infinite; }
+        @keyframes sendGo { 50% { transform: translateX(6px); opacity: .4; } }
+        .done { text-align: center; padding: 34px 26px; border-radius: 30px; background: #fff; box-shadow: 0 40px 70px -44px rgba(45, 27, 105, .6), inset 0 0 0 1px var(--slip); animation: pop .5s var(--ease); }
+        .done[hidden], #form[hidden] { display: none !important; }
+        .write-in > .done { grid-column: -2; }
+        @media (max-width: 860px) { .write-in > .done { grid-column: auto; } }
+        .done:focus { outline: none; }
+        .done-art svg { display: block; margin: 0 auto; width: 120px; height: 120px; }
+        .done-ring { fill: #f3edff; stroke: #e4d8ff; stroke-width: 2; }
+        .done-env { fill: #fff; stroke: var(--violet); stroke-width: 3; stroke-linejoin: round; }
+        .done-flap { fill: none; stroke: var(--violet); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+        .done-tick { fill: none; stroke: #12b76a; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: tickDraw .6s .45s var(--ease) forwards; }
+        .done-env, .done-flap { animation: envIn .55s var(--ease) both; }
+        @keyframes tickDraw { to { stroke-dashoffset: 0; } }
+        @keyframes envIn { from { transform: translateY(14px); opacity: 0; } }
+        .done h3 { font-family: var(--display); font-size: 1.8rem; margin: 10px 0 8px; }
+        .done p { color: var(--ink-2); margin: 0 auto 22px; max-width: 38ch; }
+        .btn-soft { background: var(--paper); color: var(--ink); }
+        .sent.bad { background: #fff1f2; color: #9f1239; }
+        @media (prefers-reduced-motion: reduce) { .done, .done-env, .done-flap { animation: none; } .done-tick { animation: none; stroke-dashoffset: 0; } }
         .sent { display: none; padding: 16px 18px; border-radius: 18px; background: #e6f7ee; color: #0b5d3b; font-size: .95rem; }
         .sent.show { display: block; animation: pop .5s var(--ease); }
         @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
@@ -308,8 +332,8 @@
                 <div class="write-h rise">
                     <span class="small">Write to us</span>
                     <h2>Tell us <em class="s">what's up.</em></h2>
-                    <p>Pick a topic and write a few lines. When you press Send, GitHub opens with your message ready; post it there and we reply on the same page.</p>
-                    <div class="honest"><b>Your message will be public</b>Messages go on Vela's public GitHub page, which needs a free GitHub account. Never write your PIN, passwords, card numbers or amounts. A private Vela email address is coming.</div>
+                    <p>Pick a topic and write a few lines. Your message comes straight to the Vela team, and you get an email right away to say it arrived. We reply to your email, usually within 1 to 2 days.</p>
+                    <div class="honest"><b>Private, by email</b>Only the Vela team reads your message. Please don't write passwords, PINs, codes or card numbers. Vela will never ask for them.</div>
                 </div>
                 <form id="form" class="rise" novalidate>
                     <fieldset class="topics">
@@ -320,6 +344,18 @@
                         <label><input type="radio" name="topic" value="Bank"><span>Add my bank</span></label>
                         <label><input type="radio" name="topic" value="Privacy"><span>Privacy</span></label>
                     </fieldset>
+                    <div class="two">
+                        <div class="field" id="f-name">
+                            <label for="name">Your name</label>
+                            <input id="name" name="name" maxlength="80" autocomplete="name" aria-describedby="name-err">
+                            <span class="err" id="name-err">Write your name.</span>
+                        </div>
+                        <div class="field" id="f-email">
+                            <label for="email">Your email</label>
+                            <input id="email" name="email" type="email" maxlength="160" autocomplete="email" inputmode="email" aria-describedby="email-err">
+                            <span class="err" id="email-err">Write an email address we can reply to.</span>
+                        </div>
+                    </div>
                     <div class="field" id="f-subject">
                         <label for="subject">Subject</label>
                         <input id="subject" name="subject" maxlength="120" autocomplete="off" aria-describedby="subject-err">
@@ -328,13 +364,21 @@
                     <div class="field" id="f-msg">
                         <label for="msg">Message</label>
                         <small id="msg-hint">What happened, on which device (Android, iPhone, computer) and what you expected.</small>
-                        <textarea id="msg" name="msg" maxlength="3000" aria-describedby="msg-hint msg-err"></textarea>
+                        <textarea id="msg" name="msg" maxlength="4000" aria-describedby="msg-hint msg-err"></textarea>
                         <span class="err" id="msg-err">Write at least a few words.</span>
                     </div>
-                    <label class="agree" id="f-agree"><input type="checkbox" id="agree"><span>I understand this becomes a public GitHub post, and I left out private details.</span></label>
-                    <button class="btn btn-main" type="submit" id="send">Send <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+                    <button class="btn btn-main" type="submit" id="send"><span class="send-t">Send message</span> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
                     <p class="sent" id="sent" role="status"></p>
                 </form>
+                <div class="done" id="done" hidden tabindex="-1">
+                    <div class="done-art" aria-hidden="true">
+                        <svg viewBox="0 0 120 120"><circle class="done-ring" cx="60" cy="60" r="54"/><path class="done-env" d="M32 44h56v36H32z"/><path class="done-flap" d="M32 44l28 20 28-20"/><path class="done-tick" d="M44 62l11 11 22-24"/></svg>
+                    </div>
+                    <h3 id="done-h">Message sent</h3>
+                    <p id="done-p"></p>
+                    <button class="btn btn-soft" type="button" id="again">Write another message</button>
+                </div>
             </div>
         </section>
 
@@ -394,31 +438,47 @@
             });
         });
 
-        // The form: check it, then open a ready-to-post GitHub issue in a new tab
-        var form = document.getElementById('form'), send = document.getElementById('send'), sent = document.getElementById('sent');
+        // The form: check it, then send it to the Vela team by email (and the writer gets an automatic reply)
+        var form = document.getElementById('form'), send = document.getElementById('send'), sent = document.getElementById('sent'), done = document.getElementById('done');
+        var URL_CONTACT = 'https://qtgkbpfqrcczrdmhglhq.supabase.co/functions/v1/vela-contact';
         var mark = function (id, bad) { document.getElementById(id).classList.toggle('bad', bad); return bad; };
+        var say = function (text, bad) { sent.textContent = text; sent.classList.toggle('bad', !!bad); sent.classList.remove('show'); void sent.offsetWidth; sent.classList.add('show'); };
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            var subject = form.subject.value.trim(), msg = form.msg.value.trim(), topic = form.querySelector('input[name=topic]:checked').value;
-            var b1 = mark('f-subject', subject.length < 3), b2 = mark('f-msg', msg.split(/\s+/).filter(Boolean).length < 3), b3 = mark('f-agree', !form.agree.checked);
-            form.subject.setAttribute('aria-invalid', b1); form.msg.setAttribute('aria-invalid', b2);
-            if (b1) { form.subject.focus(); return; }
-            if (b2) { form.msg.focus(); return; }
-            if (b3) { form.agree.focus(); return; }
-            var url = 'https://github.com/vela-money/vela-money.github.io/issues/new?title=' + encodeURIComponent('[' + topic + '] ' + subject) + '&body=' + encodeURIComponent(msg + '\n\n(Sent from the Vela website contact page)');
-            var win = window.open(url, '_blank');
-            if (win) win.opener = null;
-            send.classList.add('is-loading');
-            setTimeout(function () {
-                send.classList.remove('is-loading');
-                sent.textContent = win === null
-                    ? 'Your browser blocked the new tab. Allow pop-ups for this page and press Send again.'
-                    : 'GitHub opened in a new tab with your message ready. Press "Create" there to post it, and we will reply on that page.';
-                sent.classList.remove('show'); void sent.offsetWidth; sent.classList.add('show');
-            }, 700);
+            var name = form.name.value.trim(), email = form.email.value.trim(), subject = form.subject.value.trim(), msg = form.msg.value.trim();
+            var topic = form.querySelector('input[name=topic]:checked').value;
+            var bad = [
+                ['name', mark('f-name', name.length < 2)],
+                ['email', mark('f-email', !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email))],
+                ['subject', mark('f-subject', subject.length < 3)],
+                ['msg', mark('f-msg', msg.split(/\s+/).filter(Boolean).length < 3)]
+            ].filter(function (x) { return x[1]; });
+            ['name', 'email', 'subject', 'msg'].forEach(function (n) { form[n].setAttribute('aria-invalid', bad.some(function (x) { return x[0] === n; })); });
+            if (bad.length) { form[bad[0][0]].focus(); return; }
+            send.classList.add('is-loading'); send.querySelector('.send-t').textContent = 'Sending…'; sent.classList.remove('show');
+            var map = { Question: 'question', Problem: 'problem', Idea: 'idea', Bank: 'bank', Privacy: 'privacy' };
+            fetch(URL_CONTACT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, email: email, topic: map[topic] || 'question', subject: subject, message: msg, website: form.website.value }) })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+                .then(function (res) {
+                    if (res.ok && res.j.ok) {
+                        document.getElementById('done-p').textContent = 'Thanks, ' + name.split(' ')[0] + '. We sent a copy to ' + email + ' and we\u2019ll reply there, usually within 1 to 2 days.' + (res.j.ref ? ' Your reference: ' + res.j.ref + '.' : '');
+                        form.hidden = true; done.hidden = false; done.focus({ preventScroll: true });
+                        done.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        form.reset();
+                        return;
+                    }
+                    var er = res.j.error;
+                    say(er === 'bad_email' ? 'That email address doesn\u2019t look right. Check it and try again.'
+                        : er === 'slow_down' ? 'You\u2019ve sent a few messages already. Please wait a little and try again.'
+                        : er === 'busy_today' ? 'We\u2019ve had a lot of messages today. Please try again tomorrow.'
+                        : er === 'not_configured' ? 'Messages can\u2019t be sent just yet. Please try again later today.'
+                        : 'Your message didn\u2019t send. Check your connection and try again.', true);
+                })
+                .catch(function () { say('Your message didn\u2019t send. Check your connection and try again.', true); })
+                .then(function () { send.classList.remove('is-loading'); send.querySelector('.send-t').textContent = 'Send message'; });
         });
-        ['subject', 'msg'].forEach(function (n) { form[n].addEventListener('input', function () { document.getElementById('f-' + (n === 'msg' ? 'msg' : n)).classList.remove('bad'); }); });
-        form.agree.addEventListener('change', function () { document.getElementById('f-agree').classList.remove('bad'); });
+        document.getElementById('again').addEventListener('click', function () { done.hidden = true; form.hidden = false; sent.classList.remove('show'); form.name.focus(); });
+        ['name', 'email', 'subject', 'msg'].forEach(function (n) { form[n].addEventListener('input', function () { document.getElementById('f-' + n).classList.remove('bad'); }); });
 
         // Leaving for another page: spinner on the button, then the violet page change
         var leave = document.getElementById('leave');
