@@ -7690,3 +7690,7 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
     }
     html:not([data-theme="light"]) .segmented button[aria-pressed="true"]::after { display: none !important; }
 }
+/* Category names fit (long ones like "Subscriptions" get a slightly smaller size instead of being cut) */
+.cat-option-box > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(11px, 3.1vw, 13.5px); letter-spacing: -0.01em; padding: 0 4px; }
+.cat-option .cat-option-box > span:last-child { font-size: 12.5px !important; letter-spacing: -0.02em; padding: 0 2px; }
+.cat-option .cat-option-box > span.is-long { font-size: 10.5px !important; letter-spacing: -0.03em; }

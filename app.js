@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.89.5';
+const APP_VERSION = '4.89.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -7453,7 +7453,7 @@ const buildCategoryPicker = (type, selected) => {
         <div class="cat-cell${c.builtIn ? '' : ' is-custom'}" data-cat-cell="${escapeHtml(c.id)}" style="--i:${i % 4}">
             <label class="cat-option" style="--cat:${catColor(c)}">
                 <input type="radio" name="tx-category" value="${escapeHtml(c.id)}" ${c.id === selected ? 'checked' : ''}>
-                <span class="cat-option-box">${catBadge(c.id, type)}<span>${escapeHtml(c.name)}</span></span>
+                <span class="cat-option-box">${catBadge(c.id, type)}<span${c.name.length > 11 ? ' class="is-long"' : ''}>${escapeHtml(c.name)}</span></span>
             </label>
             ${c.builtIn ? '' : `<button type="button" class="cat-del" data-cat-del="${escapeHtml(c.id)}" aria-label="Delete ${escapeHtml(c.name)}" tabindex="-1"><span aria-hidden="true"></span></button>`}
         </div>`).join('') + `
