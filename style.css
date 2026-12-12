@@ -7665,3 +7665,28 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 @media (min-width: 960px) {
     #tab-activity .day-group > .card .tx-list, #tab-activity .day-group > .card > .tx-list { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 }
+
+/* 4.89.5 — liquid glass WITHOUT shine (dark mode): frosted, see-through glass that blurs what is behind it, one even
+   soft edge, no gradients, highlights or bright corners. The open tab is a little lighter glass. */
+@media (max-width: 959px) {
+    html:not([data-theme="light"]) .tabbar.tabbar {
+        background: rgba(30, 30, 38, 0.42) !important; border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        -webkit-backdrop-filter: blur(26px) saturate(180%) !important; backdrop-filter: blur(26px) saturate(180%) !important;
+        box-shadow: 0 16px 36px -16px rgba(0, 0, 0, 0.7) !important;
+    }
+    html:not([data-theme="light"]) .tabbar .tab {
+        background: rgba(255, 255, 255, 0.06) !important; border: 1px solid rgba(255, 255, 255, 0.09) !important; box-shadow: none !important;
+    }
+    html:not([data-theme="light"]) .tabbar .tab.active {
+        background: rgba(255, 255, 255, 0.15) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; box-shadow: none !important; color: #fff !important;
+    }
+    html:not([data-theme="light"]) .tabbar .tab::after { display: none !important; }
+    html:not([data-theme="light"]) .segmented, html:not([data-theme="light"]) .chip {
+        background: rgba(255, 255, 255, 0.06) !important; border: 1px solid rgba(255, 255, 255, 0.09) !important; box-shadow: none !important;
+    }
+    html:not([data-theme="light"]) .segmented button[aria-pressed="true"],
+    html:not([data-theme="light"]) .chip[aria-pressed="true"], html:not([data-theme="light"]) .chip.active {
+        background: rgba(255, 255, 255, 0.16) !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; box-shadow: none !important; color: #fff !important;
+    }
+    html:not([data-theme="light"]) .segmented button[aria-pressed="true"]::after { display: none !important; }
+}
