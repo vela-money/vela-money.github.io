@@ -1,6 +1,7 @@
 <!-- Vela: "Magic link or OTP" email. Paste into Supabase → Authentication → Emails → Magic link or OTP
      (subject: Your Vela code: {{ .Token }}). Needs custom SMTP. Tables and inline styles so Gmail, Outlook and
-     phone mail apps (light and dark) show it the same. The logo is a transparent PNG (email-logo.png on the site). -->
+     phone mail apps (light and dark) show it the same.
+     No sign-in link on purpose: mail scanners open links, and opening it would use up the code before it is typed. The logo is a transparent PNG (email-logo.png on the site). -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -31,8 +32,6 @@
             <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>
               <td align="center" style="padding:16px 22px 16px 34px;border-radius:16px;background:#f3edff;border:1px solid #ddd0fb;font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:1;font-weight:700;letter-spacing:12px;color:#4c1d95;">{{ .Token }}</td>
             </tr></table>
-            <p style="margin:26px 0 14px;font-size:14px;line-height:1.5;color:#57516b;">Or, on the phone or computer where Vela is open:</p>
-            <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 30px;border-radius:999px;background:#6d28d9;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">Open Vela</a>
           </td>
         </tr>
         <tr>
