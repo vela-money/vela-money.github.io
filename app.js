@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.88.6';
+const APP_VERSION = '4.88.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -64,7 +64,7 @@ const DEFAULT_CATEGORIES = [
     { id: 'OtherIncome', name: 'Other income', type: 'income', icon: 'c-OtherIncome', color: 'slate' }
 ];
 const FALLBACK_CATEGORY = { expense: 'Other', income: 'OtherIncome' };
-const TAB_TITLES = { dashboard: 'Home', activity: 'Activity', plan: 'Plan', analytics: 'Insights', settings: 'Settings' };
+const TAB_TITLES = { dashboard: 'Home', activity: 'Activity', plan: 'Plan', analytics: 'Insights', settings: 'Settings', premium: 'Premium' };
 const RANGE_LABELS = { '30': 'Last 30 days', '12m': 'Last 12 months', all: 'All time' };
 const FREQ_LABELS = { weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
 const LOCK_AFTER_MS = 60 * 1000;
@@ -1137,6 +1137,8 @@ const settingsPayload = () => {
         fundIncomeCats: c.fundIncomeCats || null,
         // The PIN goes with the account; fingerprint stays per phone.
         lock: c.lock && c.lock.enabled ? { enabled: true, hash: c.lock.hash, salt: c.lock.salt } : { enabled: false },
+        // Your colour, font, text size and Home cards: the same on every phone and computer you sign in on.
+        look: { accent: look.accent, custom: look.custom, font: look.font, size: look.size, order: look.order, off: look.off },
         accounts: state.accounts
     };
 };
@@ -1177,6 +1179,12 @@ const applyCloudSettings = (d) => {
         c.lock = d.lock.enabled && d.lock.hash && d.lock.salt
             ? { enabled: true, hash: String(d.lock.hash), salt: String(d.lock.salt), biometric: !!(c.lock && c.lock.biometric) }
             : { enabled: false, hash: null, salt: null, biometric: false };
+    }
+    if (d.look && typeof d.look === 'object') {
+        try { localStorage.setItem(LOOK_KEY, JSON.stringify({ ...d.look, v: 6 })); } catch (e) { /* storage blocked */ }
+        const before = JSON.stringify(look);
+        look = loadLook();
+        if (JSON.stringify(look) !== before) { applyLook(); followColorIcon(); }
     }
     if (Array.isArray(d.accounts)) state.accounts = d.accounts.map(normalizeAccount).filter(Boolean);
     // Per-account budgets from the cloud: use this phone's account's. Settings saved by an older Vela have one
@@ -1900,6 +1908,7 @@ const renderActiveNow = () => {
     else if (currentTab === 'plan') renderPlan();
     else if (currentTab === 'analytics') renderAnalytics();
     else if (currentTab === 'settings') renderSettings();
+    else if (currentTab === 'premium') renderPremiumPage();
     refitAmounts($(`tab-${currentTab}`) || document);
     if (window.velaLayoutPanel) window.velaLayoutPanel();
 };
@@ -2691,7 +2700,6 @@ const LOOK_ICONS = [['vela', 'Vela', ['#241a4e', '#0b0a12'], false], ['light', '
 // "My color": the icon in Vela's own color. Android can't paint an icon, so there is one icon per ready-made color
 // (VelaIcon.COLORS) and a color of your own gets the closest one.
 const colorIconKey = () => {
-    if (look.accent === 'glow') return 'forest'; // no Glow launcher icon yet: the closest one
     if (look.accent !== 'custom') return LOOK_ACCENTS.some((a) => a[0] === look.accent) ? look.accent : 'violet';
     if (!isHex(look.custom)) return 'violet';
     const [r, g, b] = hexRgb(look.custom);
@@ -2868,6 +2876,8 @@ const saveLook = () => {
     applyLook();
     renderLook();
     followColorIcon();
+    saveState(); // the look syncs to your other devices
+    if (pendingCount()) flushSync();
 };
 const lookIconSvg = ([, , [a, b], white]) => {
     const id = `lg-${a.slice(1)}${b.slice(1)}`;
@@ -6345,7 +6355,9 @@ DESK_MQ.addEventListener('change', () => { deskPlay = true; if (currentTab === '
 // A window made narrower or wider: the big amounts size themselves again.
 let deskFitTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(deskFitTimer); deskFitTimer = setTimeout(() => { ['dk-spent', 'dk-bal'].forEach((id) => { const el = $(id); if (el && !el.classList.contains('is-masked')) shrinkToFit(el); }); }, 160); });
-let deskRange = (() => { try { return localStorage.getItem('VELA_DESK_RANGE') === 'months' ? 'months' : 'days'; } catch (e) { return 'days'; } })();
+const DESK_RANGES = ['days', 'months', 'year'];
+let deskRange = (() => { try { const r = localStorage.getItem('VELA_DESK_RANGE'); return DESK_RANGES.includes(r) ? r : 'days'; } catch (e) { return 'days'; } })();
+const deskRangeWords = () => (deskRange === 'year' ? 'last 12 months' : deskRange === 'months' ? 'last 8 months' : 'last 8 days');
 const deskArrow = () => `<svg class="ic dk-arrow" aria-hidden="true"><use href="#i-arrow-up"/></svg>`;
 const deskSegs = (pct, n = 10, over = false) => {
     // over: pct is how much of the spending the income covered; those pieces are white, the rest (spent beyond income) pink.
@@ -6358,14 +6370,14 @@ const deskNiceMax = (v) => {
     const n = v / p;
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 };
-// Income and spending for the last 8 days or the last 8 months (money that really moved).
+// Income and spending for the last 8 days, 8 months or 12 months (money that really moved).
 const deskSeries = () => {
     const now = new Date();
     const moved = viewTx().filter((t) => !isUpcoming(t) && (t.type === 'income' || t.type === 'expense'));
     const sums = (list) => ({ inc: sumDisplay(list.filter((t) => t.type === 'income')), out: sumDisplay(list.filter((t) => t.type === 'expense')) });
     const out = [];
-    for (let i = 7; i >= 0; i--) {
-        if (deskRange === 'months') {
+    for (let i = deskRange === 'year' ? 11 : 7; i >= 0; i--) {
+        if (deskRange !== 'days') {
             const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
             out.push({ label: d.toLocaleDateString('en-US', { month: 'short' }), long: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), now: i === 0, ...sums(moved.filter((t) => inMonth(t, d.getFullYear(), d.getMonth()))) });
         } else {
@@ -6391,13 +6403,13 @@ const deskChartHtml = (cur) => {
         const said = `${d.long}: income ${formatCurrency(d.inc, cur)}, spent ${formatCurrency(d.out, cur)}`;
         return `<div class="dk-col${d.now ? ' is-now' : ''}${empty ? ' is-empty' : ''}" style="--i:${i}" role="listitem" tabindex="0" aria-label="${escapeHtml(said)}">
             <div class="dk-track">${bars}
-                <span class="dk-tip" aria-hidden="true"><strong>${escapeHtml(d.long)}</strong><span><i class="dk-key dk-key-in"></i>In ${escapeHtml(formatCurrency(d.inc, cur))}</span><span><i class="dk-key dk-key-out"></i>Spent ${escapeHtml(formatCurrency(d.out, cur))}</span></span>
+                <span class="dk-tip" aria-hidden="true"><strong>${escapeHtml(d.long)}</strong><span><i class="dk-key dk-key-in"></i>In <b>${escapeHtml(formatCurrency(d.inc, cur))}</b></span><span><i class="dk-key dk-key-out"></i>Spent <b>${escapeHtml(formatCurrency(d.out, cur))}</b></span></span>
             </div>
             <span class="dk-x">${escapeHtml(d.label)}</span>
         </div>`;
     }).join('');
     const nothing = data.every((d) => d.inc <= 0 && d.out <= 0);
-    return `<div class="dk-plot"><div class="dk-grid-lines" aria-hidden="true">${grid}</div><div class="dk-cols" role="list" aria-label="Income and spending, ${deskRange === 'months' ? 'last 8 months' : 'last 8 days'}">${cols}</div>${nothing ? `<p class="dk-chart-empty">Nothing in or out in the ${deskRange === 'months' ? 'last 8 months' : 'last 8 days'} yet. Add an entry and it shows here.</p>` : ''}</div>`;
+    return `<div class="dk-plot${deskRange === 'year' ? ' is-year' : ''}" style="--n:${data.length}"><div class="dk-grid-lines" aria-hidden="true">${grid}</div><div class="dk-cols" role="list" aria-label="Income and spending, ${deskRangeWords()}">${cols}</div>${nothing ? `<p class="dk-chart-empty">Nothing in or out in the ${deskRangeWords()} yet. Add an entry and it shows here.</p>` : ''}</div>`;
 };
 const deskSkeleton = () => `
     <header class="dk-head dk-in-a" style="--i:0">
@@ -6432,7 +6444,7 @@ const deskSkeleton = () => `
             <div class="dk-card-head dk-stats-head">
                 <span class="dk-ico">${icon('i-chart')}</span><h3 id="dk-stats-h">Money in and out</h3>
                 <span class="dk-legend"><span><i class="dk-key dk-key-in"></i>Income</span><span><i class="dk-key dk-key-out"></i>Spent</span></span>
-                <div class="dk-seg" role="group" aria-label="Chart range"><button type="button" data-desk-range="days">8 days</button><button type="button" data-desk-range="months">8 months</button></div>
+                <div class="dk-seg" role="group" aria-label="Chart range"><button type="button" data-desk-range="days">8 days</button><button type="button" data-desk-range="months">8 months</button><button type="button" data-desk-range="year">1 year</button></div>
             </div>
             <div class="dk-chart" id="dk-chart"></div>
         </section>
@@ -6476,7 +6488,8 @@ const renderDesk = () => {
         desk.classList.add('is-play');
         ['dk-spent', 'dk-bal'].forEach((id) => { delete $(id).dataset.v; });
         clearTimeout(deskPlayTimer);
-        deskPlayTimer = setTimeout(() => desk.classList.remove('is-play'), 2600);
+        document.documentElement.classList.add('home-play');
+        deskPlayTimer = setTimeout(() => { desk.classList.remove('is-play'); document.documentElement.classList.remove('home-play'); }, 2600);
     }
     $('dk-month').textContent = now.toLocaleDateString('en-US', { month: 'long' });
 
@@ -6567,6 +6580,13 @@ const PAGE_HEADS = {
         label: 'Plan your money ahead',
         actions: `<button type="button" class="dk-round" data-action="add-goal" aria-label="New goal">${icon('i-target', 'ic')}</button><button type="button" class="dk-new" data-action="add-bill">${icon('i-plus', 'ic')}Add a bill</button>`
     }),
+    premium: () => ({
+        lines: [[premiumDemo() ? 'Your' : 'Vela', pgChip('i-target'), 'Premium,'], ['all', pgChip('i-check', true), 'in one place']],
+        label: premiumDemo() ? 'Your Premium, all in one place' : 'Vela Premium, all in one place', // a different label redraws the buttons
+        actions: premiumDemo()
+            ? `<button type="button" class="dk-round" data-prm="look" aria-label="Change the look">${icon('i-palette', 'ic')}</button><button type="button" class="dk-new" data-prm="guide">${icon('i-check', 'ic')}What I got</button>`
+            : `<button type="button" class="dk-round" data-prm="look" aria-label="Try colors and fonts">${icon('i-palette', 'ic')}</button><button type="button" class="dk-new" data-prm="start">${icon('i-target', 'ic')}Try it free</button>`
+    }),
     analytics: () => ({
         lines: [['Where', pgChip('i-wallet'), 'your'], ['money', pgChip('i-pie', true), 'goes']],
         label: 'Where your money goes',
@@ -6605,6 +6625,91 @@ const playPage = (tab) => {
     clearTimeout(pgPlayTimer);
     pgPlayTimer = setTimeout(() => view.classList.remove('pg-play'), 1600);
 };
+
+/* =========================================================================
+   15b. Premium page (computers): everything in Premium, in the Home dashboard's style
+   ========================================================================= */
+// Which feature card opens what (null: nothing to open from here).
+const PRM_OPEN = { 'Automatic bank tracking': 'bank', 'Vela AI': 'bot', 'Reports and export': 'pdf', 'Funds and goals': 'goals', 'Insights': 'insights', 'Trips and currencies': 'currency' };
+let prmPlan = 'year';
+const renderPremiumPage = () => {
+    const view = $('tab-premium');
+    if (!view) return;
+    let box = $('prm');
+    if (!box) { box = document.createElement('div'); box.id = 'prm'; box.className = 'prm'; view.appendChild(box); }
+    const d = premiumDemo();
+    const lkr = (v) => formatCurrency(v, 'LKR').replace(/\.00$/, '');
+    const plan = PREMIUM_PLANS.find((p) => p.id === (d ? d.plan : prmPlan)) || PREMIUM_PLANS[0];
+    const left = d ? Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000)) : 7;
+    const status = d
+        ? `<section class="dk-card dk-hl prm-status">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-check')}</span><h3>Premium is on</h3><span class="prm-pill">${escapeHtml(plan.name)}</span></div>
+            <div class="dk-big"><span class="prm-big">${left} day${left === 1 ? '' : 's'} left</span><span class="dk-tag">Demo · no money taken</span></div>
+            <div class="dk-segs prm-days" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i class="${i < left ? 'on' : ''}" style="--i:${i}"></i>`).join('')}</div>
+            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="guide">Show me what I got</button><button type="button" class="prm-btn" data-prm="end">End the demo</button></div>
+        </section>`
+        : `<section class="dk-card dk-hl prm-status">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-target')}</span><h3>Your money tracks itself</h3></div>
+            <div class="dk-big"><span class="prm-big">7 days free</span><span class="dk-tag">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} · demo, nothing charged</span></div>
+            <p class="prm-lead">Bank tracking, Vela AI, reports, sync and backup, receipt photos and more, all switched on.</p>
+            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="start">Try Premium free</button><button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
+        </section>`;
+    const plans = `<div class="prm-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => {
+        const on = p.id === plan.id;
+        return `<button type="button" class="dk-card prm-plan${on ? ' is-on' : ''}" role="radio" aria-checked="${on}" data-prm-plan="${p.id}" ${d ? 'disabled' : ''}>
+            <span class="prm-plan-top"><b>${escapeHtml(p.name)}</b>${p.badge ? `<span class="prm-badge">${escapeHtml(p.badge)}</span>` : ''}</span>
+            <span class="prm-price">${escapeHtml(lkr(p.price))}</span><span class="prm-per">${escapeHtml(p.per)}</span>
+            <span class="prm-note">${escapeHtml(p.note)}</span>
+            <span class="prm-radio" aria-hidden="true">${icon('i-check', 'ic')}</span>
+        </button>`;
+    }).join('')}</div>`;
+    const feats = `<section class="prm-feats" aria-label="Everything in Premium">${PREMIUM_FEATURES.map(([ic, tint, t, sub], i) => {
+        const go = PRM_OPEN[t];
+        const phoneOnly = t === 'Automatic bank tracking' || t === 'All six widgets';
+        return `<article class="dk-card prm-feat" style="--tint:${tint};--i:${i}">
+            <div class="dk-card-head"><span class="dk-ico prm-ico">${icon(ic)}</span><h3>${escapeHtml(t)}</h3>${phoneOnly && !isNative() ? '<span class="prm-where">Android app</span>' : ''}</div>
+            <p>${escapeHtml(sub)}</p>
+            ${go && !(go === 'bank' && !isNative()) ? `<button type="button" class="prm-open" data-prm-go="${go}">Open ${deskArrow()}</button>` : ''}
+        </article>`;
+    }).join('')}</section>`;
+    const compare = `<section class="dk-card prm-compare">
+        <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3>Free or Premium</h3></div>
+        <table><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
+        <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>
+        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Demo only, nothing is locked yet. When Vela is on Google Play, Google Play takes the payment and Vela never sees your card.</p>
+    </section>`;
+    box.innerHTML = `<div class="prm-top">${status}${plans}</div>${feats}${compare}`;
+};
+document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-prm], [data-prm-plan], [data-prm-go]');
+    if (!t || !t.closest('#tab-premium')) return;
+    if (t.dataset.prmPlan) { prmPlan = t.dataset.prmPlan; haptic(); renderPremiumPage(); return; }
+    const go = t.dataset.prmGo;
+    if (go) {
+        if (go === 'bank') openBankSetup();
+        else if (go === 'bot') openBot();
+        else if (go === 'pdf') openPdfSheet();
+        else if (go === 'goals') goToPlan('goals');
+        else if (go === 'insights') switchTab('analytics');
+        else if (go === 'currency') openCurrencySheet();
+        return;
+    }
+    const a = t.dataset.prm;
+    if (a === 'look') openLook();
+    else if (a === 'guide') { premiumStep = 0; renderPremium(); openSheet('modal-premium'); }
+    else if (a === 'start') {
+        premiumPick.plan = prmPlan;
+        state.config.premiumDemo = { plan: prmPlan, method: premiumPick.method, since: Date.now() };
+        saveState(); updatePremiumDesc(); renderActive();
+        showToast('Premium demo is on for 7 days. No money was taken.', 'success');
+        sendVelaMail('premium', { plan: prmPlan });
+        premiumStep = 0; renderPremium(); openSheet('modal-premium');
+    } else if (a === 'end') {
+        delete state.config.premiumDemo;
+        saveState(); updatePremiumDesc(); renderActive();
+        showToast('Premium demo ended', 'info');
+    }
+});
 
 /* =========================================================================
    16. Rendering — Activity
@@ -11080,7 +11185,9 @@ const retryPullSoon = (unsure) => {
     showToast(unsure ? 'The Vela server is slow. Loading your saved entries again\u2026' : 'Loading your saved entries again\u2026', 'info');
     pullRetryTimer = setTimeout(again, 2500);
 };
+let lastCloudPull = 0;
 const pullFromCloud = async () => {
+    lastCloudPull = Date.now();
     if (!canSync()) return false;
     // Send what's waiting first. If something can't be sent right now, still download: entries changed on this
     // phone and not sent yet are kept as they are (keepLocal below), so a stuck upload never hides the account.
@@ -12786,11 +12893,11 @@ const saveFile = async (fileName, content, mime, isBase64 = false) => {
         fileCard.busy(`Saving ${kind === 'CSV' ? 'your spreadsheet' : kind === 'JSON' ? 'your backup' : 'your file'}`, kind);
         const started = Date.now();
         let saved;
-        try { saved = await saveToPhone(fileName, content, isBase64); } catch (err) { fileCard.failed(); throw err; }
+        try { saved = await saveToPhone(fileName, content, isBase64, mime, kind === 'CSV' ? 'Spreadsheet downloaded' : kind === 'JSON' ? 'Backup downloaded' : 'File downloaded'); } catch (err) { fileCard.failed(); throw err; }
         await wait(Math.max(0, 900 - (Date.now() - started)));
         fileCard.done({
-            title: kind === 'CSV' ? 'Spreadsheet saved' : kind === 'JSON' ? 'Backup saved' : 'File saved', name: fileName, where: saved.where,
-            share: async () => {
+            title: kind === 'CSV' ? 'Spreadsheet downloaded' : kind === 'JSON' ? 'Backup downloaded' : 'File downloaded', name: saved.name, where: saved.where, open: saved.open,
+            share: !saved.uri ? null : async () => {
                 try { await share.share({ title: fileName, url: saved.uri, dialogTitle: 'Send your file' }); }
                 catch (err) { if (!shareCancelled(err)) showToast("Couldn't open sharing. The file is still saved.", 'error'); }
             }
@@ -12818,18 +12925,29 @@ const saveFile = async (fileName, content, mime, isBase64 = false) => {
 
 const shareCancelled = (err) => /cancel/i.test(String(err && err.message));
 
-// Saves a file into the phone's Documents/Vela folder (falls back to Vela's own storage if the phone refuses).
-const saveToPhone = async (fileName, content, isBase64) => {
+// Saves a file Vela made into the phone's Downloads > Vela folder (with a "Downloaded" notification that opens it).
+// A copy in Vela's cache is what Share sends. Older Android: Documents > Vela or Vela's own folder instead.
+const toBase64 = (text) => { const bytes = new TextEncoder().encode(text); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+const saveToPhone = async (fileName, content, isBase64, mime = 'application/octet-stream', title = 'Downloaded') => {
     const fs = nativePlugin('Filesystem');
     const opts = (directory, path) => (isBase64
         ? { path, data: content, directory, recursive: true }
         : { path, data: content, directory, recursive: true, encoding: 'utf8' });
+    const dl = nativePlugin('VelaDownloads');
+    if (dl) {
+        try {
+            const r = await dl.save({ data: isBase64 ? content : toBase64(content), name: fileName, mime, title });
+            let shareUri = null;
+            try { shareUri = (await fs.writeFile(opts('CACHE', fileName))).uri; } catch (e) { /* share just won't be offered */ }
+            return { uri: shareUri, name: r.name || fileName, where: 'Saved in Downloads › Vela', open: () => dl.open({ uri: r.uri, mime }).catch(() => showToast('No app on this phone opens this file. Use Share instead.', 'info')) };
+        } catch (err) { /* older Android: below */ }
+    }
     try {
         const w = await fs.writeFile(opts('DOCUMENTS', `Vela/${fileName}`));
-        return { uri: w.uri, where: 'Saved in Documents › Vela on your phone' };
+        return { uri: w.uri, name: fileName, where: 'Saved in Documents › Vela on your phone' };
     } catch (err) {
         const w = await fs.writeFile(opts('DATA', fileName));
-        return { uri: w.uri, where: 'Saved in Vela. Tap Share to keep a copy anywhere.' };
+        return { uri: w.uri, name: fileName, where: 'Saved in Vela. Tap Share to keep a copy anywhere.' };
     }
 };
 
@@ -12846,17 +12964,20 @@ const fileCard = (() => {
                 <span class="file-tick">${icon('i-check')}</span>
             </div>
             <h3 id="file-card-title"></h3>
+            <div class="file-progress" aria-hidden="true"><i></i></div>
             <p class="file-name"></p>
             <p class="file-where"></p>
             <div class="file-btns">
+                <button class="btn btn-primary file-open" type="button" data-file="open">${icon('i-file')}<span>Open</span></button>
+                <button class="btn btn-secondary" type="button" data-file="share">${icon('i-upload')}<span>Share</span></button>
                 <button class="btn btn-secondary" type="button" data-file="done">Done</button>
-                <button class="btn btn-primary" type="button" data-file="share">${icon('i-upload')}<span>Share</span></button>
             </div>
         </div>`;
         document.body.appendChild(el);
         el.addEventListener('click', (e) => {
             if (e.target === el || e.target.closest('[data-file="done"]')) close();
             else if (e.target.closest('[data-file="share"]') && el._share) el._share();
+            else if (e.target.closest('[data-file="open"]') && el._open) el._open();
         });
         return el;
     };
@@ -12872,8 +12993,10 @@ const fileCard = (() => {
         el.querySelector('.file-btns').hidden = true;
         requestAnimationFrame(() => el.classList.add('open'));
     };
-    const done = ({ title, name, where, share }) => {
+    const done = ({ title, name, where, share, open }) => {
         if (!el) busy(title);
+        el._open = open;
+        el.querySelector('[data-file="open"]').hidden = !open;
         el.querySelector('#file-card-title').textContent = title;
         el.querySelector('.file-name').textContent = name;
         el.querySelector('.file-where').textContent = where;
@@ -13250,11 +13373,11 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
         closeSheet('modal-pdf');
         fileCard.busy(`Saving your ${title} report`);
         const started = Date.now();
-        let where, share;
+        let where, share, open = null, savedName = fileName;
         if (isNative()) {
-            const saved = await saveToPhone(fileName, doc.output('datauristring').split(',')[1], true);
-            where = saved.where;
-            share = async () => {
+            const saved = await saveToPhone(fileName, doc.output('datauristring').split(',')[1], true, 'application/pdf', 'Report downloaded');
+            where = saved.where; open = saved.open; savedName = saved.name;
+            share = !saved.uri ? null : async () => {
                 try { await nativePlugin('Share').share({ title: fileName, url: saved.uri, dialogTitle: 'Send your report' }); }
                 catch (err) { if (!shareCancelled(err)) showToast("Couldn't open sharing. The report is still saved.", 'error'); }
             };
@@ -13268,7 +13391,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
             }
         }
         await wait(Math.max(0, 1100 - (Date.now() - started))); // let the saving animation play
-        fileCard.done({ title: 'Report saved', name: fileName, where, share });
+        fileCard.done({ title: 'Report downloaded', name: savedName, where, share, open });
     } catch (err) {
         fileCard.failed();
         showToast("Couldn't save the PDF. Try again.", 'error');
@@ -13446,8 +13569,16 @@ const onAppHidden = () => { hiddenAt = Date.now(); };
 const LOCK_AFTER_KEY = 'VELA_LOCK_AFTER';
 const lockAfterMs = () => { let v = 60; try { const raw = localStorage.getItem(LOCK_AFTER_KEY); const n = Number(raw); if (raw !== null && raw !== '' && [0, 60, 300, 900].includes(n)) v = n; } catch (e) { /* storage blocked */ } return v * 1000; };
 const setLockAfter = (sec) => { try { localStorage.setItem(LOCK_AFTER_KEY, String(sec)); } catch (e) { /* storage blocked */ } renderSettings(); showToast(sec === 0 ? 'Vela locks as soon as you leave it' : `Vela locks ${sec / 60} min after you leave it`, 'success'); };
+// Changes made on another device (dark mode, colour, entries) arrive when you come back to Vela.
+const pullIfStale = async (minGap = 20000) => {
+    if (!canSync() || !settingsReady() || pendingCount() || Date.now() - lastCloudPull < minGap || isLocked()) return;
+    lastCloudPull = Date.now();
+    try { if (await pullFromCloud()) { updateCurrencyButtons(); updateUserProfileUI(); renderActive(); } } catch (e) { /* offline: next time */ }
+};
+setInterval(() => { if (document.visibilityState === 'visible') pullIfStale(60000); }, 60000);
 const onAppVisible = () => {
     applyNativeInsets();
+    setTimeout(() => pullIfStale(), 1200);
     if (state.config.lock.enabled && hiddenAt && Date.now() - hiddenAt >= lockAfterMs() && !isLocked()) showLock();
     hiddenAt = 0;
     processRecurring();
@@ -13504,7 +13635,7 @@ const initEvents = () => {
         if (d.recentViewAll !== undefined) { openAllEntries(); return; }
         if (d.goto) { switchTab(d.goto); return; }
         if (d.gotoPlan) { goToPlan(d.gotoPlan); return; }
-        if (d.deskRange) { deskRange = d.deskRange === 'months' ? 'months' : 'days'; try { localStorage.setItem('VELA_DESK_RANGE', deskRange); } catch (err) { /* storage blocked */ } renderDesk(); return; }
+        if (d.deskRange) { deskRange = DESK_RANGES.includes(d.deskRange) ? d.deskRange : 'days'; try { localStorage.setItem('VELA_DESK_RANGE', deskRange); } catch (err) { /* storage blocked */ } renderDesk(); return; }
         if (d.gotoActivity) {
             // From Insights: open the same period and accounts it shows, not only this month.
             if (currentTab === 'analytics') {

@@ -19,8 +19,9 @@ export const rows = (items: [string, string][]) =>
 export const quote = (title: string, text: string) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;"><tr>
 <td width="4" bgcolor="${VIOLET}" style="background:${VIOLET};border-radius:4px;"></td>
-<td bgcolor="#faf8ff" style="background:#faf8ff;padding:16px 18px;border-radius:0 14px 14px 0;">
-<div style="font-size:15px;font-weight:700;color:${INK};padding-bottom:8px;">${esc(title)}</div>
+<td bgcolor="#faf8ff" style="background:#faf8ff;padding:18px 20px;border-radius:0 16px 16px 0;">
+<div style="font-size:12px;font-weight:700;color:#8b5cf6;padding-bottom:6px;">Message</div>
+<div style="font-size:16px;font-weight:700;color:${INK};padding-bottom:8px;">${esc(title)}</div>
 <div style="font-size:15px;line-height:1.65;color:#2b2540;">${esc(text).replace(/\n/g, "<br>")}</div>
 </td></tr></table>`;
 
@@ -56,21 +57,26 @@ export function layout(o: {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(o.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f1eef8" style="background:#f1eef8;"><tr><td align="center" style="padding:32px 12px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;font-family:${FONT};">
-<tr><td bgcolor="#5b21b6" style="background:#5b21b6;background-image:linear-gradient(135deg,#7c3aed 0%,#5b21b6 55%,#be185d 100%);border-radius:24px 24px 0 0;padding:26px 30px 30px;">
+<tr><td bgcolor="#1a1033" style="background:#1a1033;background-image:radial-gradient(120% 90% at 0% 0%,#7c3aed 0%,rgba(124,58,237,0) 60%),radial-gradient(90% 90% at 100% 100%,#db2777 0%,rgba(219,39,119,0) 60%);border-radius:24px 24px 0 0;padding:28px 32px 34px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
     <td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-      <td style="vertical-align:middle;background:#ffffff;border-radius:12px;padding:6px;"><img src="${ICON}" width="26" height="26" alt="" style="display:block;border:0;"></td>
+      <td style="vertical-align:middle;background:#ffffff;border-radius:14px;padding:7px;"><img src="${ICON}" width="28" height="28" alt="" style="display:block;border:0;"></td>
       <td style="vertical-align:middle;padding-left:10px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">Vela</td>
     </tr></table></td>
     <td align="right" style="vertical-align:middle;"><span style="display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);font-size:12px;font-weight:700;color:#ffffff;">${esc(o.badge)}</span></td>
   </tr></table>
-  <h1 style="margin:26px 0 0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-0.4px;color:#ffffff;">${esc(o.title)}</h1>
-  ${o.subtitle ? `<p style="margin:8px 0 0;font-size:15px;line-height:1.55;color:#efe7ff;">${o.subtitle}</p>` : ""}
+  <h1 style="margin:30px 0 0;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-0.6px;color:#ffffff;">${esc(o.title)}</h1>
+  ${o.subtitle ? `<p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#e9e1ff;">${o.subtitle}</p>` : ""}
+  <div style="margin-top:20px;width:44px;height:4px;border-radius:4px;background:#f472b6;background-image:linear-gradient(90deg,#a78bfa,#f472b6);font-size:0;line-height:0;">&nbsp;</div>
 </td></tr>
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-top:0;border-radius:0 0 24px 24px;padding:28px 30px 26px;">
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-top:0;border-radius:0 0 24px 24px;padding:30px 32px 28px;">
 ${o.body}
 ${buttons}
 </td></tr>
+<tr><td style="padding:14px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+  <td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-radius:18px;padding:14px 18px;font-size:13.5px;line-height:1.5;color:${TEXT};">
+    <b style="color:${INK};">Need a quick answer?</b> Ask Vela Help, our AI helper, any time on the <a href="${SITE}website/contact#chat" style="color:${VIOLET};font-weight:700;text-decoration:none;">Contact page</a>.
+  </td></tr></table></td></tr>
 <tr><td style="padding:22px 18px 0;font-size:12.5px;line-height:1.65;color:${MUTED};text-align:center;">
   ${o.foot}
   <div style="padding-top:14px;">${link("Website", SITE)} &nbsp;&middot;&nbsp; ${link("Privacy", SITE + "privacy")} &nbsp;&middot;&nbsp; ${link("Contact", SITE + "website/contact")}</div>

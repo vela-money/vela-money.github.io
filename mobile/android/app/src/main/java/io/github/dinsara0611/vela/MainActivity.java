@@ -19,6 +19,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BalanceWidgetPlugin.class);
         // Settings > Customize Vela: the chosen app icon.
         registerPlugin(AppIconPlugin.class);
+        // Reports and spreadsheets saved to Downloads > Vela, with a "Downloaded" notification.
+        registerPlugin(DownloadsPlugin.class);
         ScreenPrivacyPlugin.apply(this, ScreenPrivacyPlugin.isOn(this));
         // Android 15+ draws apps edge to edge; Vela's layout pads for the status and navigation bars.
         EdgeToEdge.enable(this);

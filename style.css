@@ -6841,7 +6841,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 
     /* figures: one row of six */
     #tab-analytics .metric-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
-    #tab-analytics .metric-grid > .metric { padding: 18px 18px 16px; min-height: 118px; justify-content: space-between; animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-analytics .metric-grid > .metric { padding: 18px 18px 16px; min-height: 118px; justify-content: space-between; }
     #tab-analytics .metric-grid > .metric:nth-child(2) { animation-delay: 40ms; }
     #tab-analytics .metric-grid > .metric:nth-child(3) { animation-delay: 80ms; }
     #tab-analytics .metric-grid > .metric:nth-child(4) { animation-delay: 120ms; }
@@ -6854,7 +6854,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
     .view:not(#tab-dashboard) .bubbles-card#spend-bubbles-card {
         display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); gap: 18px; align-items: stretch;
         padding: 18px; background: var(--hero-bg); border: 0; box-shadow: 0 30px 60px -40px var(--primary-glow); border-radius: 32px;
-        animation: insRise 0.6s var(--dk-ease) both;
+
     }
     #spend-bubbles-card .bubbles { width: 100%; max-width: 500px; justify-self: center; align-self: center; margin: 8px 0; }
     #spend-bubbles-card .bubbles.is-empty { max-width: none; }
@@ -6869,7 +6869,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
         display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head amt" "share share"; align-items: center; column-gap: 12px; row-gap: 8px;
         padding: 12px 14px; border-radius: 16px; border: 1px solid transparent; cursor: pointer;
         transition: transform 0.3s var(--dk-ease), border-color 0.3s, background 0.3s;
-        animation: insRise 0.55s var(--dk-ease) both;
+
     }
     #spend-bubbles-card .bubble-tile:nth-child(2) { animation-delay: 50ms; }
     #spend-bubbles-card .bubble-tile:nth-child(3) { animation-delay: 100ms; }
@@ -6881,12 +6881,12 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
     #spend-bubbles-card .bubble-tile-amt { grid-area: amt; font-size: 16px; }
     #spend-bubbles-card .bubble-tile-share { grid-area: share; display: flex; align-items: center; gap: 10px; }
     #spend-bubbles-card .bubble-tile-share i { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-pressed, rgba(127, 127, 127, 0.18)); position: relative; overflow: hidden; }
-    #spend-bubbles-card .bubble-tile-share i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 1%); border-radius: inherit; background: var(--primary-grad); transform-origin: left; animation: tileBar 0.9s var(--dk-ease) 0.2s both; }
+    #spend-bubbles-card .bubble-tile-share i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 1%); border-radius: inherit; background: var(--primary-grad); transform-origin: left; }
     #spend-bubbles-card .bubble-tile-share b { font-size: 12px; font-weight: 700; color: var(--text-2); min-width: 3ch; text-align: right; }
 
     /* charts and breakdowns */
     #tab-analytics .chart-pair { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; }
-    #tab-analytics .chart-pair > section, #tab-analytics > section.card { padding: 22px; animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-analytics .chart-pair > section, #tab-analytics > section.card { padding: 22px; }
     #tab-analytics #category-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #tab-analytics > #section-breakdown-card:not([hidden]) { grid-column: 1 / span 6; }
     #tab-analytics > #section-breakdown-card:not([hidden]) + section.card { grid-column: 7 / -1; }
@@ -6916,7 +6916,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
     #tab-dashboard.active > #dash-trip:empty + #dash-sections { grid-column: 1 / -1; }
     #tab-dashboard > #dash-trip > .trip-card, #tab-dashboard > #dash-sections > .sec-home {
         height: 100%; margin: 0; padding: 24px; border-radius: 28px; background: var(--dk-card); border: 1px solid var(--dk-line); box-shadow: none;
-        transition: transform 0.35s var(--dk-ease), box-shadow 0.35s var(--dk-ease), border-color 0.3s; animation: insRise 0.6s var(--dk-ease) both;
+        transition: transform 0.35s var(--dk-ease), box-shadow 0.35s var(--dk-ease), border-color 0.3s;
     }
     #tab-dashboard > #dash-trip > .trip-card:hover, #tab-dashboard > #dash-sections > .sec-home:hover { transform: translateY(-2px); box-shadow: 0 22px 40px -30px rgba(0, 0, 0, 0.55); border-color: color-mix(in srgb, var(--primary-solid) 22%, var(--dk-line)); }
     #tab-dashboard > #dash-trip .trip-badge { width: 44px; height: 44px; border-radius: 50%; background: var(--dk-raise); }
@@ -6931,7 +6931,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 @media (min-width: 960px) and (prefers-reduced-motion: reduce) { #tab-dashboard > #dash-trip > .trip-card, #tab-dashboard > #dash-sections > .sec-home { animation: none; } }
 /* Home on a computer: Payments as one dashboard card with compact rows */
 @media (min-width: 960px) {
-    #tab-dashboard.active > #due-section:not([hidden]) { padding: 22px 24px; border-radius: 28px; background: var(--dk-card); border: 1px solid var(--dk-line); animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-dashboard.active > #due-section:not([hidden]) { padding: 22px 24px; border-radius: 28px; background: var(--dk-card); border: 1px solid var(--dk-line); }
     #tab-dashboard > #due-section .section-head h2 { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
     #tab-dashboard > #due-section .pay-list { gap: 0; }
     #tab-dashboard > #due-section .pay-row { padding: 12px 6px; border: 0; border-radius: 0; background: transparent; box-shadow: none; transition: background 0.25s; }
@@ -7036,7 +7036,7 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .file-btns[hidden] { display: none; }
 .file-btns .btn { min-height: 52px; gap: 8px; }
 .file-btns .btn[hidden] { display: none; }
-.file-btns:has(.btn[hidden]) { grid-template-columns: 1fr; }
+.file-btns:has([data-file="share"][hidden]) [data-file="done"] { grid-column: 1 / -1; }
 .file-btns .btn .ic { width: 18px; height: 18px; }
 .file-card-wrap.done .file-btns { animation: fileUp 0.45s 0.15s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .file-anim { position: relative; width: 96px; height: 96px; margin: 0 auto; display: grid; place-items: center; }
@@ -7167,4 +7167,186 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
     #spend-bubbles-card .bubble-tile-share i::after { background: #fff; }
     #spend-bubbles-card .bubble-tile-share b { color: rgba(255, 255, 255, 0.9); }
     :root[data-theme="light"] .view:not(#tab-dashboard) .bubbles-card#spend-bubbles-card { background: radial-gradient(60% 70% at 30% 50%, color-mix(in srgb, var(--primary-solid) 30%, transparent), transparent 70%), #1b1924; border-color: transparent; }
+}
+
+/* Entrance animations play when you open the page, not every time it redraws (a redraw when your synced data
+   arrives used to replay them, which looked like the page reloading). */
+@media (min-width: 960px) {
+    #tab-analytics.pg-play #spend-bubbles-card, #tab-analytics.pg-play .chart-pair > section, #tab-analytics.pg-play > section.card { animation: insRise 0.6s var(--dk-ease) both; }
+    #tab-analytics.pg-play #spend-bubbles-card .bubble-tile { animation: insRise 0.55s var(--dk-ease) both; }
+    #tab-analytics.pg-play #spend-bubbles-card .bubble-tile-share i::after { animation: tileBar 0.9s var(--dk-ease) 0.2s both; }
+    html.home-play #tab-dashboard > #dash-trip > .trip-card, html.home-play #tab-dashboard > #dash-sections > .sec-home,
+    html.home-play #tab-dashboard.active > #due-section:not([hidden]) { animation: insRise 0.6s var(--dk-ease) both; }
+}
+@media (prefers-reduced-motion: reduce) { html.home-play #tab-dashboard *, #tab-analytics.pg-play * { animation: none !important; } }
+
+/* Glass tab switchers on phones (4.88.6): every "pick one" switch (30 days / 12 months, A month / A whole year,
+   This account / All accounts...) looks like the glass menu bar. */
+@media (max-width: 959px) {
+    .segmented {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px -18px rgba(0, 0, 0, 0.7);
+        -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+    }
+    .segmented button { position: relative; isolation: isolate; transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.15s ease; }
+    .segmented button:active { transform: scale(0.96); }
+    .segmented button[aria-pressed="true"] {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12)) !important;
+        color: #fff !important;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -10px 18px -10px rgba(var(--primary-hi-rgb), 0.6), 0 0 22px -8px rgba(var(--primary-hi-rgb), 0.8) !important;
+    }
+    .segmented button[aria-pressed="true"]::after { content: ''; position: absolute; left: 12%; right: 12%; top: 1px; height: 42%; border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.25), transparent); pointer-events: none; z-index: -1; }
+    html[data-theme="light"] .segmented:not(.on-panel) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(240, 238, 248, 0.75)) !important; border-color: rgba(19, 18, 24, 0.08) !important; box-shadow: inset 0 1px 0 #fff, 0 6px 16px -12px rgba(30, 20, 60, 0.4); }
+    html[data-theme="light"] .segmented:not(.on-panel) button:not([aria-pressed="true"]) { color: rgba(19, 18, 24, 0.6); }
+    html[data-theme="light"] .segmented:not(.on-panel) button[aria-pressed="true"] { background: linear-gradient(180deg, #2c2a36, #131218) !important; border-color: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 18px -10px rgba(19, 18, 24, 0.6) !important; }
+    html[data-theme="light"] .segmented:not(.on-panel) button[aria-pressed="true"]::after { display: none; }
+    html.native .segmented { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* "Downloaded" card (4.88.6): a progress bar while saving, then Open (big), Share and Done */
+.file-progress { width: min(220px, 70%); height: 6px; margin: 10px auto 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.file-progress i { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--primary-grad); transform-origin: left; transform: scaleX(0.05); animation: fileFill 1.1s cubic-bezier(0.3, 0.7, 0.2, 1) forwards; }
+.file-card-wrap.done .file-progress i { animation: none; transform: scaleX(1); background: #12b76a; transition: transform 0.3s ease, background 0.3s ease; }
+.file-card-wrap.done .file-progress { animation: fileHide 0.4s 0.5s ease forwards; }
+@keyframes fileFill { to { transform: scaleX(0.92); } }
+@keyframes fileHide { to { opacity: 0; height: 0; margin: 0; } }
+.file-btns { grid-template-columns: 1fr 1fr; }
+.file-btns .file-open { grid-column: 1 / -1; }
+.file-btns .btn[hidden] { display: none !important; }
+.file-card-wrap.done .file-doc::before { content: ''; position: absolute; inset: -6px; border-radius: 14px; border: 2px solid rgba(18, 183, 106, 0.5); animation: filePing 0.9s 0.2s ease-out both; }
+@keyframes filePing { from { opacity: 1; transform: scale(0.9); } to { opacity: 0; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .file-progress i, .file-card-wrap.done .file-doc::before { animation: none; } }
+
+/* Money in and out (4.88.7): a 1 year view, and the dots in the legend and the pop-up are the bars' own colours */
+@media (min-width: 960px) {
+    .dk-cols { grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); }
+    .dk-plot.is-year .dk-bar, .dk-plot.is-year .dk-empty { width: clamp(20px, 2.3vw, 32px); margin-left: calc(clamp(20px, 2.3vw, 32px) / -2); }
+    .dk-plot.is-year .dk-bar i { width: 9px; height: 9px; margin-left: -4.5px; top: 6px; }
+    .dk-key { width: 11px; height: 11px; }
+    .dk-key-in { background: var(--dk-ink); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dk-on-ink) 35%, transparent); }
+    .dk-key-out { background: var(--primary-grad); box-shadow: 0 0 6px -1px var(--primary-glow); }
+    .dk-tip { background: var(--dk-card); color: var(--text); border: 1px solid var(--dk-line); box-shadow: 0 18px 36px -16px rgba(0, 0, 0, 0.6); gap: 5px; }
+    .dk-tip span { opacity: 1; color: var(--text-2); }
+    .dk-tip span b { color: var(--text); font-weight: 700; }
+    .dk-tip .dk-key-in { background: var(--dk-ink); box-shadow: 0 0 0 1.5px var(--dk-line); }
+}
+
+/* =========================================================================
+   Premium page on a computer (4.88.7): the Home dashboard's cards. One coloured card (your status),
+   the two plans, every feature as a card with Open, and Free or Premium.
+   ========================================================================= */
+#tab-premium { display: none; }
+@media (max-width: 959px) { .side-premium { display: none; } }
+@media (min-width: 960px) {
+    #tab-premium.active { display: flex; flex-direction: column; gap: 16px; }
+    .prm { display: flex; flex-direction: column; gap: 16px; }
+    .prm-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+    .prm-status { display: flex; flex-direction: column; gap: 14px; padding: 24px 26px; min-height: 260px; }
+    .prm-status::before { content: ''; position: absolute; inset: -40% -15% auto auto; width: 55%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 65%); pointer-events: none; }
+    .prm-big { font-family: var(--font-display); font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+    .prm-status .dk-big { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .prm-lead { margin: 0; color: rgba(255, 255, 255, 0.86); font-size: 15px; line-height: 1.5; max-width: 46ch; }
+    .prm-pill { padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); font-size: 12.5px; font-weight: 700; }
+    .prm-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 34px; }
+    .prm-actions { display: flex; gap: 10px; margin-top: auto; flex-wrap: wrap; }
+    .prm-btn { min-height: 48px; padding: 0 22px; border-radius: 999px; font-weight: 700; font-size: 14.5px; color: #fff; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); transition: transform 0.25s var(--dk-ease), background 0.25s; }
+    .prm-btn:hover { transform: translateY(-2px); background: rgba(255, 255, 255, 0.22); }
+    .prm-btn.is-white { background: #fff; color: #17122b; border-color: #fff; }
+    .prm-btn.is-white:hover { background: #f4f1ff; }
+    .prm-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .prm-plan { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 22px; cursor: pointer; transition: transform 0.35s var(--dk-ease), border-color 0.3s, background 0.3s; }
+    .prm-plan:hover:not(:disabled) { transform: translateY(-3px); background: var(--dk-raise); }
+    .prm-plan:disabled { cursor: default; opacity: 0.85; }
+    .prm-plan.is-on { border: 2px solid var(--primary-solid); box-shadow: 0 18px 34px -24px var(--primary-glow); }
+    .prm-plan-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: 15px; }
+    .prm-badge { padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--primary-solid) 16%, transparent); color: var(--primary); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .prm-price { margin-top: 18px; font-family: var(--font-display); font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+    .prm-per { color: var(--text-2); font-size: 14px; }
+    .prm-note { margin-top: auto; padding-top: 14px; color: var(--text-3); font-size: 13px; }
+    .prm-radio { position: absolute; right: 18px; bottom: 18px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--dk-line); color: transparent; transition: background 0.25s, border-color 0.25s, color 0.25s; }
+    .prm-radio .ic { width: 15px; height: 15px; }
+    .prm-plan.is-on .prm-radio { background: var(--primary-grad); border-color: transparent; color: #fff; }
+    .prm-feats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .prm-feat { display: flex; flex-direction: column; gap: 10px; padding: 20px; min-height: 172px; transition: transform 0.35s var(--dk-ease), background 0.25s, box-shadow 0.35s var(--dk-ease); }
+    .prm-feat:hover { transform: translateY(-3px); background: var(--dk-raise); box-shadow: 0 18px 30px -22px rgba(0, 0, 0, 0.45); }
+    .prm-feat p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+    .prm-ico { color: var(--tint) !important; background: color-mix(in srgb, var(--tint) 16%, var(--dk-raise)) !important; }
+    .prm-where { padding: 3px 9px; border-radius: 999px; background: var(--dk-raise); color: var(--text-3); font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .prm-open { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--dk-raise); color: var(--text); font-size: 13px; font-weight: 700; transition: background 0.25s, color 0.25s; }
+    .prm-open:hover { background: var(--primary-grad); color: var(--on-primary); }
+    .prm-open .dk-arrow { width: 14px; height: 14px; }
+    .prm-compare { padding: 22px 24px; }
+    .prm-compare table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    .prm-compare th, .prm-compare td { padding: 12px 10px; border-bottom: 1px solid var(--dk-line); text-align: left; }
+    .prm-compare thead th { font-size: 12.5px; color: var(--text-3); font-weight: 600; }
+    .prm-compare td, .prm-compare thead th:not(:first-child) { text-align: center; width: 22%; }
+    .prm-compare .is-premium { color: var(--primary); font-weight: 700; }
+    .prm-compare tbody th { font-weight: 600; }
+    .prm-small { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; color: var(--text-3); font-size: 12.5px; }
+    .view.pg-play .prm-feat { animation: dkRise 0.6s var(--dk-ease) both; animation-delay: calc(var(--i, 0) * 40ms + 150ms); }
+}
+@media (min-width: 960px) and (max-width: 1280px) {
+    .prm-top { grid-template-columns: 1fr; }
+    .prm-feats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .prm-feat, .prm-plan, .prm-btn { transition: none; } .view.pg-play .prm-feat { animation: none; } }
+@media (min-width: 960px) { .prm-status .dk-tag { margin: 0; align-self: flex-start; } }
+
+/* Quiet glass (4.88.7), like the reference design: dark see-through glass, a thin light edge, no shine.
+   Menu bar: the open tab is a little lighter glass. Tab switchers: the chosen one is solid white with dark text. */
+@media (max-width: 959px) {
+    html .tabbar.tabbar { background: rgba(18, 18, 22, 0.55) !important; border: 1px solid rgba(255, 255, 255, 0.1) !important; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8) !important; }
+    html .tabbar .tab::after, .segmented button[aria-pressed="true"]::after { display: none !important; }
+    html .tabbar .tab, html[data-theme] .tabbar .tab {
+        background: rgba(255, 255, 255, 0.06) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+        color: rgba(255, 255, 255, 0.78) !important;
+    }
+    html .tabbar .tab.active, html[data-theme] .tabbar .tab.active {
+        background: rgba(255, 255, 255, 0.16) !important;
+        border-color: rgba(255, 255, 255, 0.2) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px -10px rgba(0, 0, 0, 0.6) !important;
+        color: #fff !important;
+    }
+    .segmented {
+        background: rgba(18, 18, 22, 0.45) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        box-shadow: none !important;
+    }
+    .segmented button { color: rgba(255, 255, 255, 0.72); }
+    .segmented button[aria-pressed="true"] {
+        background: #fff !important; color: #131218 !important;
+        border: 0 !important;
+        box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.6) !important;
+    }
+    /* light mode: the same, in reverse */
+    html[data-theme="light"] .tabbar.tabbar { background: rgba(255, 255, 255, 0.72) !important; border-color: rgba(19, 18, 24, 0.08) !important; box-shadow: 0 16px 34px -16px rgba(30, 20, 60, 0.35) !important; }
+    html[data-theme="light"] .tabbar .tab { background: rgba(19, 18, 24, 0.04) !important; border-color: rgba(19, 18, 24, 0.07) !important; box-shadow: none !important; color: rgba(19, 18, 24, 0.62) !important; }
+    html[data-theme="light"] .tabbar .tab.active { background: #131218 !important; border-color: #131218 !important; color: #fff !important; }
+    html[data-theme="light"] .segmented:not(.on-panel) { background: rgba(255, 255, 255, 0.7) !important; border-color: rgba(19, 18, 24, 0.08) !important; }
+    html[data-theme="light"] .segmented:not(.on-panel) button[aria-pressed="true"] { background: #131218 !important; color: #fff !important; }
+}
+@media (max-width: 959px) {
+    .chip { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .chip[aria-pressed="true"], .chip.active { background: #fff !important; color: #131218 !important; border-color: #fff !important; }
+    .chip[aria-pressed="true"] .chip-count, .chip.active .chip-count { background: rgba(19, 18, 24, 0.1) !important; color: #131218 !important; }
+    html[data-theme="light"] .chip { background: rgba(19, 18, 24, 0.04); border-color: rgba(19, 18, 24, 0.07); }
+    html[data-theme="light"] .chip[aria-pressed="true"], html[data-theme="light"] .chip.active { background: #131218 !important; color: #fff !important; border-color: #131218 !important; }
+    html[data-theme="light"] .chip[aria-pressed="true"] .chip-count, html[data-theme="light"] .chip.active .chip-count { background: rgba(255, 255, 255, 0.2) !important; color: #fff !important; }
+}
+
+/* Entry rows on a computer (4.88.7): the mouse-over box stays inside its card (it used to slide 3 px and get cut) */
+@media (min-width: 960px) and (hover: hover) {
+    .view .tx:hover, .view:not(#tab-dashboard) .tx:hover { transform: none !important; background: var(--dk-raise, var(--surface-2)); }
+    .tx-list, #tab-dashboard .recent-card .tx-list { overflow: hidden; }
+    .tx-list > li > .tx, .tx-list > .tx { border-radius: 0; }
+    .tx-list > li:first-child > .tx { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+    .tx-list > li:last-child > .tx { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+}
+@media (min-width: 960px) {
+    .tx-list.dk-tx { padding: 4px 8px 8px; }
+    .tx-list.dk-tx > li > .tx, .tx-list.dk-tx > li:first-child > .tx, .tx-list.dk-tx > li:last-child > .tx { border-radius: 16px; }
 }
