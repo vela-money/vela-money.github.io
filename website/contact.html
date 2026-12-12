@@ -501,19 +501,39 @@
             var t = typing();
             var ctrl = window.AbortController ? new AbortController() : null;
             var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
-            fetch(URL_HELP, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-10) }), signal: ctrl ? ctrl.signal : undefined })
-                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
-                .then(function (res) {
-                    t.remove();
-                    if (res.ok && res.j.text) { add('them', res.j.text.replace(/\*\*/g, '')); history.push({ role: 'model', text: res.j.text }); return; }
-                    history.pop();
-                    var e = res.j.error;
-                    add('note', e === 'slow_down' ? 'You\u2019ve asked a lot in a short time. Please try again in a little while, or write to us below.'
-                        : e === 'busy_today' ? 'Vela Help has answered a lot of questions today. Please write to us below and we\u2019ll answer.'
-                        : res.status === 404 || e === 'not_configured' ? 'Vela Help isn\u2019t switched on yet. Please write to us below and we\u2019ll answer.'
-                        : 'Vela Help couldn\u2019t answer right now. Try again, or write to us below.');
+            var fail = function (status, e) {
+                history.pop();
+                add('note', e === 'slow_down' ? 'You\u2019ve asked a lot in a short time. Please try again in a little while, or write to us below.'
+                    : e === 'busy_today' ? 'Vela Help has answered a lot of questions today. Please write to us below and we\u2019ll answer.'
+                    : status === 404 || e === 'not_configured' ? 'Vela Help isn\u2019t switched on yet. Please write to us below and we\u2019ll answer.'
+                    : 'Vela Help couldn\u2019t answer right now. Try again, or write to us below.');
+            };
+            // The answer streams in: words appear as Vela Help writes them.
+            fetch(URL_HELP + '?stream=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-10) }), signal: ctrl ? ctrl.signal : undefined })
+                .then(function (r) {
+                    if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { t.remove(); fail(r.status, j.error); });
+                    var bubble = null, text = '';
+                    var show = function (more) {
+                        text += more;
+                        if (!bubble && text.trim()) { t.remove(); bubble = add('them', ''); }
+                        if (bubble) { bubble.textContent = text.replace(/\*\*/g, '').replace(/^\s+/, ''); log.scrollTop = log.scrollHeight; }
+                    };
+                    var done = function () {
+                        if (!text.trim()) { t.remove(); fail(503, 'busy'); return; }
+                        history.push({ role: 'model', text: text.trim() });
+                    };
+                    if (!r.body || !r.body.getReader || !window.TextDecoder) return r.text().then(function (all) { show(all); done(); });
+                    var reader = r.body.getReader(), dec = new TextDecoder();
+                    var step = function () {
+                        return reader.read().then(function (x) {
+                            if (x.done) { show(dec.decode()); done(); return; }
+                            show(dec.decode(x.value, { stream: true }));
+                            return step();
+                        });
+                    };
+                    return step();
                 })
-                .catch(function () { t.remove(); history.pop(); add('note', 'Couldn\u2019t reach Vela Help. Check your connection and try again, or write to us below.'); })
+                .catch(function () { t.remove(); if (history.length && history[history.length - 1].role === 'user') history.pop(); add('note', 'Couldn\u2019t reach Vela Help. Check your connection and try again, or write to us below.'); })
                 .then(function () { clearTimeout(timer); busy = false; btn.disabled = false; input.focus(); });
         };
         form.addEventListener('submit', function (e) { e.preventDefault(); ask(input.value); });

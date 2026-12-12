@@ -6,7 +6,8 @@
 // It uses the same GEMINI_API_KEY secret as vela-ai. Optional: HELP_DAILY_LIMIT (all visitors together, default 300).
 
 const KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim().replace(/^GEMINI_API_KEY=/, "").replace(/^["']|["']$/g, "").trim();
-const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
+// The fast model goes first (answers in about a second); GEMINI_HELP_MODEL can put another one first.
+const MODEL = Deno.env.get("GEMINI_HELP_MODEL") ?? "gemini-2.5-flash-lite";
 const DAILY_LIMIT = Math.max(1, Number(Deno.env.get("HELP_DAILY_LIMIT") ?? "300") || 300);
 const PER_VISITOR = 12; // questions per visitor per hour (while this server stays warm)
 
@@ -82,32 +83,75 @@ Deno.serve(async (req) => {
     contents,
     generationConfig: { temperature: 0.3, maxOutputTokens: 600, ...(thinking ? { thinkingConfig: thinking } : {}) },
   });
-  const ask = async (model: string, thinking: Record<string, unknown> | null): Promise<Response> => {
+  const wantsStream = new URL(req.url).searchParams.get("stream") === "1";
+
+  // Opens a streamed answer from one model. Gives up after 7 s with no reply, so a slow model never makes people wait.
+  const open = async (model: string, thinking: Record<string, unknown> | null): Promise<Response> => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), 7000);
     try {
-      return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEY }, body: payload(thinking), signal: ctrl.signal,
       });
-    } catch {
-      return new Response("{}", { status: 504 });
-    } finally {
       clearTimeout(timer);
+      return res;
+    } catch {
+      clearTimeout(timer);
+      return new Response("{}", { status: 504 });
     }
   };
 
-  const models = [...new Set([MODEL, "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
-  for (const model of models) {
-    const tries = /2\.5/.test(model) ? [{ thinkingBudget: 0 }, null] : [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, null];
-    for (const thinking of tries) {
-      const res = await ask(model, thinking);
-      if (res.status === 400) continue; // that thinking setting isn't taken by this model
-      if (!res.ok) break; // busy or limited: next model
-      const data = await res.json().catch(() => ({}));
-      const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
-      if (text) return json({ text });
-      break;
+  // Reads Google's stream and hands each piece of text to `onText`. Returns all the text.
+  const pump = async (res: Response, onText: (t: string) => void): Promise<string> => {
+    const reader = res.body!.getReader();
+    const dec = new TextDecoder();
+    let buf = "", all = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        try {
+          const d = JSON.parse(line.slice(5));
+          const t = (d?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+          if (t) { all += t; onText(t); }
+        } catch { /* a partial line: ignore */ }
+      }
     }
+    return all;
+  };
+
+  const models = [...new Set([MODEL, "gemini-2.5-flash-lite", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"])];
+  const start = async (): Promise<Response | null> => {
+    for (const model of models) {
+      const tries = /2\.5/.test(model) ? [{ thinkingBudget: 0 }, null] : [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, null];
+      for (const thinking of tries) {
+        const res = await open(model, thinking);
+        if (res.status === 400) continue; // that thinking setting isn't taken by this model
+        if (!res.ok || !res.body) break; // busy, limited or slow: next model
+        return res;
+      }
+    }
+    return null;
+  };
+
+  const res = await start();
+  if (!res) return json({ error: "busy" }, 503);
+  if (!wantsStream) {
+    const text = (await pump(res, () => {})).trim();
+    return text ? json({ text }) : json({ error: "busy" }, 503);
   }
-  return json({ error: "busy" }, 503);
+  // Streamed: plain text, sent piece by piece as Gemini writes it.
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      try { await pump(res, (t) => controller.enqueue(enc.encode(t))); } catch { /* stream cut: send what we have */ }
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 });

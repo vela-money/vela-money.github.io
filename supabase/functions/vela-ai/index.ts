@@ -6,11 +6,12 @@
 //   1. Get a free key at https://aistudio.google.com/apikey
 //   2. npx supabase functions deploy vela-ai --project-ref <project-ref>
 //   3. npx supabase secrets set GEMINI_API_KEY=<key> --project-ref <project-ref>
-// Optional: GEMINI_MODEL to pick another model (default: gemini-flash-latest).
+// Optional: GEMINI_AI_MODEL to pick another model (default: gemini-2.5-flash).
 
 // Tolerate common paste mistakes: spaces, quotes, or "GEMINI_API_KEY=" typed into the value.
 const KEY = (Deno.env.get("GEMINI_API_KEY") ?? "").trim().replace(/^GEMINI_API_KEY=/, "").replace(/^["']|["']$/g, "").trim();
-const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
+// Gemini 2.5 Flash with thinking off answers in a few seconds; "gemini-flash-latest" was hanging for 20 s at times.
+const MODEL = Deno.env.get("GEMINI_AI_MODEL") ?? "gemini-2.5-flash";
 const CODE_VERSION = "6";
 // Fair use: questions per person per day (Sri Lanka time). Change with: supabase secrets set AI_DAILY_LIMIT=40
 const DAILY_LIMIT = Math.max(1, Number(Deno.env.get("AI_DAILY_LIMIT") ?? "30") || 30);
@@ -150,7 +151,7 @@ ${String(d.facts ?? "").slice(0, 40000)}
   // One request with a time limit, so a stuck model doesn't keep the person waiting.
   const post = async (target: string, headers: Record<string, string>, payload: string): Promise<Response> => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
+    const timer = setTimeout(() => ctrl.abort(), 12000); // a stuck model: move on to the next one
     try {
       return await fetch(target, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: payload, signal: ctrl.signal });
     } catch {
@@ -194,7 +195,7 @@ ${String(d.facts ?? "").slice(0, 40000)}
   };
 
   // Free models get busy at peak times (503) or hit their limit (429): try the next free model.
-  const models = [...new Set([MODEL, "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
+  const models = [...new Set([MODEL, "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"])];
   let res: Response | null = null;
   try {
     for (const model of models) {
