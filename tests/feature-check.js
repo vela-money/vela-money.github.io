@@ -2429,7 +2429,7 @@ export async function run() {
             || `row ${rowShown}, part ${t1 && t1.sectionPart}, fund ${fund1} (600), asked ${asked}, split button ${!!splitBtn}, part2 ${t2 && t2.sectionPart} (600), fund ${fund2} (0), details ${detail}, free ${free} (1000)`;
     });
 
-    await T('Transfers and funds: 6,500 in puts 2,000 into Food; 1,530 out takes 500 from Bills, the rest not from a fund; too much refused', async () => {
+    await T('Transfers and funds: 6,500 in puts 2,000 into Food; 1,530 out takes 500 from Bills, the rest not from a fund; more than the fund has uses what it has', async () => {
         const st = s();
         st.accounts.push({ id: 'acc-ta', name: 'Sender Bank', kind: 'bank', currency: 'LKR', opening: 10000, createdAt: 0 });
         st.accounts.push({ id: 'acc-tb', name: 'Main Bank', kind: 'bank', currency: 'LKR', opening: 1000, createdAt: 0 });
@@ -2459,11 +2459,11 @@ export async function run() {
         await move({ from: 'acc-tb', to: 'acc-cash', amount: 1530, outFund: 'tfb', outPart: '500', note: 'ATM test' });
         const tout = st.transactions.find((t) => t.desc === 'ATM test');
         const bills = g('sectionBalances')().tfb;
-        // Taking 5,000 from Bills (it has 300): refused.
-        const refused = await move({ from: 'acc-tb', to: 'acc-cash', amount: 5000, outFund: 'tfb', note: 'Too much test' });
-        await close('modal-transfer');
-        const tooMuch = st.transactions.some((t) => t.desc === 'Too much test');
-        // Main Bank: 1,000 + 6,500 - 1,530 = 5,970; in funds 2,000 (Food) + 300 (Bills) = 2,300; not in a fund 3,670.
+        // 1,000 from Bills, which has only 300: 300 comes from Bills, 700 from money not in a fund.
+        const saved = await move({ from: 'acc-tb', to: 'acc-cash', amount: 1000, outFund: 'tfb', note: 'Too much test' });
+        const tm = st.transactions.find((t) => t.desc === 'Too much test');
+        const billsAfter = g('sectionBalances')().tfb;
+        // Main Bank: 1,000 + 6,500 - 1,530 - 1,000 = 4,970; in funds 2,000 (Food) + 0 (Bills) = 2,000.
         const inAcc = Math.round(g('accountBalance')(st.accounts.find((a) => a.id === 'acc-tb')));
         const held = Math.round(g('accountFundsTotal')('acc-tb'));
         g('setViewAccount')('acc-tb'); g('openFundCheck')(); await wait(400);
@@ -2474,8 +2474,8 @@ export async function run() {
         st.transactions = st.transactions.filter((t) => !['From Sampath', 'ATM test', 'Too much test'].includes(t.desc));
         st.accounts = st.accounts.filter((a) => !['acc-ta', 'acc-tb'].includes(a.id));
         Object.assign(st.config, keep); g('saveState')();
-        return (inField && tin && tin.toSectionId === 'tff' && tin.toSectionPart === 2000 && food === 2000 && tout && tout.sectionId === 'tfb' && tout.sectionPart === 500 && bills === 300 && refused !== true && !tooMuch && inAcc === 5970 && held === 2300 && shows)
-            || `in: fund ${tin && tin.toSectionId} part ${tin && tin.toSectionPart}, Food ${food} (2000); out: fund ${tout && tout.sectionId} part ${tout && tout.sectionPart}, Bills ${bills} (300); too much refused ${refused !== true && !tooMuch}; account ${inAcc} (5970), in funds ${held} (2300), list ${shows}`;
+        return (inField && tin && tin.toSectionId === 'tff' && tin.toSectionPart === 2000 && food === 2000 && tout && tout.sectionId === 'tfb' && tout.sectionPart === 500 && bills === 300 && saved === true && tm && tm.sectionPart === 300 && billsAfter === 0 && inAcc === 4970 && held === 2000 && shows)
+            || `in: fund ${tin && tin.toSectionId} part ${tin && tin.toSectionPart}, Food ${food} (2000); out: fund ${tout && tout.sectionId} part ${tout && tout.sectionPart}, Bills ${bills} (300); more than it has: saved ${saved}, part ${tm && tm.sectionPart} (300), Bills ${billsAfter} (0); account ${inAcc} (4970), in funds ${held} (2000), list ${shows}`;
     });
 
     await T('Allocate a salary: 50% leaves half unallocated; custom amount; 100%', async () => {

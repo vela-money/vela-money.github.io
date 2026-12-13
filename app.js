@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.5';
+const APP_VERSION = '4.91.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15491,6 +15491,8 @@ const submitTransfer = () => {
         if (v > total + 0.004) { fieldError(inp, msg); return { ok: false }; }
         return { ok: true, v: v < total - 0.004 ? round2(v) : null };
     };
+    let fundSplitNote = '';
+    let outFundEmpty = false;
     const outPart = outFund ? partOf($('transfer-fund-out-part'), amount, "The fund's part can't be more than the transfer.") : { ok: true, v: null };
     if (!outPart.ok) return false;
     const inPart = inFund ? partOf($('transfer-fund-in-part'), toAmount, "The fund's part can't be more than what arrived.") : { ok: true, v: null };
@@ -15500,7 +15502,17 @@ const submitTransfer = () => {
         const inFrom = ((fundPortions()[outFund.id] || {})[from.id] || 0);
         const have = round2(inFrom + (prevT && prevT.sectionId === outFund.id && prevT.accountId === from.id && !isUpcoming(prevT) ? toDisplay(fundTake(prevT), prevT.currency) : 0));
         const need = toDisplay(outPart.v || amount, from.currency);
-        if (need > have + 0.004) return fieldError(outPart.v ? $('transfer-fund-out-part') : $('transfer-fund-out'), `${outFund.name} has ${formatCurrency(Math.max(0, have), dcur())} in ${from.name}. Type that much or less in "From this fund", or choose "Not from a fund".`);
+        // Not enough in the fund: use what it has, the rest comes from money not in a fund (nothing to retype).
+        if (need > have + 0.004) {
+            if (have > 0.004) {
+                outPart.v = round2(convertAmount(have, dcur(), from.currency));
+                fundSplitNote = `${formatCurrency(outPart.v, from.currency)} from ${outFund.name}, ${formatCurrency(round2(amount - outPart.v), from.currency)} from money not in a fund`;
+            } else {
+                outPart.v = null;
+                fundSplitNote = `${outFund.name} is empty, so all of it came from money not in a fund`;
+                outFundEmpty = true;
+            }
+        }
     }
     const data = {
         type: 'transfer', desc: $('transfer-note').value.trim() || 'Transfer', amount, currency: from.currency,
@@ -15516,7 +15528,7 @@ const submitTransfer = () => {
         record = { id: generateId(), ...data, createdAt: Date.now(), recurringId: null, receipt: null };
         state.transactions.push(record);
     }
-    if (outFund) record.sectionId = outFund.id; else delete record.sectionId;
+    if (outFund && !outFundEmpty) record.sectionId = outFund.id; else delete record.sectionId;
     if (outFund && outPart.v) record.sectionPart = outPart.v; else delete record.sectionPart;
     if (inFund) record.toSectionId = inFund.id; else delete record.toSectionId;
     if (inFund && inPart.v) record.toSectionPart = inPart.v; else delete record.toSectionPart;
@@ -15525,7 +15537,7 @@ const submitTransfer = () => {
     queueSync('transaction', record.id, 'upsert');
     closeSheet('modal-transfer');
     if (smsEditing && !id) smsEditSaved(record);
-    showToast(`Moved ${formatCurrency(amount, from.currency)} from ${from.name} to ${to.name}`, 'success');
+    showToast(`Moved ${formatCurrency(amount, from.currency)} from ${from.name} to ${to.name}${fundSplitNote ? `: ${fundSplitNote}` : ''}`, 'success');
     renderActive();
     return true;
 };
