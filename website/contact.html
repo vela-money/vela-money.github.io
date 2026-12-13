@@ -343,6 +343,7 @@
                         <label><input type="radio" name="topic" value="Idea"><span>Idea</span></label>
                         <label><input type="radio" name="topic" value="Bank"><span>Add my bank</span></label>
                         <label><input type="radio" name="topic" value="Privacy"><span>Privacy</span></label>
+                        <label><input type="radio" name="topic" value="Premium"><span>Premium or payment</span></label>
                     </fieldset>
                     <div class="two">
                         <div class="field" id="f-name">
@@ -402,6 +403,8 @@
                 <a href="../">Vela website</a>
                 <a href="contact" aria-current="page">Contact us</a>
                 <a href="../privacy">Privacy policy</a>
+                <a href="../terms">Terms and conditions</a>
+                <a href="../refund">Refund policy</a>
                 <a href="../privacy#delete">Delete your data</a>
             </nav>
         </div>
@@ -456,7 +459,7 @@
             ['name', 'email', 'subject', 'msg'].forEach(function (n) { form[n].setAttribute('aria-invalid', bad.some(function (x) { return x[0] === n; })); });
             if (bad.length) { form[bad[0][0]].focus(); return; }
             send.classList.add('is-loading'); send.querySelector('.send-t').textContent = 'Sending…'; sent.classList.remove('show');
-            var map = { Question: 'question', Problem: 'problem', Idea: 'idea', Bank: 'bank', Privacy: 'privacy' };
+            var map = { Question: 'question', Problem: 'problem', Idea: 'idea', Bank: 'bank', Privacy: 'privacy', Premium: 'premium' };
             fetch(URL_CONTACT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, email: email, topic: map[topic] || 'question', subject: subject, message: msg, website: form.website.value }) })
                 .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
                 .then(function (res) {

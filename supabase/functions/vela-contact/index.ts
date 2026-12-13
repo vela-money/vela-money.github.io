@@ -74,7 +74,7 @@ const readThread = async (token: string): Promise<Thread | null> => {
     return th && th.x > Date.now() ? th : null;
   } catch { return null; }
 };
-const TOPICS: Record<string, string> = { question: "Question", problem: "Something's not working", idea: "Idea", bank: "Add my bank", privacy: "Privacy" };
+const TOPICS: Record<string, string> = { question: "Question", problem: "Something's not working", idea: "Idea", bank: "Add my bank", privacy: "Privacy", premium: "Premium or payment" };
 Deno.serve(async (req) => {
   const CORS = cors(req);
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
