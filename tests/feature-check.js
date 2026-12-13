@@ -2429,6 +2429,51 @@ export async function run() {
             || `row ${rowShown}, part ${t1 && t1.sectionPart}, fund ${fund1} (600), asked ${asked}, split button ${!!splitBtn}, part2 ${t2 && t2.sectionPart} (600), fund ${fund2} (0), details ${detail}, free ${free} (1000)`;
     });
 
+    await T('Transfers and funds: 6,500 in puts 2,000 into Food; 1,530 out takes 500 from Bills, the rest not from a fund; too much refused', async () => {
+        const st = s();
+        st.accounts.push({ id: 'acc-ta', name: 'Sender Bank', kind: 'bank', currency: 'LKR', opening: 10000, createdAt: 0 });
+        st.accounts.push({ id: 'acc-tb', name: 'Main Bank', kind: 'bank', currency: 'LKR', opening: 1000, createdAt: 0 });
+        const keep = { sections: st.config.sections, sectionMoves: st.config.sectionMoves };
+        st.config.sections = [
+            { id: 'tfb', name: 'Bills', mode: 'manual', value: 0, currency: 'LKR', color: 'violet', icon: 'c-Utilities', accountId: 'acc-tb' },
+            { id: 'tff', name: 'Food', mode: 'manual', value: 0, currency: 'LKR', color: 'red', icon: 'c-Food', accountId: 'acc-tb' }];
+        st.config.sectionMoves = [{ id: 'tfm1', date: today, kind: 'add', incomeId: null, from: null, to: 'tfb', amount: 800, currency: 'LKR', note: '', accountId: 'acc-tb' }];
+        g('saveState')();
+        const move = async ({ from, to, amount, outFund = '', outPart = '', inFund = '', inPart = '', note }) => {
+            g('openTransfer')(); await wait(300);
+            $('transfer-from').value = from; $('transfer-to').value = to; g('updateTransferFields')(); await wait(150);
+            $('transfer-amount').value = String(amount); $('transfer-note').value = note;
+            $('transfer-fund-out').value = outFund; $('transfer-fund-out-part').value = outPart;
+            $('transfer-fund-in').value = inFund; $('transfer-fund-in-part').value = inPart;
+            const r = g('submitTransfer')(); await wait(350);
+            return r;
+        };
+        const inField = !$('transfer-fund-in-field') ? false : true;
+        await move({ from: 'acc-ta', to: 'acc-tb', amount: 6500, inFund: 'tff', inPart: '2000', note: 'From Sampath' });
+        const tin = st.transactions.find((t) => t.desc === 'From Sampath');
+        const food = g('sectionBalances')().tff;
+        await move({ from: 'acc-tb', to: 'acc-cash', amount: 1530, outFund: 'tfb', outPart: '500', note: 'ATM test' });
+        const tout = st.transactions.find((t) => t.desc === 'ATM test');
+        const bills = g('sectionBalances')().tfb;
+        // Taking 5,000 from Bills (it has 300): refused.
+        const refused = await move({ from: 'acc-tb', to: 'acc-cash', amount: 5000, outFund: 'tfb', note: 'Too much test' });
+        await close('modal-transfer');
+        const tooMuch = st.transactions.some((t) => t.desc === 'Too much test');
+        // Main Bank: 1,000 + 6,500 - 1,530 = 5,970; in funds 2,000 (Food) + 300 (Bills) = 2,300; not in a fund 3,670.
+        const inAcc = Math.round(g('accountBalance')(st.accounts.find((a) => a.id === 'acc-tb')));
+        const held = Math.round(g('accountFundsTotal')('acc-tb'));
+        g('setViewAccount')('acc-tb'); g('openFundCheck')(); await wait(400);
+        const body = $('fund-check-body').textContent;
+        const shows = /into Food/.test(body) && /from Bills/.test(body);
+        await close('modal-fund-check');
+        g('setViewAccount')('acc-cash');
+        st.transactions = st.transactions.filter((t) => !['From Sampath', 'ATM test', 'Too much test'].includes(t.desc));
+        st.accounts = st.accounts.filter((a) => !['acc-ta', 'acc-tb'].includes(a.id));
+        Object.assign(st.config, keep); g('saveState')();
+        return (inField && tin && tin.toSectionId === 'tff' && tin.toSectionPart === 2000 && food === 2000 && tout && tout.sectionId === 'tfb' && tout.sectionPart === 500 && bills === 300 && refused !== true && !tooMuch && inAcc === 5970 && held === 2300 && shows)
+            || `in: fund ${tin && tin.toSectionId} part ${tin && tin.toSectionPart}, Food ${food} (2000); out: fund ${tout && tout.sectionId} part ${tout && tout.sectionPart}, Bills ${bills} (300); too much refused ${refused !== true && !tooMuch}; account ${inAcc} (5970), in funds ${held} (2300), list ${shows}`;
+    });
+
     await T('Allocate a salary: 50% leaves half unallocated; custom amount; 100%', async () => {
         const st = s();
         st.accounts.push({ id: 'acc-al', name: 'Alloc Bank', kind: 'bank', currency: 'LKR', opening: 0, createdAt: 0 });
