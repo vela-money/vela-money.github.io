@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.3';
+const APP_VERSION = '4.91.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11632,6 +11632,8 @@ const devPreview = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) &&
 const signedIn = () => !!(state.auth.user && !state.auth.isMock);
 // On a phone's browser, Vela shows its Android app first (Google Play soon); "Use Vela in the browser" is remembered.
 const GET_APP_KEY = 'VELA_USE_WEB';
+const PLAY_LIVE = false; // switch to true when Vela is approved on Google Play (the website has the same switch)
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=io.github.dinsara0611.vela';
 const showGetApp = (force = false) => {
     const box = $('get-app');
     if (!box || isNative() || !window.matchMedia('(max-width: 767px)').matches) return;
@@ -11647,7 +11649,9 @@ document.addEventListener('click', (e) => {
         try { localStorage.setItem(GET_APP_KEY, '1'); } catch (err) { /* private mode: it shows again next time */ }
         $('get-app').hidden = true;
     } else if (e.target.closest && e.target.closest('#get-app-play')) {
-        haptic(); showToast('Vela is coming to Google Play soon. Use it in the browser until then.', 'info');
+        haptic();
+        if (PLAY_LIVE) location.href = PLAY_URL;
+        else showToast('Vela is coming to Google Play soon. Use it in the browser until then.', 'info');
     }
 });
 const showAuth = (step = 1) => {

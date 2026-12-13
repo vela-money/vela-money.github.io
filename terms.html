@@ -114,7 +114,7 @@
         .btn-app .play-logo { width: 20px; height: 20px; flex: none; }
         .btn-app:active { transform: scale(.97); }
         @media (max-width: 860px) {
-            .nav-pill .btn-main[href*="auth=signin"] { display: none; }
+            .nav-pill .btn-main { display: none; }
             .btn-app { display: inline-flex; }
         }
     html { overflow-x: clip; }
@@ -250,6 +250,19 @@
     var clean = function () { if (location.hash && !/access_token|code=|error=|token_hash/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); };
     addEventListener('hashchange', function () { setTimeout(clean, 0); });
     addEventListener('load', function () { setTimeout(clean, 900); });
+})();
+</script>
+<script>
+// "Get the app" on an Android phone: open Vela if it's installed; if not, Google Play (once Vela is live there),
+// until then the "Coming soon to Google Play" screen. iPhone and computers keep the plain link.
+(function () {
+    var PKG = 'io.github.dinsara0611.vela';
+    var PLAY_LIVE = false; // switch to true when Vela is approved on Google Play
+    if (!/Android/i.test(navigator.userAgent)) return;
+    document.querySelectorAll('.btn-app').forEach(function (a) {
+        var fallback = PLAY_LIVE ? 'https://play.google.com/store/apps/details?id=' + PKG : new URL(a.getAttribute('href'), location.href).href;
+        a.href = 'intent://open#Intent;scheme=' + PKG + ';package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+    });
 })();
 </script>
 </body>
