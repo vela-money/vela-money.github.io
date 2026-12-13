@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vela Refund Policy</title>
 <meta name="description" content="When you can get your money back for Vela Premium, and how.">
+<link rel="manifest" href="manifest.json">
 <link rel="canonical" href="https://vela-money.app/refund">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Vela">
@@ -229,16 +230,22 @@
 })();
 </script>
 <script>
-// "Get the app" on an Android phone: open Vela if it's installed; if not, Google Play (once Vela is live there),
-// until then the "Coming soon to Google Play" screen. iPhone and computers keep the plain link.
+// "Get the app" on an Android phone: opens Vela if it's installed; if not, Google Play (once Vela is live there),
+// until then the "Coming soon to Google Play" screen. Chrome tells whether Vela is installed: "Open app" or "Install app".
 (function () {
     var PKG = 'io.github.dinsara0611.vela';
     var PLAY_LIVE = false; // switch to true when Vela is approved on Google Play
     if (!/Android/i.test(navigator.userAgent)) return;
-    document.querySelectorAll('.btn-app').forEach(function (a) {
+    var buttons = document.querySelectorAll('.btn-app');
+    var say = function (t) { buttons.forEach(function (a) { var s = a.querySelector('span'); if (s) s.textContent = t; a.setAttribute('aria-label', t === 'Open app' ? 'Open the Vela app' : 'Install the Vela app'); }); };
+    buttons.forEach(function (a) {
         var fallback = PLAY_LIVE ? 'https://play.google.com/store/apps/details?id=' + PKG : new URL(a.getAttribute('href'), location.href).href;
         a.href = 'intent://open#Intent;scheme=' + PKG + ';package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
     });
+    say('Install app');
+    if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (apps) {
+        if (apps.some(function (x) { return x.id === PKG; })) say('Open app');
+    }).catch(function () { /* unknown: stays Install app (the tap still opens Vela if it's there) */ });
 })();
 </script>
 </body>
