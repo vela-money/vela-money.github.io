@@ -73,7 +73,8 @@ Deno.serve(async (req) => {
 
   const first = name.split(" ")[0];
   const ref = `V-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Re: " + subject)}`;
+  // The address stays as it is (Gmail does not fill in an encoded one); only the subject is encoded.
+  const mailto = `mailto:${email}?subject=${encodeURIComponent("Re: " + subject)}`;
   const toTeam = {
     subject: `New message from ${first}: ${subject}`,
     text: `${topic} from ${name} <${email}>\nReference: ${ref}\n\n${subject}\n\n${message}\n\nPress Reply to answer ${first}.`,
