@@ -1703,6 +1703,9 @@ select option {
     flex-direction: column;
     gap: var(--sp-2);
 }
+/* Long months: each day's card is only laid out and painted when it comes near the screen (the browser keeps its
+   last size, so the scroll bar doesn't jump). Opening Activity with a full month no longer draws every row at once. */
+.day-group > .card { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 
 .day-head {
     display: flex;
@@ -5231,9 +5234,13 @@ body.approve-waiting { overflow: hidden; }
 /* ---- v4 pass 3: one gradient panel at the top of each screen (phones) ----
    app.js measures where each screen's main card ends and sets --panel-h; everything above that line sits on the
    gradient (white text, glass controls); the rest of the screen is the plain page. */
+/* Not handed down to everything inside .main: when the panel's height changes (numbers counting up, a card opening),
+   only the panel is restyled, not the whole screen. The panel itself takes it from .main on purpose (inherit). */
+@property --panel-h { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @media (max-width: 959px) {
     .main { position: relative; }
     .main.has-panel::before {
+        --panel-h: inherit;
         content: ''; position: absolute; top: 0; left: 0; right: 0; height: var(--panel-h, 0px); z-index: 0; pointer-events: none;
         background: var(--hero-bg); border-radius: 0 0 36px 36px; box-shadow: var(--hero-shadow);
     }

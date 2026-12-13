@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.9';
+const APP_VERSION = '4.92.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -261,7 +261,15 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
 const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
 const monthKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
-const monthName = (y, m, opts = { month: 'long', year: 'numeric' }) => new Date(y, m, 1).toLocaleDateString('en-US', opts);
+// Dates are written by a few kept formatters: making a new one for every row (toLocaleDateString with options)
+// was a noticeable part of drawing long lists.
+const monthMemo = new Map();
+const monthName = (y, m, opts = { month: 'long', year: 'numeric' }) => {
+    const key = `${y}|${m}|${opts.month || ''}|${opts.year || ''}|${opts.day || ''}|${opts.weekday || ''}`;
+    let v = monthMemo.get(key);
+    if (v === undefined) { v = new Date(y, m, 1).toLocaleDateString('en-US', opts); monthMemo.set(key, v); }
+    return v;
+};
 const todayISO = () => toISODate();
 // An entry dated after today hasn't happened yet: it's listed as Upcoming and counts from its date.
 let todayCache = '';
@@ -353,8 +361,13 @@ const FALLBACK_RATES = { USD: 1, LKR: 300, EUR: 0.92, GBP: 0.79, INR: 84, AED: 3
 const isCurrency = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(CURRENCIES, c);
 const normCur = (c) => (isCurrency(c) ? c : 'USD');
 const fmtCache = {};
+const decimalsMemo = {}; // making a number format is slow; each currency is asked once
 const decimalsFor = (cur) => {
-    try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits; } catch (e) { return 2; }
+    if (decimalsMemo[cur] !== undefined) return decimalsMemo[cur];
+    let d = 2;
+    try { d = new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits; } catch (e) { /* unknown code: 2 */ }
+    decimalsMemo[cur] = d;
+    return d;
 };
 const numberFmt = (cur) => fmtCache[cur] || (fmtCache[cur] = new Intl.NumberFormat('en-US', { minimumFractionDigits: decimalsFor(cur), maximumFractionDigits: decimalsFor(cur) }));
 const money2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -424,8 +437,11 @@ const fitAmountsSlow = (el, tries) => {
         if (el.clientWidth ? el.scrollWidth <= el.clientWidth + 1 : el.getBoundingClientRect().width <= box.clientWidth + 1) return;
     }
 };
-const fitAmounts = (els) => {
+const fitAmounts = (els, heroes = []) => {
     const items = [];
+    // Big amounts (shrinkToFit) are done in the same three steps, so the whole screen is measured only once.
+    const bigs = heroes.filter((el) => el && el.isConnected);
+    bigs.forEach((el) => { el.style.fontSize = ''; });
     // 1. write: every amount back to its full text and normal size
     els.forEach((el) => {
         if (!el || !el.isConnected || el.dataset.v === undefined || el.classList.contains('hero-amount') || el.classList.contains('dk-amt')) return;
@@ -434,7 +450,9 @@ const fitAmounts = (els) => {
         if (el.textContent !== t.full) el.textContent = t.full;
         items.push({ el, ...t });
     });
-    if (!items.length) return;
+    if (!items.length && !bigs.length) return;
+    const bigOver = bigs.map((el) => { const cw = el.clientWidth; return cw ? el.scrollWidth / cw : 0; });
+    const bigSize = bigs.map((el, i) => (bigOver[i] > 1.005 ? parseFloat(getComputedStyle(el).fontSize) : 0));
     // 2. read: box widths and fonts, all at once (one layout). Amounts in the same kind of box share their font
     // and padding, so each style is read once per kind (reading it for every row was most of the cost).
     const padOf = new Map();
@@ -473,22 +491,35 @@ const fitAmounts = (els) => {
         if (it.el.textContent !== pick[0]) it.el.textContent = pick[0];
         it.el.style.fontSize = pick[1] === 1 ? '' : `${pick[1]}em`;
     });
+    bigs.forEach((el, i) => { if (bigSize[i]) el.style.fontSize = `${Math.max(18, Math.floor((bigSize[i] / bigOver[i]) * 0.98))}px`; });
 };
 const fitAmount = (el) => fitAmounts([el]);
 // Amounts set while a screen is being drawn are fitted together right after (one batch, not one each).
 const fitQueue = new Set();
+const shrinkQueue = new Set();
 let fitQueued = false;
-const queueFit = (el) => {
-    fitQueue.add(el);
+const flushFits = () => {
+    fitQueued = false;
+    const els = [...fitQueue];
+    const bigs = [...shrinkQueue];
+    fitQueue.clear();
+    shrinkQueue.clear();
+    fitAmounts(els, bigs);
+};
+const queueFit = (el, big = false) => {
+    (big ? shrinkQueue : fitQueue).add(el);
     if (fitQueued) return;
     fitQueued = true;
-    queueMicrotask(() => { fitQueued = false; const els = [...fitQueue]; fitQueue.clear(); fitAmounts(els); });
+    queueMicrotask(flushFits);
 };
 const refitAmounts = (root = document) => {
     const els = [...root.querySelectorAll('[data-v]')];
     els.forEach((el) => fitQueue.delete(el));
-    fitAmounts(els);
-    root.querySelectorAll('.hero-amount').forEach((el) => shrinkToFit(el));
+    const bigs = [...root.querySelectorAll('.hero-amount')];
+    bigs.forEach((el) => shrinkQueue.delete(el));
+    fitAmounts(els.concat([...fitQueue]), bigs.concat([...shrinkQueue])); // anything already waiting goes along
+    fitQueue.clear();
+    shrinkQueue.clear();
 };
 const moneyAttrs = (v, cur, signed = false) => `data-v="${Number(v)}" data-cur="${escapeHtml(cur)}"${signed ? ' data-signed="true"' : ''}`;
 const setMoney = (el, v, cur, max = 11, signed = false) => {
@@ -696,7 +727,13 @@ const cleanTime = (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.t
 const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 // When an entry happened in the day: its own time, or the time on the bank SMS.
 const txTime = (t) => (t && (cleanTime(t.time) || (t.bank && cleanTime(t.bank.time)))) || null;
-const fmtTime = (hm) => { if (!hm) return ''; const [hh, mm] = hm.split(':').map(Number); return new Date(2000, 0, 1, hh, mm).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+const timeMemo = new Map();
+const fmtTime = (hm) => {
+    if (!hm) return '';
+    let v = timeMemo.get(hm);
+    if (v === undefined) { const [hh, mm] = hm.split(':').map(Number); v = new Date(2000, 0, 1, hh, mm).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); timeMemo.set(hm, v); }
+    return v;
+};
 const balanceDateOf = (acc) => (acc ? acc.balanceDate || (acc.createdAt ? toISODate(new Date(acc.createdAt)) : null) : null);
 // An entry dated before that day is already inside that balance.
 const beforeBalanceFor = (accountId, date, time = null) => {
@@ -1702,7 +1739,8 @@ const fetchLiveExchangeRate = async ({ manual = false } = {}) => {
    10. Navigation
    ========================================================================= */
 const switchTab = (tab, { fromHistory = false } = {}) => {
-    setTimeout(() => { if (window.velaLayoutPanel) window.velaLayoutPanel(); }, 0);
+    // Once more on the next frame (after anything the new screen starts), together with the panel's other updates.
+    if (window.velaLayoutPanelSoon) window.velaLayoutPanelSoon();
     if (!TAB_TITLES[tab]) tab = 'dashboard';
     if (tab !== 'activity') activityRange = null; // the Insights period is only for the trip from Insights
     if (!fromHistory) {
@@ -1922,7 +1960,14 @@ const handleWidgetUrl = (url) => {
     setTimeout(() => runWidgetAction(what), 350);
     return true;
 };
+let renderingActive = false;
 const renderActiveNow = () => {
+    renderingActive = true;
+    try { renderActiveScreen(); } finally { renderingActive = false; }
+    refitAmounts($(`tab-${currentTab}`) || document);
+    if (window.velaLayoutPanel) window.velaLayoutPanel();
+};
+const renderActiveScreen = () => {
     syncDashUrl();
     renderViewBar();
     renderPageHead();
@@ -1932,8 +1977,6 @@ const renderActiveNow = () => {
     else if (currentTab === 'analytics') renderAnalytics();
     else if (currentTab === 'settings') renderSettings();
     else if (currentTab === 'premium') renderPremiumPage();
-    refitAmounts($(`tab-${currentTab}`) || document);
-    if (window.velaLayoutPanel) window.velaLayoutPanel();
 };
 
 const goToPlan = (sub) => {
@@ -2022,7 +2065,8 @@ const toggleBalanceHidden = (id) => {
 // flakes that never cover text or take a tap. It stops when Vela is in the background, on a big screen (no panel),
 // with "reduce motion" on, or when you turn it off in Settings.
 const SNOW_KEY = 'vela-snow';
-const snowOn = () => { try { return localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { return true; } };
+let snowSaved = null; // read once; the Settings switch updates it
+const snowOn = () => { if (snowSaved === null) { try { snowSaved = localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { snowSaved = true; } } return snowSaved; };
 let snowCtl = null;
 const initSnow = (main) => {
     if (!main || snowCtl) return;
@@ -2036,7 +2080,18 @@ const initSnow = (main) => {
     let last = 0;
     let w = 0;
     let h = 0;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // Soft flakes don't need full sharpness: drawn at 1.5x at most (far less to fill each frame on big phone screens).
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    // Sizes are remembered and only read again when the window or the panel changes. Reading them every frame made
+    // the browser lay out the whole page 30-60 times a second (the main cause of jerky scrolling in December).
+    let vw = window.innerWidth;
+    let vh = window.innerHeight;
+    let mainW = main.clientWidth;
+    let scrollTop = window.scrollY; // kept from scroll events: reading it while drawing made the page lay out again
+    window.addEventListener('scroll', () => { scrollTop = window.scrollY; }, { passive: true });
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (window.ResizeObserver) new ResizeObserver(() => { mainW = main.clientWidth; }).observe(main); // read here, the layout is fresh
     // Three depths, like real snow seen through a window: far flakes tiny, dim and slow; near ones bigger, softer
     // and faster. A few near flakes are real six-armed crystals that turn slowly. The wind changes now and then and
     // pushes near flakes more than far ones. Flakes melt away softly at the bottom of the panel.
@@ -2093,14 +2148,14 @@ const initSnow = (main) => {
     // the light page, so it stays on the purple panel at the top.
     const darkNow = () => {
         const t = document.documentElement.dataset.theme;
-        return t === 'dark' || (t !== 'light' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        return t === 'dark' || (t !== 'light' && !!darkQuery && darkQuery.matches);
     };
     let full = null;
     const size = () => {
         const f = darkNow();
         if (f !== full) { full = f; canvas.classList.toggle('is-full', f); w = 0; h = 0; }
-        const nw = full ? window.innerWidth : main.clientWidth;
-        const nh = full ? window.innerHeight : Math.max(0, parseFloat(getComputedStyle(main).getPropertyValue('--panel-h')) || 0);
+        const nw = full ? vw : (mainW || vw);
+        const nh = full ? vh : Math.max(0, parseFloat(main.style.getPropertyValue('--panel-h')) || 0);
         if (nw === w && nh === h) return;
         w = nw; h = nh;
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -2110,12 +2165,15 @@ const initSnow = (main) => {
         while (flakes.length < want) flakes.push(make(false));
         flakes.length = want;
     };
-    const wanted = () => new Date().getMonth() === 11 && snowOn() && !lessMotion() && !document.hidden
-        && window.innerWidth < 960 && main.classList.contains('has-panel');
+    const december = () => new Date().getMonth() === 11;
+    const wanted = () => december() && snowOn() && !(motionQuery && motionQuery.matches) && !document.hidden
+        && vw < 960 && main.classList.contains('has-panel');
     let clock = Math.random() * 100;
     const frame = (now) => {
         raf = 0;
         if (!wanted()) { stop(); return; }
+        // 30 drawings a second is plenty for slow snow, and leaves the phone free for scrolling.
+        if (last && now - last < 30) { raf = requestAnimationFrame(frame); return; }
         const dt = Math.min(0.05, (now - (last || now)) / 1000);
         last = now;
         clock += dt;
@@ -2125,7 +2183,7 @@ const initSnow = (main) => {
         const wind = Math.sin(clock * 0.11) * 7 + Math.sin(clock * 0.37 + 1.3) * 4 + Math.max(0, Math.sin(clock * 0.05)) * 6;
         const melt = Math.min(36, h * 0.12);
         // Full screen: below the purple panel the flakes are fainter, so lists and amounts stay calm to read.
-        const panelBottom = full ? (parseFloat(main.style.getPropertyValue('--panel-h')) || 0) - window.scrollY : h;
+        const panelBottom = full ? (parseFloat(main.style.getPropertyValue('--panel-h')) || 0) - scrollTop : h;
         for (const f of flakes) {
             f.d += dt * f.ds;
             f.y += f.s * dt;
@@ -2153,7 +2211,7 @@ const initSnow = (main) => {
     const stop = () => { if (raf) cancelAnimationFrame(raf); raf = 0; canvas.hidden = true; };
     snowCtl = { start, stop, refresh: () => { if (wanted()) start(); else stop(); } };
     document.addEventListener('visibilitychange', snowCtl.refresh);
-    window.addEventListener('resize', snowCtl.refresh, { passive: true });
+    window.addEventListener('resize', () => { vw = window.innerWidth; vh = window.innerHeight; snowCtl.refresh(); }, { passive: true });
     if (window.MutationObserver) {
         new MutationObserver(snowCtl.refresh).observe(main, { attributes: true, attributeFilter: ['class'] });
         new MutationObserver(snowCtl.refresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
@@ -6488,16 +6546,12 @@ const breakdownHtml = (entries, total, type) => entries.map(([catId, v]) => {
 }).join('');
 
 // Money that counts up to its new value (skipped when the user prefers less motion).
-const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Big numbers on one line: step the font down until the amount fits its box.
-const shrinkToFit = (el) => {
-    if (!el || !el.clientWidth) return;
-    el.style.fontSize = '';
-    const over = el.scrollWidth / (el.clientWidth || 1);
-    if (over <= 1.005) return;
-    const size = parseFloat(getComputedStyle(el).fontSize);
-    el.style.fontSize = `${Math.max(18, Math.floor((size / over) * 0.98))}px`;
-};
+const reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+const reduceMotion = () => !!reduceMotionQuery && reduceMotionQuery.matches;
+// Big numbers on one line: step the font down until the amount fits its box. All the amounts on a screen are fitted
+// together right after it is drawn (fitAmounts: reset all, measure all at once, then write), not one by one: each
+// one alone made the phone lay out the whole page again.
+const shrinkToFit = (el) => { if (el) queueFit(el, true); };
 // "Rs. 227,950.00" -> the ".00" in its own span, shown dimmer on the big amounts (data-cents).
 const putMoneyText = (el, text) => {
     if (el.hasAttribute('data-cents')) el.innerHTML = escapeHtml(text).replace(/([.,]\d{2})(\D*)$/, '<span class="cents">$1</span>$2');
@@ -7235,7 +7289,7 @@ const renderPlan = () => {
     else if (planTab === 'debts') el.innerHTML = planDebtsHtml();
     else if (planTab === 'sections') { el.innerHTML = planSectionsHtml(); animateIn(el); }
     else el.innerHTML = planBudgetsHtml();
-    if (window.velaLayoutPanel) window.velaLayoutPanel();
+    if (window.velaLayoutPanel && !renderingActive) window.velaLayoutPanel(); // renderActiveNow does it after
 };
 
 const planBudgetsHtml = () => {
@@ -14563,6 +14617,7 @@ const initEvents = () => {
         panelFrame = requestAnimationFrame(() => { panelFrame = 0; layoutNow(); });
     };
     window.velaLayoutPanel = layoutNow;
+    window.velaLayoutPanelSoon = layoutPanel;
     initSnow(main);
     if (window.ResizeObserver) new ResizeObserver(layoutPanel).observe($('content'));
     // Screens redraw their cards (Plan tabs, a new entry): measure again once the change is in (one frame later).
@@ -14778,6 +14833,7 @@ const initEvents = () => {
         $('switch-snow').addEventListener('click', (e) => {
             const on = !isOn(e.currentTarget);
             setSwitch(e.currentTarget, on);
+            snowSaved = !!on;
             try { localStorage.setItem(SNOW_KEY, on ? '1' : '0'); } catch (err) { /* storage blocked */ }
             document.documentElement.classList.toggle('no-snow', !on);
             if (snowCtl) snowCtl.refresh();

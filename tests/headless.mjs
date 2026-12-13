@@ -36,6 +36,8 @@ export const launch = async ({ width = 375, height = 812 } = {}) => {
     let nextId = 0;
     const waiting = new Map();
     const listeners = new Map();
+    const streams = new Map(); // every event of a kind (on), not just the next one (once)
+    const on = (method, fn) => streams.set(method, (streams.get(method) || []).concat(fn));
     const pageErrors = [];
     const trace = { last: '' };
     ws.addEventListener('message', (m) => {
@@ -47,6 +49,7 @@ export const launch = async ({ width = 375, height = 812 } = {}) => {
         if (d.method === 'Page.javascriptDialogOpening') { trace.dialog = d.params.message; send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); }
         if (d.method === 'Runtime.exceptionThrown') pageErrors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
         if (d.method && listeners.has(d.method)) { listeners.get(d.method).forEach((fn) => fn(d.params)); listeners.delete(d.method); }
+        if (d.method && streams.has(d.method)) streams.get(d.method).forEach((fn) => fn(d.params));
     });
     const send = (method, params = {}) => new Promise((resolve, reject) => {
         const id = ++nextId;
@@ -81,7 +84,7 @@ export const launch = async ({ width = 375, height = 812 } = {}) => {
     await send('Runtime.enable');
     await send('Page.enable');
     await setSize(width, height);
-    return { send, evaluate, setSize, open, screenshot, close, pageErrors, trace };
+    return { send, evaluate, setSize, open, screenshot, close, pageErrors, trace, on, once };
 };
 
 // Waits until the app's script has run.

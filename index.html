@@ -179,6 +179,12 @@
         .phone { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(4deg + var(--py, 0) * 1deg)) rotateY(calc(var(--turn) + var(--px, 0) * 1deg)); }
         .turning .phone { animation: turn 14s ease-in-out infinite; }
         @keyframes turn { 0%, 100% { --turn: -24deg; } 50% { --turn: 18deg; } }
+        /* Phones and tablets (no mouse to tilt it): the same turn as a plain transform, which the graphics chip runs by
+           itself, so the page never redraws the phone 60 times a second while you scroll. */
+        .turning.by-gpu .phone { animation-name: turn-gpu; }
+        @keyframes turn-gpu { 0%, 100% { transform: rotateX(4deg) rotateY(-24deg); } 50% { transform: rotateX(4deg) rotateY(18deg); } }
+        /* Animations that never stop rest while their part of the page is out of view. */
+        .is-away, .is-away *, .is-away *::before, .is-away *::after { animation-play-state: paused !important; }
         .plate { position: absolute; inset: 0; border-radius: 46px; background: linear-gradient(135deg, #4b4560, #24203a 45%, #3c3654); }
         .plate:nth-child(1) { transform: translateZ(-3px); } .plate:nth-child(2) { transform: translateZ(-6px); } .plate:nth-child(3) { transform: translateZ(-9px); }
         .plate:nth-child(4) { transform: translateZ(-12px); background: linear-gradient(135deg, #5b21b6, #2d1b69 55%, #7a1d4f); }
@@ -292,8 +298,9 @@
         .track-b { height: 10px; border-radius: 9px; background: var(--slip); overflow: hidden; }
         .track-b i { display: block; height: 100%; border-radius: inherit; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--k, .6)); }
         .feed { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--slip); font-size: .85rem; color: var(--ink-2); display: flex; align-items: center; gap: 10px; min-height: 30px; }
-        .feed .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); flex: none; animation: pulse 1.8s ease-out infinite; }
-        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(15, 157, 99, .5); } 100% { box-shadow: 0 0 0 9px rgba(15, 157, 99, 0); } }
+        .feed .dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); flex: none; }
+        .feed .dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: rgba(15, 157, 99, .5); animation: pulse 1.8s ease-out infinite; }
+        @keyframes pulse { from { transform: scale(1); opacity: 1; } to { transform: scale(3.25); opacity: 0; } }
 
         /* ============ 3. Give every dollar a job ============ */
         .funds .pin { display: flex; flex-direction: column; justify-content: center; max-width: 1100px; margin: 0 auto; }
@@ -965,6 +972,7 @@
         var stage = document.getElementById('stage');
         if (!still) {
             stage.classList.add('turning');
+            if (!fine) stage.classList.add('by-gpu');
             if (fine) {
                 var tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
                 var loop = function () {
@@ -999,9 +1007,25 @@
             count(pLeft, income - spent, 2); count(pUsed, spent, 2);
             pBar.style.setProperty('--w', (spent / 1500 * 100).toFixed(1) + '%');
         };
+        // Parts of the page with never-ending animations rest while out of view (and the hero's payments wait).
+        var heroAway = false, heroWaiting = false;
+        if ('IntersectionObserver' in window) {
+            var awayIo = new IntersectionObserver(function (list2) {
+                list2.forEach(function (e) {
+                    e.target.classList.toggle('is-away', !e.isIntersecting);
+                    if (e.target.id === 'top') {
+                        heroAway = !e.isIntersecting;
+                        if (!heroAway && heroWaiting) { heroWaiting = false; setTimeout(next, 300); }
+                    }
+                });
+            }, { rootMargin: '120px 0px' });
+            Array.prototype.forEach.call(document.querySelectorAll('main section, main > header'), function (el) { awayIo.observe(el); });
+        }
+        var next = function () {};
         if (still) entries.forEach(add); else {
             var k = 0;
-            var next = function () {
+            next = function () {
+                if (heroAway || document.hidden) { heroWaiting = true; return; }
                 if (k === entries.length) {
                     setTimeout(function () {
                         Array.prototype.forEach.call(list.children, function (li) { li.classList.add('out'); });
@@ -1017,6 +1041,7 @@
                 setTimeout(next, 3800);
             };
             setTimeout(next, 1600);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden && heroWaiting && !heroAway) { heroWaiting = false; setTimeout(next, 300); } });
         }
 
         /* ---------- Trays: show their totals (the scroll story counts them up) ---------- */
