@@ -48,13 +48,13 @@ function welcome(name: string) {
 function premium(name: string, plan: string) {
   const yearly = plan === "year";
   return {
-    subject: "Vela Premium is on: 7 days free, no money taken",
-    text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nYour ${yearly ? "yearly" : "monthly"} Premium demo is on for 7 days. No money was taken.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Sync and daily backup on every phone\n\nOpen Vela: ${APP_URL}`,
+    subject: "Vela Premium is on (demo, no money taken)",
+    text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nYour ${yearly ? "yearly" : "monthly"} Premium demo is on. No money was taken.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Sync and daily backup on every phone\n\nOpen Vela: ${APP_URL}`,
     html: layout({
-      preheader: "Your 7-day Premium demo is on. No money was taken.",
+      preheader: "Your Premium demo is on. No money was taken.",
       badge: yearly ? "Premium · yearly" : "Premium · monthly",
       title: name ? `Premium is on, ${name}` : "Vela Premium is on",
-      subtitle: `Your 7-day demo has started. <b>No money was taken.</b>`,
+      subtitle: `Your Premium demo has started. <b>No money was taken.</b>`,
       body: para("Here's what you have now:") + ticks([
         "<b>Automatic bank tracking</b> from SMS and bank app alerts.",
         "<b>Vela AI</b>: ask about your money in plain words.",

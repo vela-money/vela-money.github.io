@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.8';
+const APP_VERSION = '4.90.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2566,7 +2566,7 @@ const settleFx = (t) => {
    look and lets you try Premium as a demo. */
 const PREMIUM_PLANS = [
     { id: 'month', name: 'Monthly', price: 200, per: 'a month', note: 'Cancel any time' },
-    { id: 'year', name: 'Yearly', price: 1990, per: 'a year', note: 'Rs. 166 a month', badge: '2 months free' }
+    { id: 'year', name: 'Yearly', price: 1990, per: 'a year', note: 'Rs. 166 a month', badge: 'Best value' }
 ];
 // Real logos (from logos/) for each way Google Play takes the payment in Sri Lanka.
 const PREMIUM_METHODS = [
@@ -2633,7 +2633,7 @@ const renderPremium = () => {
             <p class="premium-kicker">${d ? 'Demo on' : 'Vela'}</p>
             <h3 class="premium-name">Premium</h3>
             <p class="premium-tag">${d ? 'Everything in Vela, nothing charged' : 'Your money tracks itself'}</p>
-        </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium. Try it free for 7 days.</span></p>` : ''}`;
+        </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium.</span></p>` : ''}`;
     const features = `<ul class="premium-grid">${PREMIUM_FEATURES.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span><strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
     const compare = `<table class="premium-compare"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>`;
@@ -2663,9 +2663,9 @@ const renderPremium = () => {
         <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}">
             <span class="premium-method-text"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.note)}</span></span>
             <span class="premium-logos">${m.logos.map(premiumLogo).join('')}</span></button>`).join('')}</div>
-        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Demo for now:</strong> starting it unlocks everything for 7 days and takes no money. When Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
-        <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Try Premium free for 7 days</button>
-        <p class="premium-cta-note">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
+        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Demo for now:</strong> payments are not switched on yet, so starting it unlocks everything for a short test and takes no money. When Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
+        <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Get Premium</button>
+        <p class="premium-cta-note">${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
 };
 // After Premium is turned on: a short guide, one step at a time, each with a button that opens that feature.
 const PREMIUM_STEPS = [
@@ -3024,7 +3024,7 @@ const premiumClick = (e) => {
         saveState(); renderPremium(); updatePremiumDesc();
         $('premium-body').scrollTop = 0;
         haptic('MEDIUM');
-        showToast('Premium demo is on for 7 days. No money was taken.', 'success');
+        showToast('Premium demo is on. No money was taken.', 'success');
         sendVelaMail('premium', { plan: premiumPick.plan });
         return;
     }
@@ -6696,9 +6696,9 @@ const renderPremiumPage = () => {
         </section>`
         : `<section class="dk-card dk-hl prm-status">
             <div class="dk-card-head"><span class="dk-ico">${icon('i-target')}</span><h3>Your money tracks itself</h3></div>
-            <div class="dk-big"><span class="prm-big">7 days free</span><span class="dk-tag">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} · demo, nothing charged</span></div>
+            <div class="dk-big"><span class="prm-big">${escapeHtml(lkr(plan.price))}</span><span class="dk-tag">${escapeHtml(plan.per)} · demo for now, nothing charged</span></div>
             <p class="prm-lead">Bank tracking, Vela AI, reports, sync and backup, receipt photos and more, all switched on.</p>
-            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="start">Try Premium free</button><button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
+            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="start">Get Premium</button><button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
         </section>`;
     const plans = `<div class="prm-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => {
         const on = p.id === plan.id;
@@ -6722,7 +6722,7 @@ const renderPremiumPage = () => {
         <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3>Free or Premium</h3></div>
         <table><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>
-        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Demo for now: starting it unlocks everything for 7 days and takes no money. When Vela is on Google Play, Google Play takes the payment and Vela never sees your card.</p>
+        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Demo for now: payments are not switched on yet, so starting it unlocks everything for a short test and takes no money. When Vela is on Google Play, Google Play takes the payment and Vela never sees your card.</p>
     </section>`;
     box.innerHTML = `<div class="prm-top">${status}${plans}</div>${feats}${compare}`;
 };
@@ -6747,7 +6747,7 @@ document.addEventListener('click', (e) => {
         premiumPick.plan = prmPlan;
         state.config.premiumDemo = { plan: prmPlan, method: premiumPick.method, since: Date.now() };
         saveState(); updatePremiumDesc(); renderActive();
-        showToast('Premium demo is on for 7 days. No money was taken.', 'success');
+        showToast('Premium demo is on. No money was taken.', 'success');
         sendVelaMail('premium', { plan: prmPlan });
         premiumStep = 0; renderPremium(); openSheet('modal-premium');
     } else if (a === 'end') {
