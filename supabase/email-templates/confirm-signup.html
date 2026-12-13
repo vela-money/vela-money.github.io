@@ -1,7 +1,5 @@
-<!-- Vela: "Confirm sign up" email (new accounts). Paste into Supabase → Authentication → Emails → Confirm sign up
-     (subject: {{ .Token }} is your code to finish your Vela account).
-     Same look as Vela's other emails (supabase/functions/_shared/mail.ts), but safe: no links, pictures or hidden
-     text (spam filters distrust them, and mail scanners open links, which would use up the code). -->
+<!-- Vela: "Confirm signup" email. Paste into Supabase -> Authentication -> Emails -> Confirm signup
+     (subject: {{ .Token }} is your Vela code). Same look as Vela's other emails (v2). No links or pictures. -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,49 +9,25 @@
 <meta name="supported-color-schemes" content="light">
 <title>Your Vela code</title>
 </head>
-<body style="margin:0;padding:0;background:#f1eef8;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f1eef8" style="background:#f1eef8;">
-  <tr>
-    <td align="center" style="padding:32px 12px 40px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-        <tr>
-          <td bgcolor="#1a1033" style="background:#1a1033;background-image:radial-gradient(120% 90% at 0% 0%,#7c3aed 0%,rgba(124,58,237,0) 60%),radial-gradient(90% 90% at 100% 100%,#db2777 0%,rgba(219,39,119,0) 60%);border-radius:24px 24px 0 0;padding:28px 32px 34px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-              <td style="vertical-align:middle;font-size:24px;font-weight:800;letter-spacing:-0.6px;color:#ffffff;">Vela</td>
-              <td align="right" style="vertical-align:middle;"><span style="display:inline-block;padding:6px 12px;border-radius:999px;background:#3b2a63;border:1px solid #6b55a3;font-size:12px;font-weight:700;color:#ffffff;">New account</span></td>
-            </tr></table>
-            <h1 style="margin:24px 0 0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-0.4px;color:#ffffff;">Confirm your email</h1>
-            <p style="margin:8px 0 0;font-size:15px;line-height:1.55;color:#efe7ff;">Type this code in Vela to finish making your account.</p>
-          </td>
-        </tr>
-        <tr>
-          <td align="center" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-top:0;border-radius:0 0 24px 24px;padding:30px 26px 28px;">
-            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;"><tr>
-              <td align="center" bgcolor="#f6f1ff" style="padding:20px 22px 20px 36px;border-radius:18px;background:#f6f1ff;border:2px solid #e2d5fd;font-family:'SF Mono',Menlo,Consolas,'Courier New',monospace;font-size:38px;line-height:1;font-weight:700;letter-spacing:14px;color:#4c1d95;">{{ .Token }}</td>
-            </tr></table>
-            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px auto 0;"><tr>
-              <td style="padding:7px 14px;border-radius:999px;background:#fdf2f8;font-size:12.5px;font-weight:700;color:#be185d;">Works for 15 minutes &middot; use it once</td>
-            </tr></table>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:26px 0 0;border-top:1px solid #ece8f5;"><tr>
-              <td style="padding:16px 0 0;font-size:13.5px;line-height:1.6;color:#4a4560;text-align:left;">
-                <b style="color:#17122b;">Keep this code to yourself.</b> Vela never asks for it by phone, chat or another email.
-              </td>
-            </tr></table>
-          </td>
-        </tr>
-        <tr>
-          <td align="center" style="padding:22px 18px 0;font-size:12.5px;line-height:1.65;color:#8a839e;">
-            Didn't make a Vela account? Ignore this email. Nothing happens without the code.
-          </td>
-        </tr>
-        <tr>
-          <td align="center" style="padding:12px 18px 0;font-size:12px;line-height:1.5;color:#a39cb8;">
-            Vela &middot; Powered by <strong style="color:#6d28d9;">Zyton Labs</strong>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-</table>
+<body style="margin:0;padding:0;background:#f4f2fb;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f2fb" style="background:#f4f2fb;"><tr><td align="center" style="padding:30px 12px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<tr><td align="center" style="padding:0 0 18px;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#17122b;">Vela</td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-radius:28px;overflow:hidden;">
+  <div style="height:6px;background:#a855f7;background-image:linear-gradient(90deg,#7c3aed,#db2777);font-size:0;line-height:0;">&nbsp;</div>
+  <div style="padding:30px 28px 30px;text-align:center;">
+    <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#f3ecff;font-size:12px;font-weight:700;color:#6d28d9;">New account</span>
+    <h1 style="margin:16px 0 0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-0.5px;color:#17122b;">Confirm your email</h1>
+    <p style="margin:10px 0 0;font-size:15.5px;line-height:1.6;color:#4a4560;">Type this code in Vela to finish making your account.</p>
+    <div style="margin:24px auto 0;padding:18px 10px;border-radius:20px;background:#f6f1ff;border:1px solid #e4d8fd;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#4c1d95;">{{ .Token }}</div>
+    <p style="margin:14px 0 0;font-size:13px;color:#8a839e;">Works for 1 hour &middot; use it once</p>
+  </div>
+</td></tr>
+<tr><td style="padding:22px 18px 0;font-size:12.5px;line-height:1.65;color:#8a839e;text-align:center;">
+  Didn't ask for this? You can ignore this email. Nobody can get in without the code.<br>
+  Vela never asks for this code by phone, chat or another email.
+  <div style="padding-top:12px;font-size:12px;color:#a39cb8;">You get this email because this address was used to sign in to Vela. Vela is made by <strong style="color:#6d28d9;">Zyton Labs</strong>, Sri Lanka.</div>
+</td></tr>
+</table></td></tr></table>
 </body>
 </html>

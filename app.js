@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.94.1';
+const APP_VERSION = '4.95.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1514,6 +1514,11 @@ const hideSheet = (id) => {
     if (idx !== -1) openSheets.splice(idx, 1);
     if (!openSheets.length) document.body.classList.remove('sheet-open');
     if (id === 'modal-look' || id === 'modal-premium') lookSheetClosed(id);
+    if (id === 'modal-pin' && pinAfter && !(state.config.lock && state.config.lock.enabled)) {
+        // Closed without choosing a PIN while setting up: the app asks again (required); the website moves on.
+        pinAfter = null;
+        setTimeout(() => (protectRequired() ? showProtect(null, 'pin') : protectDone()), 320);
+    }
     if (id === 'modal-premium' && tourAfterPremium) { const n = tourAfterPremium; tourAfterPremium = null; setTimeout(n, 350); }
 };
 // Look sheet closed without Premium: offer Premium to keep the colour; Premium closed without starting it: Vela's
@@ -2920,6 +2925,8 @@ const checkPayReturn = async () => {
 const premiumAfterSignIn = async () => {
     if (!canSync()) return;
     await loadPaidPremium();
+    // Premium given for life: a thank-you email, once (the server checks the gift and sends it only once).
+    if (premiumForLife()) sendVelaMail('life');
     checkPayReturn();
     let plan = null;
     try { plan = sessionStorage.getItem(PAY_PLAN_KEY); sessionStorage.removeItem(PAY_PLAN_KEY); } catch (e) { plan = null; }
@@ -4180,6 +4187,123 @@ const BRANDS = [
     ['icici', 'icici', 'ICICI Bank', null, '#080808', '#ffffff', 'IB'],
     ['sbi', 'state bank of india|sbi\\b', 'State Bank of India', null, '#5B5B66', '#ffffff', 'SB'],
     ['citibank', 'citi ?bank|citi\\b', 'Citibank', null, '#080808', '#ffffff', 'C'],
+    // Banks and wallets around the world (Dec 2026): logo from the bank's own site or official app icon, checked by eye
+    ['bankofchina', 'bank of china', 'Bank of China', null, '#B81C22', '#ffffff', 'BOC'],
+    ['icbc', 'icbc\\b|industrial and commercial bank', 'ICBC', null, '#A80808', '#ffffff', 'ICBC'],
+    ['ccb', 'china construction bank', 'China Construction Bank', null, '#F8F8F8', '#111111', 'CCB'],
+    ['abchina', 'agricultural bank of china', 'Agricultural Bank of China', null, '#009B77', '#ffffff', 'ABC'],
+    ['cmbchina', 'china merchants bank', 'China Merchants Bank', null, '#F8F8F8', '#111111', 'CM'],
+    ['bankcomm', 'bank of communications', 'Bank of Communications', null, '#1B3F8F', '#ffffff', 'BOCOM'],
+    ['hangseng', 'hang seng', 'Hang Seng Bank', null, '#F80808', '#ffffff', 'HS'],
+    ['mufg', 'mufg|mitsubishi ufj', 'MUFG Bank', null, '#E60000', '#ffffff', 'MUFG'],
+    ['smbc', 'smbc\\b|sumitomo mitsui', 'SMBC', null, '#00843D', '#ffffff', 'SMBC'],
+    ['mizuho', 'mizuho', 'Mizuho Bank', null, '#00266E', '#ffffff', 'M'],
+    ['kookmin', 'kookmin|kb bank', 'KB Kookmin Bank', null, '#585848', '#ffffff', 'KK'],
+    ['shinhan', 'shinhan', 'Shinhan Bank', null, '#0046FF', '#ffffff', 'SH'],
+    ['axisbank', 'axis bank', 'Axis Bank', null, '#B81858', '#ffffff', 'A'],
+    ['kotak', 'kotak', 'Kotak Mahindra Bank', null, '#083878', '#ffffff', 'K'],
+    ['pnb', 'punjab national bank|pnb\\b', 'Punjab National Bank', null, '#A20A3A', '#ffffff', 'PN'],
+    ['bankofbaroda', 'bank of baroda', 'Bank of Baroda', null, '#E85808', '#ffffff', 'B'],
+    ['yesbank', 'yes ?bank\\b', 'YES Bank', null, '#00518F', '#ffffff', 'YES'],
+    ['indusind', 'indusind', 'IndusInd Bank', null, '#983838', '#ffffff', 'I'],
+    ['canarabank', 'canara bank', 'Canara Bank', null, '#080808', '#ffffff', 'C'],
+    ['idfcfirst', 'idfc', 'IDFC FIRST Bank', null, '#680818', '#ffffff', 'IF'],
+    ['hbl', 'hbl\\b|habib bank', 'HBL', null, '#F8F8F8', '#111111', 'HBL'],
+    ['ubl', 'ubl\\b|united bank limited', 'UBL', null, '#0878B8', '#ffffff', 'UBL'],
+    ['meezan', 'meezan', 'Meezan Bank', null, '#F8F8F8', '#111111', 'M'],
+    ['bracbank', 'brac bank', 'BRAC Bank', null, '#E8A808', '#ffffff', 'B'],
+    ['dutchbangla', 'dutch.?bangla', 'Dutch-Bangla Bank', null, '#F8F8F8', '#111111', 'DBBL'],
+    ['bml', 'bank of maldives', 'Bank of Maldives', null, '#E81828', '#ffffff', 'M'],
+    ['emiratesnbd', 'emirates ?nbd|enbd\\b', 'Emirates NBD', null, '#F8F8F8', '#111111', 'EN'],
+    ['fab', 'first abu dhabi', 'First Abu Dhabi Bank', null, '#0848A8', '#ffffff', 'FAD'],
+    ['adcb', 'adcb\\b|abu dhabi commercial', 'ADCB', null, '#F8F8F8', '#111111', 'ADCB'],
+    ['mashreq', 'mashreq', 'Mashreq', null, '#C8C8C8', '#111111', 'M'],
+    ['dib', 'dubai islamic', 'Dubai Islamic Bank', null, '#00573F', '#ffffff', 'DIB'],
+    ['rakbank', 'rak ?bank', 'RAKBANK', null, '#F82808', '#ffffff', 'R'],
+    ['alrajhi', 'al ?rajhi', 'Al Rajhi Bank', null, '#F8F8F8', '#111111', 'AR'],
+    ['snb', 'saudi national bank|al ?ahli', 'Saudi National Bank', null, '#00843D', '#ffffff', 'SNB'],
+    ['riyadbank', 'riyad bank', 'Riyad Bank', null, '#0072BC', '#ffffff', 'RB'],
+    ['qnb', 'qnb\\b|qatar national bank', 'QNB', null, '#5C0F5E', '#ffffff', 'QNB'],
+    ['nbk', 'national bank of kuwait|nbk\\b', 'National Bank of Kuwait', null, '#00467F', '#ffffff', 'NBK'],
+    ['kfh', 'kuwait finance house|kfh\\b', 'Kuwait Finance House', null, '#F8F8F8', '#111111', 'KFH'],
+    ['bankmuscat', 'bank ?muscat', 'Bank Muscat', null, '#C8102E', '#ffffff', 'BM'],
+    ['dbs', 'dbs\\b|posb', 'DBS Bank', null, '#E81828', '#ffffff', 'D'],
+    ['ocbc', 'ocbc', 'OCBC', null, '#E80818', '#ffffff', 'OCBC'],
+    ['uob', 'uob\\b|united overseas bank', 'UOB', null, '#0858A8', '#ffffff', 'UOB'],
+    ['maybank', 'maybank', 'Maybank', null, '#F8C808', '#111111', 'M'],
+    ['cimb', 'cimb', 'CIMB', null, '#780808', '#ffffff', 'CIMB'],
+    ['publicbank', 'public bank', 'Public Bank', null, '#F8F8F8', '#111111', 'P'],
+    ['kasikorn', 'kasikorn|kbank\\b', 'Kasikornbank', null, '#F8F8F8', '#111111', 'K'],
+    ['siamcommercial', 'siam commercial', 'SCB (Siam Commercial)', null, '#482878', '#ffffff', 'S'],
+    ['bangkokbank', 'bangkok bank', 'Bangkok Bank', null, '#0868F8', '#ffffff', 'B'],
+    ['bca', 'bank central asia|bca\\b', 'BCA', null, '#F8F8F8', '#111111', 'BCA'],
+    ['mandiri', 'mandiri', 'Bank Mandiri', null, '#080808', '#ffffff', 'M'],
+    ['bri', 'bank rakyat|bri\\b', 'BRI', null, '#F8F8F8', '#111111', 'BRI'],
+    ['bdo', 'bdo\\b', 'BDO', null, '#0848A8', '#ffffff', 'BDO'],
+    ['bpi', 'bpi\\b|bank of the philippine', 'BPI', null, '#080808', '#ffffff', 'BPI'],
+    ['gcash', 'gcash', 'GCash', null, '#2878F8', '#ffffff', 'G'],
+    ['vietcombank', 'vietcombank', 'Vietcombank', null, '#080808', '#ffffff', 'V'],
+    ['commbank', 'commonwealth bank|\\bcba\\b', 'CommBank', null, '#F8F8F8', '#111111', 'C'],
+    ['westpac', 'westpac', 'Westpac', null, '#080808', '#ffffff', 'W'],
+    ['anz', 'anz\\b', 'ANZ', null, '#0878E8', '#ffffff', 'ANZ'],
+    ['nab', 'nab\\b|national australia bank', 'NAB', null, '#080808', '#ffffff', 'NAB'],
+    ['asb', 'asb\\b', 'ASB', null, '#080808', '#ffffff', 'ASB'],
+    ['kiwibank', 'kiwibank', 'Kiwibank', null, '#080808', '#ffffff', 'K'],
+    ['rbc', 'rbc\\b|royal bank of canada', 'RBC Royal Bank', null, '#0868C8', '#ffffff', 'RR'],
+    ['tdbank', 'td bank|toronto.dominion', 'TD Bank', null, '#48A828', '#ffffff', 'T'],
+    ['scotiabank', 'scotia ?bank', 'Scotiabank', null, '#E81818', '#ffffff', 'S'],
+    ['bmo', 'bmo\\b|bank of montreal', 'BMO', null, '#0878C8', '#ffffff', 'BMO'],
+    ['cibc', 'cibc', 'CIBC', null, '#F8F8F8', '#111111', 'CIBC'],
+    ['chase', 'chase\\b|jp ?morgan', 'Chase', null, '#F8F8F8', '#111111', 'C'],
+    ['bofa', 'bank of america|bofa\\b', 'Bank of America', null, '#F8F8F8', '#111111', 'A'],
+    ['wellsfargo', 'wells fargo', 'Wells Fargo', null, '#D81828', '#ffffff', 'WF'],
+    ['capitalone', 'capital ?one', 'Capital One', null, '#F8F8F8', '#111111', 'CO'],
+    ['usbank', 'u\\.?s\\.? bank', 'U.S. Bank', null, '#D81828', '#ffffff', 'US'],
+    ['pnc', 'pnc\\b', 'PNC Bank', null, '#F87828', '#ffffff', 'P'],
+    ['ally', 'ally bank', 'Ally Bank', null, '#8828F8', '#ffffff', 'A'],
+    ['discover', 'discover (?:card|bank)', 'Discover', null, '#080808', '#ffffff', 'D'],
+    ['chime', 'chime\\b', 'Chime', null, '#38D888', '#ffffff', 'C'],
+    ['venmo', 'venmo', 'Venmo', null, '#080808', '#ffffff', 'V'],
+    ['cashapp', 'cash ?app', 'Cash App', null, '#08C838', '#ffffff', 'CA'],
+    ['zelle', 'zelle', 'Zelle', null, '#684898', '#ffffff', 'Z'],
+    ['barclays', 'barclays', 'Barclays', null, '#08A8E8', '#ffffff', 'B'],
+    ['lloyds', 'lloyds', 'Lloyds Bank', null, '#18B878', '#ffffff', 'L'],
+    ['natwest', 'natwest', 'NatWest', null, '#380858', '#ffffff', 'N'],
+    ['santander', 'santander', 'Santander', null, '#E80808', '#ffffff', 'S'],
+    ['halifax', 'halifax', 'Halifax', null, '#0868B8', '#ffffff', 'H'],
+    ['nationwide', 'nationwide (?:building society|bank)|nationwide$', 'Nationwide', null, '#081848', '#ffffff', 'N'],
+    ['monzo', 'monzo', 'Monzo', null, '#182828', '#ffffff', 'M'],
+    ['starling', 'starling bank|starling$', 'Starling Bank', null, '#381838', '#ffffff', 'S'],
+    ['deutschebank', 'deutsche bank', 'Deutsche Bank', null, '#0818A8', '#ffffff', 'D'],
+    ['commerzbank', 'commerzbank', 'Commerzbank', null, '#F8F8F8', '#111111', 'C'],
+    ['ing', 'ing ?bank|ing\\b', 'ING', null, '#F86808', '#ffffff', 'ING'],
+    ['bnpparibas', 'bnp\\b|bnp paribas', 'BNP Paribas', null, '#088858', '#ffffff', 'BP'],
+    ['socgen', 'soci[eé]t[eé] g[eé]n[eé]rale', 'Société Générale', null, '#E60028', '#ffffff', 'SG'],
+    ['creditagricole', 'cr[eé]dit agricole', 'Crédit Agricole', null, '#080808', '#ffffff', 'CA'],
+    ['unicredit', 'unicredit', 'UniCredit', null, '#E81818', '#ffffff', 'U'],
+    ['intesa', 'intesa', 'Intesa Sanpaolo', null, '#288808', '#ffffff', 'IS'],
+    ['bbva', 'bbva', 'BBVA', null, '#082888', '#ffffff', 'BBVA'],
+    ['caixabank', 'caixa ?bank', 'CaixaBank', null, '#F8F8F8', '#111111', 'C'],
+    ['n26', 'n26', 'N26', null, '#48A898', '#ffffff', 'N26'],
+    ['ubs', 'ubs\\b', 'UBS', null, '#F8F8F8', '#111111', 'UBS'],
+    ['rabobank', 'rabobank', 'Rabobank', null, '#080808', '#ffffff', 'R'],
+    ['abnamro', 'abn ?amro', 'ABN AMRO', null, '#F8F8F8', '#111111', 'AA'],
+    ['nordea', 'nordea', 'Nordea', null, '#0000A0', '#ffffff', 'N'],
+    ['standardbank', 'standard bank', 'Standard Bank', null, '#080808', '#ffffff', 'S'],
+    ['fnb', 'fnb\\b|first national bank', 'FNB', null, '#08A8A8', '#ffffff', 'FNB'],
+    ['absa', 'absa', 'Absa', null, '#F8F8F8', '#111111', 'ABSA'],
+    ['capitec', 'capitec', 'Capitec', null, '#00A3E0', '#ffffff', 'C'],
+    ['equitybank', 'equity bank', 'Equity Bank', null, '#A32A29', '#ffffff', 'E'],
+    ['kcb', 'kcb\\b', 'KCB Bank', null, '#88B808', '#ffffff', 'K'],
+    ['mpesa', 'm-?pesa', 'M-PESA', null, '#080808', '#ffffff', 'MP'],
+    ['accessbank', 'access bank', 'Access Bank', null, '#F8F8F8', '#111111', 'A'],
+    ['gtbank', 'gtbank|guaranty trust', 'GTBank', null, '#D84828', '#ffffff', 'G'],
+    ['zenithbank', 'zenith bank', 'Zenith Bank', null, '#080808', '#ffffff', 'Z'],
+    ['ecobank', 'ecobank', 'Ecobank', null, '#F8F8F8', '#111111', 'E'],
+    ['nubank', 'nubank', 'Nubank', null, '#8808D8', '#ffffff', 'N'],
+    ['itau', 'ita[uú]\\b', 'Itaú', null, '#F86808', '#ffffff', 'ITAÚ'],
+    ['bradesco', 'bradesco', 'Bradesco', null, '#C81868', '#ffffff', 'B'],
+    ['mercadopago', 'mercado ?pago', 'Mercado Pago', null, '#F8F8F8', '#111111', 'MP'],
     ['cocacola', 'coca[- ]?cola|coke\\b', 'Coca-Cola', 'Food', '#5B5B66', '#ffffff', 'CC'],
     ['pepsi', 'pepsi', 'Pepsi', 'Food', '#080808', '#ffffff', 'P'],
     ['redbull', 'red ?bull', 'Red Bull', 'Food', '#F8F8F8', '#111111', 'RB'],
@@ -4606,7 +4730,7 @@ const tidyBankEntryNames = () => {
 // Real logos bundled with the app in logos/: each brand's official Google Play app icon (or its site icon when it has
 // no app), fetched once by scripts/fetch-logos.mjs and checked by eye, so showing them never contacts anyone.
 // Brands without a verified logo get a badge in their colours.
-const LOGO_SLUGS = new Set(['alightmotion', 'amongus', 'babbel', 'bigolive', 'brainly', 'bumble', 'candycrushsoda', 'characterai', 'chesscom', 'codmobile', 'coinmaster', 'efootball', 'eightballpool', 'faceapp', 'fcmobile', 'gardenscapes', 'genshin', 'googleplaygames', 'hinge', 'homescapes', 'honkaisr', 'honorofkings', 'inshot', 'kinemaster', 'lastwar', 'lightroom', 'likee', 'lordsmobile', 'medium', 'monopolygo', 'myfitnesspal', 'peacock', 'photomath', 'poe', 'quora', 'remini', 'riseofkingdoms', 'royalmatch', 'shazam', 'stumbleguys', 'subwaysurfers', 'threads', 'tumblr', 'vsco', 'wattpad', 'webtoon', 'whiteoutsurvival', 'wutheringwaves', 'youtubemusic', 'zepeto', 'abans', 'acca', 'accor', 'acer', 'adidas', 'adobe', 'agoda', 'aia', 'airasia', 'airbnb', 'airindia', 'airtel', 'alibaba', 'aliexpress', 'alliancefinance', 'allianz', 'amana', 'amanatakaful', 'amazon', 'amex', 'anghami', 'anker', 'apple', 'arpico', 'arpicoinsurance', 'asiri', 'asos', 'asus', 'atlassian', 'att', 'audi', 'audible', 'autodesk', 'avast', 'aws', 'barista', 'baskinrobbins', 'bata', 'bestbuy', 'binance', 'bitwarden', 'blizzard', 'bmw', 'boc', 'bolt', 'booking', 'bookmyshow', 'britishairways', 'britishcouncil', 'burgerking', 'busseat', 'bybit', 'cadbury', 'calmapp', 'calvinklein', 'canon', 'canva', 'capcut', 'caravanfresh', 'careem', 'cargills', 'cargillsbank', 'carlsjr', 'carnage', 'carrefour', 'casio', 'cathay', 'cdb', 'ceb', 'celltronics', 'centralfinance', 'ceylinco', 'ceypetco', 'chanel', 'chegg', 'chickfila', 'chipotle', 'cima', 'cinnabon', 'cinnamon', 'citibank', 'claude', 'cloudflare', 'codashop', 'coffeebean', 'coinbase', 'combank', 'commercialcredit', 'costa', 'costco', 'coursera', 'creperunner', 'crocs', 'crunchyroll', 'cryptocom', 'cursor', 'dairyqueen', 'damro', 'daraz', 'deepseek', 'deezer', 'delifrance', 'deliveroo', 'dell', 'dfcc', 'dhl', 'dialog', 'dialogpay', 'digitalocean', 'dilmah', 'dinemore', 'discord', 'disney', 'dominos', 'doordash', 'dropbox', 'dsi', 'dunkin', 'duolingo', 'durdans', 'ebay', 'edx', 'emirates', 'envato', 'epicgames', 'etihad', 'etisalat', 'etsy', 'evernote', 'expedia', 'expressvpn', 'facebook', 'fashionbug', 'fedex', 'figma', 'finagle', 'apiit', 'bcas', 'ccc', 'colombouni', 'domex', 'esoft', 'fabbakery', 'heritance', 'horizon', 'iit', 'ipay', 'janashakthi', 'jetwing', 'justpay', 'kdu', 'kiu', 'koombiyo', 'laptoplk', 'lolclife', 'metrobus', 'nanotek', 'nibm', 'ninewells', 'onegalleface', 'popeyes', 'promptxpress', 'pvr', 'railway', 'redline', 'saegis', 'slinsurance', 'thilakawardhana', 'unionchemists', 'wepay', 'yogo', 'elephanthouse', 'fairfirst', 'springsummer', 'fitsair', 'fiveguys', 'fiverr', 'flipkart', 'flydubai', 'foodpanda', 'ford', 'fossil', 'freefire', 'freepik', 'frimi', 'gallefacehotel', 'garena', 'gemini', 'github', 'gitlab', 'glomark', 'gloriajeans', 'godaddy', 'google', 'grab', 'grammarly', 'greencabin', 'gucci', 'gulfair', 'gymshark', 'hameedia', 'hardees', 'hbomax', 'hdfc', 'headspace', 'healthguard', 'helakuru', 'hemas', 'heroku', 'highland', 'hilton', 'hm', 'hnb', 'hnbassurance', 'hnbfinance', 'honda', 'hostinger', 'hotelscom', 'hotstar', 'houseoffashions', 'hoyoverse', 'hp', 'hsbc', 'huawei', 'hutch', 'hyundai', 'icbt', 'icici', 'ielts', 'ihg', 'ikea', 'ikman', 'imo', 'indigo', 'indrive', 'instagram', 'isso', 'javalounge', 'jbl', 'jetbrains', 'jio', 'jollibee', 'kangaroocabs', 'kapruka', 'keells', 'kellyfelder', 'kfc', 'kia', 'king', 'kingshospital', 'klook', 'koko', 'krispykreme', 'lacoste', 'lankahospitals', 'lankaioc', 'lassana', 'laugfs', 'laugfsgas', 'lazada', 'lbfinance', 'leco', 'lego', 'levis', 'lg', 'lidl', 'linkedin', 'litro', 'littlecaesars', 'lolc', 'louisvuitton', 'lufthansa', 'lyft', 'mailchimp', 'malaysiaairlines', 'maliban', 'marriott', 'mastercard', 'mazda', 'mcafee', 'mcash', 'mcb', 'mcdonalds', 'medihelp', 'mercantileinv', 'mercedes', 'meta', 'microsoft', 'midjourney', 'minecraft', 'miniso', 'ministryofcrab', 'mintpay', 'mobilelegends', 'mobitel', 'moneygram', 'muji', 'myntra', 'namecheap', 'nandos', 'nawaloka', 'ndb', 'nestle', 'netflix', 'netlify', 'newbalance', 'nike', 'nintendo', 'nissan', 'nokia', 'nolimit', 'noon', 'nordvpn', 'norton', 'notion', 'nsb', 'nsbm', 'ntb', 'nykaa', 'okx', 'ola', 'omanair', 'onepassword', 'ooredoo', 'openai', 'oppo', 'pabc', 'pandaexpress', 'papajohns', 'paramount', 'parisbaguette', 'patreon', 'payhere', 'payoneer', 'paypal', 'pelwatte', 'peoples', 'peoplesinsurance', 'peoplesleasing', 'peotv', 'pepsi', 'pereraandsons', 'perplexity', 'philips', 'pickme', 'pickmefood', 'picsart', 'pinterest', 'pizzahut', 'playstation', 'pret', 'prima', 'primevideo', 'proton', 'pubg', 'puma', 'qatarairways', 'quizlet', 'razer', 'rdb', 'realme', 'redbull', 'reddit', 'remitly', 'replit', 'revolut', 'riot', 'roblox', 'sampath', 'scb', 'scope', 'scribd', 'sdb', 'senkadagala', 'sephora', 'seylan', 'shakeshack', 'shangrila', 'shein', 'shell', 'shopee', 'shopify', 'shutterstock', 'singaporeair', 'singer', 'singerfinance', 'singhagiri', 'siyapatha', 'skechers', 'skillshare', 'skrill', 'skyscanner', 'slack', 'sliit', 'slt', 'snapchat', 'softlogic', 'softlogicfinance', 'softlogiclife', 'sonyliv', 'soundcloud', 'spaceylon', 'spar', 'spotify', 'squarespace', 'srilankan', 'standardchartered', 'starbucks', 'starlink', 'stc', 'steam', 'strava', 'stripe', 'subway', 'supercell', 'surfshark', 'swiggy', 'tacobell', 'taj', 'takas', 'talabat', 'tecno', 'telegram', 'temu', 'tesco', 'tesla', 'texaschicken', 'tidal', 'tiktok', 'tinder', 'tommy', 'toyota', 'trello', 'tripadvisor', 'tripcom', 'trivago', 'truecaller', 'turkish', 'tvs', 'twitch', 'twitter', 'uber', 'ubereats', 'udemy', 'unionassurance', 'unionbank', 'uniqlo', 'unityengine', 'upalis', 'upay', 'ups', 'upwork', 'vallibelfinance', 'vercel', 'verizon', 'viber', 'victoriassecret', 'vijithayapa', 'viu', 'volkswagen', 'vox', 'walmart', 'wasi', 'waterboard', 'wendys', 'westernunion', 'whatsapp', 'wise', 'wix', 'wordpress', 'xbox', 'xiaomi', 'yamaha', 'youtube', 'zara', 'zee5', 'zoho', 'zomato', 'zoom']);
+const LOGO_SLUGS = new Set(['mizuho', 'pnb', 'abnamro', 'absa', 'accessbank', 'ally', 'alrajhi', 'anz', 'asb', 'axisbank', 'bangkokbank', 'bankofbaroda', 'barclays', 'bbva', 'bca', 'bdo', 'bml', 'bmo', 'bnpparibas', 'bofa', 'bpi', 'bracbank', 'bradesco', 'bri', 'caixabank', 'canarabank', 'capitalone', 'cashapp', 'chase', 'chime', 'cibc', 'cimb', 'cmbchina', 'commbank', 'commerzbank', 'creditagricole', 'dbs', 'deutschebank', 'discover', 'ecobank', 'emiratesnbd', 'fab', 'fnb', 'gcash', 'gtbank', 'halifax', 'hangseng', 'hbl', 'icbc', 'idfcfirst', 'indusind', 'ing', 'intesa', 'itau', 'kasikorn', 'kcb', 'kfh', 'kookmin', 'lloyds', 'mandiri', 'mashreq', 'maybank', 'meezan', 'mercadopago', 'monzo', 'mpesa', 'n26', 'nab', 'nationwide', 'natwest', 'nubank', 'ocbc', 'pnc', 'publicbank', 'rabobank', 'rakbank', 'rbc', 'santander', 'scotiabank', 'siamcommercial', 'standardbank', 'starling', 'tdbank', 'ubl', 'ubs', 'unicredit', 'uob', 'venmo', 'vietcombank', 'wellsfargo', 'westpac', 'zelle', 'zenithbank', 'alightmotion', 'amongus', 'babbel', 'bigolive', 'brainly', 'bumble', 'candycrushsoda', 'characterai', 'chesscom', 'codmobile', 'coinmaster', 'efootball', 'eightballpool', 'faceapp', 'fcmobile', 'gardenscapes', 'genshin', 'googleplaygames', 'hinge', 'homescapes', 'honkaisr', 'honorofkings', 'inshot', 'kinemaster', 'lastwar', 'lightroom', 'likee', 'lordsmobile', 'medium', 'monopolygo', 'myfitnesspal', 'peacock', 'photomath', 'poe', 'quora', 'remini', 'riseofkingdoms', 'royalmatch', 'shazam', 'stumbleguys', 'subwaysurfers', 'threads', 'tumblr', 'vsco', 'wattpad', 'webtoon', 'whiteoutsurvival', 'wutheringwaves', 'youtubemusic', 'zepeto', 'abans', 'acca', 'accor', 'acer', 'adidas', 'adobe', 'agoda', 'aia', 'airasia', 'airbnb', 'airindia', 'airtel', 'alibaba', 'aliexpress', 'alliancefinance', 'allianz', 'amana', 'amanatakaful', 'amazon', 'amex', 'anghami', 'anker', 'apple', 'arpico', 'arpicoinsurance', 'asiri', 'asos', 'asus', 'atlassian', 'att', 'audi', 'audible', 'autodesk', 'avast', 'aws', 'barista', 'baskinrobbins', 'bata', 'bestbuy', 'binance', 'bitwarden', 'blizzard', 'bmw', 'boc', 'bolt', 'booking', 'bookmyshow', 'britishairways', 'britishcouncil', 'burgerking', 'busseat', 'bybit', 'cadbury', 'calmapp', 'calvinklein', 'canon', 'canva', 'capcut', 'caravanfresh', 'careem', 'cargills', 'cargillsbank', 'carlsjr', 'carnage', 'carrefour', 'casio', 'cathay', 'cdb', 'ceb', 'celltronics', 'centralfinance', 'ceylinco', 'ceypetco', 'chanel', 'chegg', 'chickfila', 'chipotle', 'cima', 'cinnabon', 'cinnamon', 'citibank', 'claude', 'cloudflare', 'codashop', 'coffeebean', 'coinbase', 'combank', 'commercialcredit', 'costa', 'costco', 'coursera', 'creperunner', 'crocs', 'crunchyroll', 'cryptocom', 'cursor', 'dairyqueen', 'damro', 'daraz', 'deepseek', 'deezer', 'delifrance', 'deliveroo', 'dell', 'dfcc', 'dhl', 'dialog', 'dialogpay', 'digitalocean', 'dilmah', 'dinemore', 'discord', 'disney', 'dominos', 'doordash', 'dropbox', 'dsi', 'dunkin', 'duolingo', 'durdans', 'ebay', 'edx', 'emirates', 'envato', 'epicgames', 'etihad', 'etisalat', 'etsy', 'evernote', 'expedia', 'expressvpn', 'facebook', 'fashionbug', 'fedex', 'figma', 'finagle', 'apiit', 'bcas', 'ccc', 'colombouni', 'domex', 'esoft', 'fabbakery', 'heritance', 'horizon', 'iit', 'ipay', 'janashakthi', 'jetwing', 'justpay', 'kdu', 'kiu', 'koombiyo', 'laptoplk', 'lolclife', 'metrobus', 'nanotek', 'nibm', 'ninewells', 'onegalleface', 'popeyes', 'promptxpress', 'pvr', 'railway', 'redline', 'saegis', 'slinsurance', 'thilakawardhana', 'unionchemists', 'wepay', 'yogo', 'elephanthouse', 'fairfirst', 'springsummer', 'fitsair', 'fiveguys', 'fiverr', 'flipkart', 'flydubai', 'foodpanda', 'ford', 'fossil', 'freefire', 'freepik', 'frimi', 'gallefacehotel', 'garena', 'gemini', 'github', 'gitlab', 'glomark', 'gloriajeans', 'godaddy', 'google', 'grab', 'grammarly', 'greencabin', 'gucci', 'gulfair', 'gymshark', 'hameedia', 'hardees', 'hbomax', 'hdfc', 'headspace', 'healthguard', 'helakuru', 'hemas', 'heroku', 'highland', 'hilton', 'hm', 'hnb', 'hnbassurance', 'hnbfinance', 'honda', 'hostinger', 'hotelscom', 'hotstar', 'houseoffashions', 'hoyoverse', 'hp', 'hsbc', 'huawei', 'hutch', 'hyundai', 'icbt', 'icici', 'ielts', 'ihg', 'ikea', 'ikman', 'imo', 'indigo', 'indrive', 'instagram', 'isso', 'javalounge', 'jbl', 'jetbrains', 'jio', 'jollibee', 'kangaroocabs', 'kapruka', 'keells', 'kellyfelder', 'kfc', 'kia', 'king', 'kingshospital', 'klook', 'koko', 'krispykreme', 'lacoste', 'lankahospitals', 'lankaioc', 'lassana', 'laugfs', 'laugfsgas', 'lazada', 'lbfinance', 'leco', 'lego', 'levis', 'lg', 'lidl', 'linkedin', 'litro', 'littlecaesars', 'lolc', 'louisvuitton', 'lufthansa', 'lyft', 'mailchimp', 'malaysiaairlines', 'maliban', 'marriott', 'mastercard', 'mazda', 'mcafee', 'mcash', 'mcb', 'mcdonalds', 'medihelp', 'mercantileinv', 'mercedes', 'meta', 'microsoft', 'midjourney', 'minecraft', 'miniso', 'ministryofcrab', 'mintpay', 'mobilelegends', 'mobitel', 'moneygram', 'muji', 'myntra', 'namecheap', 'nandos', 'nawaloka', 'ndb', 'nestle', 'netflix', 'netlify', 'newbalance', 'nike', 'nintendo', 'nissan', 'nokia', 'nolimit', 'noon', 'nordvpn', 'norton', 'notion', 'nsb', 'nsbm', 'ntb', 'nykaa', 'okx', 'ola', 'omanair', 'onepassword', 'ooredoo', 'openai', 'oppo', 'pabc', 'pandaexpress', 'papajohns', 'paramount', 'parisbaguette', 'patreon', 'payhere', 'payoneer', 'paypal', 'pelwatte', 'peoples', 'peoplesinsurance', 'peoplesleasing', 'peotv', 'pepsi', 'pereraandsons', 'perplexity', 'philips', 'pickme', 'pickmefood', 'picsart', 'pinterest', 'pizzahut', 'playstation', 'pret', 'prima', 'primevideo', 'proton', 'pubg', 'puma', 'qatarairways', 'quizlet', 'razer', 'rdb', 'realme', 'redbull', 'reddit', 'remitly', 'replit', 'revolut', 'riot', 'roblox', 'sampath', 'scb', 'scope', 'scribd', 'sdb', 'senkadagala', 'sephora', 'seylan', 'shakeshack', 'shangrila', 'shein', 'shell', 'shopee', 'shopify', 'shutterstock', 'singaporeair', 'singer', 'singerfinance', 'singhagiri', 'siyapatha', 'skechers', 'skillshare', 'skrill', 'skyscanner', 'slack', 'sliit', 'slt', 'snapchat', 'softlogic', 'softlogicfinance', 'softlogiclife', 'sonyliv', 'soundcloud', 'spaceylon', 'spar', 'spotify', 'squarespace', 'srilankan', 'standardchartered', 'starbucks', 'starlink', 'stc', 'steam', 'strava', 'stripe', 'subway', 'supercell', 'surfshark', 'swiggy', 'tacobell', 'taj', 'takas', 'talabat', 'tecno', 'telegram', 'temu', 'tesco', 'tesla', 'texaschicken', 'tidal', 'tiktok', 'tinder', 'tommy', 'toyota', 'trello', 'tripadvisor', 'tripcom', 'trivago', 'truecaller', 'turkish', 'tvs', 'twitch', 'twitter', 'uber', 'ubereats', 'udemy', 'unionassurance', 'unionbank', 'uniqlo', 'unityengine', 'upalis', 'upay', 'ups', 'upwork', 'vallibelfinance', 'vercel', 'verizon', 'viber', 'victoriassecret', 'vijithayapa', 'viu', 'volkswagen', 'vox', 'walmart', 'wasi', 'waterboard', 'wendys', 'westernunion', 'whatsapp', 'wise', 'wix', 'wordpress', 'xbox', 'xiaomi', 'yamaha', 'youtube', 'zara', 'zee5', 'zoho', 'zomato', 'zoom']);
 const LOGO_ALIAS = { pickmefood: 'pickme', callofduty: 'codmobile' };
 const logoSlug = (slug) => { const k = LOGO_SLUGS.has(slug) ? slug : LOGO_ALIAS[slug]; return k && LOGO_SLUGS.has(k) ? k : null; };
 const logoImg = (slug, alt = '') => `<img src="logos/${slug}.webp" alt="${escapeHtml(alt)}" decoding="async" draggable="false" onerror="this.parentNode.classList.remove('has-logo');this.remove()">`;
@@ -6737,7 +6861,7 @@ const renderDashboard = () => {
             <span class="account-chip-top">${accountBadge(a, 'is-acc', 'account-icon')}<span class="account-name">${escapeHtml(a.name)}</span></span>
             ${balanceHidden(a.id) ? `<span class="account-bal amount is-hidden" title="Hidden">${escapeHtml(maskedMoney())}</span>` : `<span class="account-bal amount ${bal < 0 ? 'text-expense' : ''}" title="${escapeHtml(formatCurrency(bal, a.currency))}" ${moneyAttrs(toDisplay(bal, a.currency), dcur())}>${escapeHtml(formatDisplay(bal, a.currency))}</span>${origNote(bal, a.currency)}`}
         </button>`;
-    }).join('') + `<button type="button" class="account-chip account-add" data-action="add-account">${icon('i-plus')}<span>Add account</span></button>`;
+    }).join(''); // new accounts are added in Settings > Accounts (Home only shows and switches them)
     if (state.accounts.length) $('account-strip').setAttribute('title', 'Tap to switch, hold to edit');
 
     // Waiting payments live in the Payments card above; Recent is money that really moved.
@@ -6912,8 +7036,7 @@ const renderDesk = () => {
     const v = viewId();
     $('dk-pills').innerHTML = (state.accounts.length > 1 ? [`<button type="button" class="dk-pill" data-view-account="all" aria-pressed="${v === 'all'}">All accounts</button>`] : [])
         .concat(state.accounts.map((a) => `<button type="button" class="dk-pill" data-view-account="${escapeHtml(a.id)}" data-hold-account="${escapeHtml(a.id)}" aria-pressed="${v === a.id}">${escapeHtml(a.name)}</button>`))
-        .concat(`<button type="button" class="dk-pill dk-pill-add" data-action="add-account">${icon('i-plus', 'ic ic-sm')}Add account</button>`)
-        .join('');
+        .join(''); // adding an account is in Settings > Accounts
 
     // Spent this month, against the budget.
     countUp($('dk-spent'), s.spent, cur);
@@ -12616,7 +12739,7 @@ const finishSession = async (user) => {
     } catch (err) { /* profile is optional */ }
 
     const sameUserAgain = previousCloudUser === user.id;
-    state.auth.user = { id: user.id, email: user.email || null, full_name: fullName, avatar_url: avatarUrl };
+    state.auth.user = { id: user.id, email: user.email || null, phone: user.phone || null, full_name: fullName, avatar_url: avatarUrl };
     state.auth.isMock = false;
     // A phone that wasn't signed in to this account has nothing of its own to push except entries made as a guest.
     // Never let its default settings (budget, currency, accounts) overwrite what the account already has.
@@ -13141,10 +13264,66 @@ const completeOnboarding = async () => {
         flushSync();
         scheduleReminders();
         const next = () => { if (!state.config.tourDone) startTour(); else showToast("You're all set. Tap + to add your first entry.", 'success'); };
-        // A new free account first hears about Premium once (like other apps do), then the tour.
-        setTimeout(() => showPremiumWelcome(next), 500);
+        // A new account first locks Vela with a PIN (and fingerprint), then hears about Premium once, then the tour.
+        setTimeout(() => showProtect(() => showPremiumWelcome(next)), 500);
         sendVelaMail('welcome');
     });
+};
+
+/* ---- Right after an account is made: lock Vela with a PIN, then fingerprint or face if the phone has it.
+   The PIN goes with the account (the same PIN on every phone you sign in on); fingerprint is set per phone.
+   In the Android app this step is required; on the website it can wait ("Not now"). ---- */
+let protectThen = null;
+let pinAfter = null;
+const protectRequired = () => isNative();
+const closeProtect = () => { const el = $('protect-welcome'); if (el) { el.classList.remove('is-open'); setTimeout(() => el.remove(), reduceMotion() ? 0 : 260); } };
+const protectDone = () => { closeProtect(); const t = protectThen; protectThen = null; if (t) setTimeout(t, 300); };
+const showProtect = (then, stage = 'pin') => {
+    protectThen = then || protectThen;
+    if (stage === 'pin' && state.config.lock && state.config.lock.enabled) {
+        // The account already has a PIN (made on another phone): only the fingerprint is asked here.
+        if (biometricAvailable && !state.config.lock.biometric) stage = 'bio'; else { protectDone(); return; }
+    }
+    if (stage === 'bio' && !biometricAvailable) { protectDone(); return; }
+    let el = $('protect-welcome');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'protect-welcome';
+        el.className = 'prm-welcome protect-welcome';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+        el.setAttribute('aria-labelledby', 'protect-title');
+        document.body.appendChild(el);
+        el.addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-protect]');
+            if (!b) return;
+            haptic();
+            const what = b.dataset.protect;
+            if (what === 'pin') {
+                closeProtect();
+                pinAfter = () => showProtect(null, 'bio');
+                openPinFlow('set');
+            } else if (what === 'bio') {
+                b.disabled = true;
+                await toggleBiometric();
+                protectDone();
+            } else protectDone();
+        });
+    }
+    const bio = stage === 'bio';
+    const words = bioWords();
+    el.innerHTML = `<div class="prmw-card protect-card">
+        <div class="protect-art" aria-hidden="true"><span class="protect-ring"></span><span class="protect-ic">${icon(bio ? (bioKind === 'face' ? 'i-face' : 'i-fingerprint') : 'i-lock')}</span></div>
+        <h2 id="protect-title">${bio ? escapeHtml(`Use your ${words.name} too?`) : 'Lock Vela with a PIN'}</h2>
+        <p class="prmw-lead">${bio ? escapeHtml(`Open Vela with your ${words.name} instead of typing the PIN each time. Vela still asks for the PIN once a week.`) : 'Your money stays private, even if someone picks up your phone. The same PIN works on every phone you sign in on.'}</p>
+        <ul class="protect-points">${(bio ? ['Set on this phone only', 'Your PIN still works any time'] : ['4 digits you will remember', 'Forgot it? Confirm with your email code or password']).map((t) => `<li>${icon('i-check', 'ic ic-sm')}<span>${escapeHtml(t)}</span></li>`).join('')}</ul>
+        <div class="prmw-actions">
+            <button type="button" class="btn btn-primary btn-block prmw-go" data-protect="${bio ? 'bio' : 'pin'}">${bio ? escapeHtml(`Use ${words.name}`) : 'Set a PIN'}</button>
+            ${bio || !protectRequired() ? '<button type="button" class="link-btn prmw-more" data-protect="later">Not now</button>' : ''}
+        </div>
+    </div>`;
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    setTimeout(() => { const f = el.querySelector('[data-protect]'); if (f) f.focus({ preventScroll: true }); }, 60);
 };
 
 /* ---- Right after a free account is made: one screen about Vela Premium, shown once (then the tour).
@@ -13630,20 +13809,88 @@ const onLockKey = async (k) => {
 };
 
 // Forgot PIN: the question opens inside the PIN screen, so nothing behind the lock is shown and it can't open behind it.
+// Signed in: confirm it's you (a code to the account's email or phone, or the password), then choose a new PIN.
+// Nothing is deleted. Signing out and resetting is still there as the last way out.
+let lockVerify = { way: '', busy: false };
+const maskEmail = (e) => String(e || '').replace(/^(.)(.*)(@.*)$/, (m, a, b, c) => `${a}${'•'.repeat(Math.min(6, b.length))}${c}`);
 const forgotPin = () => {
     const cloud = canSync();
-    $('lock-forgot-title').textContent = cloud ? 'Reset Vela on this phone?' : 'Delete Vela data on this phone?';
-    $('lock-forgot-msg').textContent = cloud
-        ? 'You will be signed out and the PIN removed. Sign in again to get your synced data back.'
-        : 'The only way to remove a forgotten PIN is to delete all Vela data on this phone. This cannot be undone.';
+    const u = (state.auth && state.auth.user) || {};
+    const email = cloud && u.email && !/@phone\.vela$/i.test(u.email) ? u.email : '';
+    const phone = cloud && !email && u.phone ? u.phone : '';
+    lockVerify = { way: '', busy: false };
+    $('lock-verify').hidden = !(email || phone);
+    $('lv-form').hidden = true;
+    $('lock-verify-ways').hidden = false;
+    $('lv-code').textContent = email ? `Email a code to ${maskEmail(email)}` : 'Text me a code';
+    $('lv-pass').hidden = !email;
+    $('lock-forgot-title').textContent = email || phone ? 'Forgot your PIN?' : cloud ? 'Reset Vela on this phone?' : 'Delete Vela data on this phone?';
+    $('lock-forgot-msg').textContent = email || phone
+        ? "Confirm it's you, then choose a new PIN. Your data stays."
+        : cloud ? 'You will be signed out and the PIN removed. Sign in again to get your synced data back.'
+            : 'The only way to remove a forgotten PIN is to delete all Vela data on this phone. This cannot be undone.';
     const ok = $('lock-forgot-ok');
-    ok.textContent = cloud ? 'Sign out and reset' : 'Delete everything';
+    ok.textContent = email || phone ? 'Sign out instead' : cloud ? 'Sign out and reset' : 'Delete everything';
+    ok.className = email || phone ? 'btn btn-ghost' : 'btn btn-danger-solid';
     ok.disabled = false;
     $('lock-forgot').hidden = false;
     requestAnimationFrame(() => $('lock-forgot').classList.add('open'));
     setTimeout(() => $('lock-forgot-cancel').focus({ preventScroll: true }), 60);
 };
 
+const lvShowForm = (way) => {
+    lockVerify.way = way;
+    $('lock-verify-ways').hidden = true;
+    $('lv-form').hidden = false;
+    $('lv-error').textContent = '';
+    const input = $('lv-input');
+    input.value = '';
+    if (way === 'pass') { $('lv-label').textContent = 'Your Vela password'; input.type = 'password'; input.autocomplete = 'current-password'; input.inputMode = 'text'; }
+    else { $('lv-label').textContent = way === 'sms' ? 'The code we texted you' : 'The code we emailed you'; input.type = 'text'; input.autocomplete = 'one-time-code'; input.inputMode = 'numeric'; }
+    setTimeout(() => input.focus(), 60);
+};
+const lvSendCode = async () => {
+    if (lockVerify.busy) return;
+    const u = state.auth.user || {};
+    const email = u.email && !/@phone\.vela$/i.test(u.email) ? u.email : '';
+    lockVerify.busy = true;
+    $('lv-code').disabled = true;
+    try {
+        const { error } = email
+            ? await supabaseClient.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
+            : await supabaseClient.auth.signInWithOtp({ phone: u.phone, options: { shouldCreateUser: false } });
+        if (error) throw error;
+        lvShowForm(email ? 'email' : 'sms');
+    } catch (err) {
+        showToast(/rate|seconds|too many/i.test((err && err.message) || '') ? 'A code was sent a moment ago. Wait a minute, then try again.' : "Couldn't send the code. Check your internet and try again.", 'warning');
+    } finally { lockVerify.busy = false; $('lv-code').disabled = false; }
+};
+const lvConfirm = async () => {
+    if (lockVerify.busy) return;
+    const u = state.auth.user || {};
+    const val = $('lv-input').value.trim();
+    const err = (t) => { $('lv-error').textContent = t; shake($('lv-input')); };
+    if (!val) { err(lockVerify.way === 'pass' ? 'Type your password.' : 'Type the code.'); return; }
+    lockVerify.busy = true;
+    $('lv-submit').disabled = true;
+    try {
+        let res;
+        if (lockVerify.way === 'pass') res = await supabaseClient.auth.signInWithPassword({ email: u.email, password: val });
+        else if (lockVerify.way === 'sms') res = await supabaseClient.auth.verifyOtp({ phone: u.phone, token: val.replace(/\D/g, ''), type: 'sms' });
+        else res = await supabaseClient.auth.verifyOtp({ email: u.email, token: val.replace(/\D/g, ''), type: 'email' });
+        const who = res && res.data && res.data.user;
+        if (res.error || !who || who.id !== u.id) throw res.error || new Error('different account');
+        // It's them: the old PIN goes, Vela opens, and a new PIN is chosen straight away.
+        pinRight();
+        state.config.lock = { enabled: false, hash: null, salt: null, biometric: false };
+        saveState();
+        closeForgotPin();
+        unlock();
+        setTimeout(() => { openPinFlow('set'); $('pin-msg').textContent = 'Choose a new PIN. It works on every phone you sign in on.'; }, 300);
+    } catch (e) {
+        err(lockVerify.way === 'pass' ? "That password isn't right. Try again, or use a code." : "That code isn't right or has expired. Check it, or get a new one.");
+    } finally { lockVerify.busy = false; $('lv-submit').disabled = false; }
+};
 const closeForgotPin = () => {
     const el = $('lock-forgot');
     el.classList.remove('open');
@@ -13719,6 +13966,7 @@ const onPinKey = async (k) => {
         haptic('MEDIUM');
         showToast(f.mode === 'change' ? 'PIN changed' : 'App lock is on. Vela asks for your PIN when it opens.', 'success');
         renderSettings();
+        if (pinAfter) { const after = pinAfter; pinAfter = null; setTimeout(after, 350); }
         return;
     }
     msg.dataset.error = 'false';
@@ -15210,6 +15458,9 @@ const initEvents = () => {
     $('btn-sms-all').addEventListener('click', () => { [...smsQueue].filter(smsAddAllReady).forEach((i) => (smsMatchFor(i) ? smsConfirmMatch(i.id) : smsAdd(i.id))); });
     $('btn-forgot-pin').addEventListener('click', forgotPin);
     $('lock-forgot-cancel').addEventListener('click', closeForgotPin);
+    $('lv-code').addEventListener('click', lvSendCode);
+    $('lv-pass').addEventListener('click', () => lvShowForm('pass'));
+    $('lv-form').addEventListener('submit', (e) => { e.preventDefault(); lvConfirm(); });
     $('lock-forgot-ok').addEventListener('click', resetForForgotPin);
     $('lock-forgot').addEventListener('click', (e) => { if (e.target === $('lock-forgot')) closeForgotPin(); });
 

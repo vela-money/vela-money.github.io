@@ -10,7 +10,7 @@
 //
 // Deploy: npx supabase functions deploy vela-contact --no-verify-jwt --project-ref <project-ref>
 import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
-import { esc, layout, para, quote, rows, SITE, steps } from "../_shared/mail.ts";
+import { esc, layout, para, quote, rows, sendMail, SITE, steps } from "../_shared/mail.ts";
 
 const GMAIL = (Deno.env.get("CONTACT_GMAIL") ?? "").trim();
 const PASS = (Deno.env.get("CONTACT_GMAIL_PASS") ?? "").replace(/\s+/g, "");
@@ -110,14 +110,11 @@ Deno.serve(async (req) => {
         foot: "You can also just reply to this email to write back.<br>Please don't send passwords, PINs, codes or card numbers. Vela will never ask for them.",
       }),
     };
-    const c = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: GMAIL, password: PASS } } });
     try {
-      await c.send({ from: `Vela <${GMAIL}>`, to: th.e, bcc: TO, replyTo: `Vela <${GMAIL}>`, subject: mail.subject, content: mail.text, html: mail.html });
+      await sendMail({ to: th.e, bcc: TO, subject: mail.subject, text: mail.text, html: mail.html });
     } catch (err) {
       console.error("Reply failed", String(err).slice(0, 300));
       return json({ error: "send_failed" }, 502);
-    } finally {
-      try { await c.close(); } catch { /* ignore */ }
     }
     return json({ ok: true, to: th.e.replace(/^(.).*?(@.*)$/, "$1•••$2") });
   }
@@ -187,13 +184,10 @@ Deno.serve(async (req) => {
   }
   // 2. The automatic reply goes out after the page already says "sent".
   const autoReply = (async () => {
-    const c = smtp();
     try {
-      await c.send({ from: `Vela <${GMAIL}>`, to: email, replyTo: `Vela <${GMAIL}>`, subject: toPerson.subject, content: toPerson.text, html: toPerson.html });
+      await sendMail({ to: email, subject: toPerson.subject, text: toPerson.text, html: toPerson.html });
     } catch (err) {
       console.warn("Auto-reply failed", String(err).slice(0, 200)); // the team still has the message
-    } finally {
-      try { await c.close(); } catch { /* ignore */ }
     }
   })();
   // deno-lint-ignore no-explicit-any

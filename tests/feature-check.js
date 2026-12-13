@@ -4403,6 +4403,26 @@ export async function run() {
         return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
+    await T('New account: lock with a PIN step (website can wait), forgot PIN offers a code or password, Home has no Add account', async () => {
+        const st = s();
+        const keep = { lock: st.config.lock, auth: st.auth };
+        st.config.lock = { enabled: false, hash: null, salt: null, biometric: false };
+        let went = 0;
+        g('showProtect')(() => { went++; }); await wait(400);
+        const shown = !!document.querySelector('#protect-welcome [data-protect="pin"]');
+        document.querySelector('#protect-welcome [data-protect="later"]').click(); await wait(500);
+        const moved = went === 1 && !document.querySelector('#protect-welcome');
+        st.auth = { user: { id: 'u-pin-test', email: 'pin.test@example.com' }, isMock: false, completedOnboarding: true };
+        st.config.lock = { enabled: true, hash: 'h', salt: 's', biometric: false };
+        g('forgotPin')(); await wait(100);
+        const offers = !$('lock-verify').hidden && /Email a code/.test($('lv-code').textContent) && !$('lv-pass').hidden;
+        g('closeForgotPin')();
+        st.auth = keep.auth; st.config.lock = keep.lock; g('saveState')();
+        g('switchTab')('dashboard', { fromHistory: true }); await wait(200);
+        const noAdd = !document.querySelector('#account-strip [data-action="add-account"]') && !document.querySelector('#dk-pills [data-action="add-account"]');
+        return (shown && moved && offers && noAdd) || `shown ${shown}, moved on ${moved}, forgot offers ${offers}, no add on Home ${noAdd}`;
+    });
+
     await T('Vela AI: the picture under an answer fits the question (months, budget, bills, funds, accounts, none for small talk)', async () => {
         const st = s();
         const keep = { rec: st.recurring, sec: st.config.sections, budgetOn: st.config.budgetOn, budget: st.config.budget };

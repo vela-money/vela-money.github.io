@@ -2,7 +2,36 @@
 // supabase/email-templates use the same look, without pictures or links (spam filters and mail scanners).
 // Tables and inline styles only, so Gmail, Outlook, Apple Mail and phone mail apps all show the same thing.
 
+import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+
 export const SITE = "https://vela-money.app/";
+
+// Sends one email. With a verified domain in Resend (secrets RESEND_API_KEY and MAIL_FROM, e.g.
+// "Vela <hello@vela-money.app>") mail goes out from vela-money.app with SPF and DKIM, which keeps it out of spam.
+// Until then it goes through the Vela Gmail (CONTACT_GMAIL / CONTACT_GMAIL_PASS). Replies always reach the Gmail.
+export async function sendMail(m: { to: string; bcc?: string; replyTo?: string; subject: string; text: string; html: string }) {
+  const key = Deno.env.get("RESEND_API_KEY") ?? "";
+  const from = (Deno.env.get("MAIL_FROM") ?? "").trim();
+  const gmail = (Deno.env.get("CONTACT_GMAIL") ?? "").trim();
+  const pass = (Deno.env.get("CONTACT_GMAIL_PASS") ?? "").replace(/\s+/g, "");
+  const replyTo = m.replyTo || (gmail ? `Vela <${gmail}>` : undefined);
+  if (key && from) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [m.to], ...(m.bcc ? { bcc: [m.bcc] } : {}), ...(replyTo ? { reply_to: replyTo } : {}), subject: m.subject, html: m.html, text: m.text }),
+    });
+    if (!r.ok) throw new Error(`resend ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+    return;
+  }
+  if (!gmail || !pass) throw new Error("mail_not_configured");
+  const c = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: gmail, password: pass } } });
+  try {
+    await c.send({ from: `Vela <${gmail}>`, to: m.to, ...(m.bcc ? { bcc: m.bcc } : {}), ...(replyTo ? { replyTo } : {}), subject: m.subject, content: m.text, html: m.html });
+  } finally {
+    try { await c.close(); } catch { /* ignore */ }
+  }
+}
 export const ICON = "https://vela-money.app/email-logo.png"; // the sail, transparent background
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const INK = "#17122b", TEXT = "#4a4560", MUTED = "#8a839e", LINE = "#ece8f5", VIOLET = "#6d28d9";
@@ -40,47 +69,52 @@ export const ticks = (items: string[]) =>
 
 export const para = (html: string) => `<p style="margin:0 0 18px;font-size:15.5px;line-height:1.65;color:${TEXT};">${html}</p>`;
 
+// The look of every Vela email (v2, Dec 2026): the Vela sail on top, one white card with a violet-pink line along
+// its top edge, a centred title, the message, pill buttons, then a small help box and the footer. Light colours with
+// plenty of text and one small picture: mail apps show it the same way and spam filters trust it more.
 export function layout(o: {
   preheader: string; badge: string; title: string; subtitle?: string; body: string;
   button?: [string, string]; button2?: [string, string]; foot: string;
 }) {
   const btn = (b: [string, string], main: boolean) =>
-    `<a href="${esc(b[1])}" style="display:inline-block;padding:14px 26px;border-radius:999px;font-size:15px;font-weight:700;text-decoration:none;${main
+    `<a href="${esc(b[1])}" style="display:inline-block;padding:14px 28px;border-radius:999px;font-size:15px;font-weight:700;text-decoration:none;${main
       ? `background:${VIOLET};color:#ffffff;border:2px solid ${VIOLET};`
       : `background:#ffffff;color:${VIOLET};border:2px solid #ddd0fb;`}">${esc(b[0])}</a>`;
   const buttons = o.button
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 4px;"><tr><td style="padding:0 10px 10px 0;">${btn(o.button, true)}</td>${o.button2 ? `<td style="padding:0 0 10px;">${btn(o.button2, false)}</td>` : ""}</tr></table>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:26px auto 4px;"><tr><td style="padding:0 6px 10px;">${btn(o.button, true)}</td>${o.button2 ? `<td style="padding:0 6px 10px;">${btn(o.button2, false)}</td>` : ""}</tr></table>`
     : "";
   const link = (t: string, href: string) => `<a href="${href}" style="color:${MUTED};text-decoration:underline;">${t}</a>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(o.title)}</title></head>
-<body style="margin:0;padding:0;background:#f1eef8;">
+<body style="margin:0;padding:0;background:#f4f2fb;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(o.preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f1eef8" style="background:#f1eef8;"><tr><td align="center" style="padding:32px 12px 40px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;font-family:${FONT};">
-<tr><td bgcolor="#1a1033" style="background:#1a1033;background-image:radial-gradient(120% 90% at 0% 0%,#7c3aed 0%,rgba(124,58,237,0) 60%),radial-gradient(90% 90% at 100% 100%,#db2777 0%,rgba(219,39,119,0) 60%);border-radius:24px 24px 0 0;padding:28px 32px 34px;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-    <td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-      <td style="vertical-align:middle;background:#ffffff;border-radius:14px;padding:7px;"><img src="${ICON}" width="28" height="28" alt="" style="display:block;border:0;"></td>
-      <td style="vertical-align:middle;padding-left:10px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">Vela</td>
-    </tr></table></td>
-    <td align="right" style="vertical-align:middle;"><span style="display:inline-block;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);font-size:12px;font-weight:700;color:#ffffff;">${esc(o.badge)}</span></td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f2fb" style="background:#f4f2fb;"><tr><td align="center" style="padding:30px 12px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:${FONT};">
+<tr><td align="center" style="padding:0 0 18px;">
+  <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+    <td style="background:#ffffff;border-radius:16px;padding:9px;box-shadow:0 6px 18px rgba(76,29,149,0.18);"><img src="${ICON}" width="30" height="30" alt="Vela" style="display:block;border:0;"></td>
+    <td style="padding-left:10px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:${INK};">Vela</td>
   </tr></table>
-  <h1 style="margin:30px 0 0;font-size:28px;line-height:1.2;font-weight:800;letter-spacing:-0.6px;color:#ffffff;">${esc(o.title)}</h1>
-  ${o.subtitle ? `<p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#e9e1ff;">${o.subtitle}</p>` : ""}
-  <div style="margin-top:20px;width:44px;height:4px;border-radius:4px;background:#f472b6;background-image:linear-gradient(90deg,#a78bfa,#f472b6);font-size:0;line-height:0;">&nbsp;</div>
 </td></tr>
-<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-top:0;border-radius:0 0 24px 24px;padding:30px 32px 28px;">
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-radius:28px;overflow:hidden;">
+  <div style="height:6px;background:#a855f7;background-image:linear-gradient(90deg,#7c3aed,#db2777);font-size:0;line-height:0;">&nbsp;</div>
+  <div style="padding:30px 30px 8px;text-align:center;">
+    <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#f3ecff;font-size:12px;font-weight:700;color:${VIOLET};">${esc(o.badge)}</span>
+    <h1 style="margin:16px 0 0;font-size:27px;line-height:1.22;font-weight:800;letter-spacing:-0.5px;color:${INK};">${esc(o.title)}</h1>
+    ${o.subtitle ? `<p style="margin:10px 0 0;font-size:15.5px;line-height:1.6;color:${TEXT};">${o.subtitle}</p>` : ""}
+  </div>
+  <div style="padding:18px 30px 28px;">
 ${o.body}
 ${buttons}
+  </div>
 </td></tr>
 <tr><td style="padding:14px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
   <td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-radius:18px;padding:14px 18px;font-size:13.5px;line-height:1.5;color:${TEXT};">
-    <b style="color:${INK};">Need a quick answer?</b> Ask Vela Help, our AI helper, any time on the <a href="${SITE}website/contact#chat" style="color:${VIOLET};font-weight:700;text-decoration:none;">Contact page</a>.
+    <b style="color:${INK};">Need a hand?</b> Ask Vela Help any time on the <a href="${SITE}website/contact#chat" style="color:${VIOLET};font-weight:700;text-decoration:none;">Contact page</a>, or just reply to this email.
   </td></tr></table></td></tr>
 <tr><td style="padding:22px 18px 0;font-size:12.5px;line-height:1.65;color:${MUTED};text-align:center;">
   ${o.foot}
-  <div style="padding-top:14px;">${link("Website", SITE)} &nbsp;&middot;&nbsp; ${link("Privacy", SITE + "privacy")} &nbsp;&middot;&nbsp; ${link("Contact", SITE + "website/contact")}</div>
-  <div style="padding-top:12px;font-size:12px;color:#a39cb8;">Vela &middot; Powered by <strong style="color:${VIOLET};">Zyton Labs</strong></div>
+  <div style="padding-top:14px;">${link("Website", SITE)} &nbsp;&middot;&nbsp; ${link("Privacy", SITE + "privacy")} &nbsp;&middot;&nbsp; ${link("Terms", SITE + "terms")} &nbsp;&middot;&nbsp; ${link("Contact", SITE + "website/contact")}</div>
+  <div style="padding-top:12px;font-size:12px;color:#a39cb8;">You get this email because of your Vela account. Vela is made by <strong style="color:${VIOLET};">Zyton Labs</strong>, Sri Lanka.</div>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }

@@ -382,3 +382,121 @@ finagle | finagle | Finagle | Food | finagle.lk
 # ---- 4.65.8 (1 Dec 2026): Sri Lankan brands added by hand after checking by eye. Logos: the brand's own Google Play app icon
 # (Metro Bus LMT-GO, Sri Lanka Railways, SLIC, Janashakthi, ESOFT, LOLC Life, Koombiyo, iPay, YOGO, One Galle Face, Colombo City Centre, PVR)
 # or its own site icon / site logo (the rest). Left as badges: ODEL (site shows a menu icon), SLTB (site shows the state crest), Munchee (CBL logo).
+
+# ---- 4.95 (14 Dec 2026): banks and wallets around the world. Logos from each bank's own site, or its official Google Play app (publisher checked); all checked by eye. Left out after checking: CCB, Kiwibank, U.S. Bank, ADCB, Kotak, Dutch-Bangla, Nordea, SNB (unclear or not the bank's logo). No logo (sites and apps refused): Bank of China, ABC, Bank of Communications, MUFG, SMBC, Shinhan, YES Bank, DIB, Riyad Bank, QNB, NBK, Bank Muscat, Societe Generale, Capitec, Equity Bank (they get a badge)
+bankofchina | bank of china | Bank of China | - | boc.cn
+icbc | icbc\b|industrial and commercial bank | ICBC | - | icbc.com.cn
+ccb | china construction bank | China Construction Bank | - | ccb.com
+abchina | agricultural bank of china | Agricultural Bank of China | - | abchina.com
+cmbchina | china merchants bank | China Merchants Bank | - | cmbchina.com
+bankcomm | bank of communications | Bank of Communications | - | bankcomm.com
+hangseng | hang seng | Hang Seng Bank | - | hangseng.com
+mufg | mufg|mitsubishi ufj | MUFG Bank | - | bk.mufg.jp
+smbc | smbc\b|sumitomo mitsui | SMBC | - | smbc.co.jp
+mizuho | mizuho | Mizuho Bank | - | mizuhobank.co.jp
+kookmin | kookmin|kb bank | KB Kookmin Bank | - | kbstar.com
+shinhan | shinhan | Shinhan Bank | - | shinhan.com
+axisbank | axis bank | Axis Bank | - | axisbank.com
+kotak | kotak | Kotak Mahindra Bank | - | kotak.com
+pnb | punjab national bank|pnb\b | Punjab National Bank | - | pnbindia.in
+bankofbaroda | bank of baroda | Bank of Baroda | - | bankofbaroda.in
+yesbank | yes ?bank\b | YES Bank | - | yesbank.in
+indusind | indusind | IndusInd Bank | - | indusind.com
+canarabank | canara bank | Canara Bank | - | canarabank.com
+idfcfirst | idfc | IDFC FIRST Bank | - | idfcfirstbank.com
+hbl | hbl\b|habib bank | HBL | - | hbl.com
+ubl | ubl\b|united bank limited | UBL | - | ubldigital.com
+meezan | meezan | Meezan Bank | - | meezanbank.com
+bracbank | brac bank | BRAC Bank | - | bracbank.com
+dutchbangla | dutch.?bangla | Dutch-Bangla Bank | - | dutchbanglabank.com
+bml | bank of maldives | Bank of Maldives | - | bankofmaldives.com.mv
+emiratesnbd | emirates ?nbd|enbd\b | Emirates NBD | - | emiratesnbd.com
+fab | first abu dhabi | First Abu Dhabi Bank | - | bankfab.com
+adcb | adcb\b|abu dhabi commercial | ADCB | - | adcb.com
+mashreq | mashreq | Mashreq | - | mashreqbank.com
+dib | dubai islamic | Dubai Islamic Bank | - | dib.ae
+rakbank | rak ?bank | RAKBANK | - | rakbank.ae
+alrajhi | al ?rajhi | Al Rajhi Bank | - | alrajhibank.com.sa
+snb | saudi national bank|al ?ahli | Saudi National Bank | - | alahli.com
+riyadbank | riyad bank | Riyad Bank | - | riyadbank.com
+qnb | qnb\b|qatar national bank | QNB | - | qnb.com
+nbk | national bank of kuwait|nbk\b | National Bank of Kuwait | - | nbk.com
+kfh | kuwait finance house|kfh\b | Kuwait Finance House | - | kfh.com
+bankmuscat | bank ?muscat | Bank Muscat | - | bankmuscat.com
+dbs | dbs\b|posb | DBS Bank | - | dbs.com.sg
+ocbc | ocbc | OCBC | - | ocbc.com
+uob | uob\b|united overseas bank | UOB | - | uob.com.sg
+maybank | maybank | Maybank | - | maybank2u.com.my
+cimb | cimb | CIMB | - | cimb.com.my
+publicbank | public bank | Public Bank | - | pbebank.com
+kasikorn | kasikorn|kbank\b | Kasikornbank | - | kasikornbank.com
+siamcommercial | siam commercial | SCB (Siam Commercial) | - | scb.co.th
+bangkokbank | bangkok bank | Bangkok Bank | - | bangkokbank.com
+bca | bank central asia|bca\b | BCA | - | bca.co.id
+mandiri | mandiri | Bank Mandiri | - | bankmandiri.co.id
+bri | bank rakyat|bri\b | BRI | - | bri.co.id
+bdo | bdo\b | BDO | - | bdo.com.ph
+bpi | bpi\b|bank of the philippine | BPI | - | bpi.com.ph
+gcash | gcash | GCash | - | gcash.com
+vietcombank | vietcombank | Vietcombank | - | vietcombank.com.vn
+commbank | commbank|commonwealth bank | CommBank | - | commbank.com.au
+westpac | westpac | Westpac | - | westpac.com.au
+anz | anz\b | ANZ | - | anz.com.au
+nab | nab\b|national australia bank | NAB | - | nab.com.au
+asb | asb\b | ASB | - | asb.co.nz
+kiwibank | kiwibank | Kiwibank | - | kiwibank.co.nz
+rbc | rbc\b|royal bank of canada | RBC Royal Bank | - | rbcroyalbank.com
+tdbank | td bank|toronto.dominion | TD Bank | - | td.com
+scotiabank | scotia ?bank | Scotiabank | - | scotiabank.com
+bmo | bmo\b|bank of montreal | BMO | - | bmo.com
+cibc | cibc | CIBC | - | cibc.com
+chase | chase\b|jp ?morgan | Chase | - | chase.com
+bofa | bank of america|bofa\b | Bank of America | - | bankofamerica.com
+wellsfargo | wells fargo | Wells Fargo | - | wellsfargo.com
+capitalone | capital ?one | Capital One | - | capitalone.com
+usbank | u\.?s\.? bank | U.S. Bank | - | usbank.com
+pnc | pnc\b | PNC Bank | - | pnc.com
+ally | ally bank | Ally Bank | - | ally.com
+discover | discover (?:card|bank) | Discover | - | discover.com
+chime | chime\b | Chime | - | chime.com
+venmo | venmo | Venmo | - | venmo.com
+cashapp | cash ?app | Cash App | - | cash.app
+zelle | zelle | Zelle | - | zellepay.com
+barclays | barclays | Barclays | - | barclays.co.uk
+lloyds | lloyds | Lloyds Bank | - | lloydsbank.com
+natwest | natwest | NatWest | - | natwest.com
+santander | santander | Santander | - | santander.co.uk
+halifax | halifax | Halifax | - | halifax.co.uk
+nationwide | nationwide | Nationwide | - | nationwide.co.uk
+monzo | monzo | Monzo | - | monzo.com
+starling | starling bank | Starling Bank | - | starlingbank.com
+deutschebank | deutsche bank | Deutsche Bank | - | deutsche-bank.de
+commerzbank | commerzbank | Commerzbank | - | commerzbank.de
+ing | ing bank|ing\b(?!\s*\w+ing) | ING | - | ing.com
+bnpparibas | bnp | BNP Paribas | - | group.bnpparibas
+socgen | soci[eé]t[eé] g[eé]n[eé]rale | Société Générale | - | societegenerale.com
+creditagricole | cr[eé]dit agricole | Crédit Agricole | - | credit-agricole.com
+unicredit | unicredit | UniCredit | - | unicredit.it
+intesa | intesa | Intesa Sanpaolo | - | intesasanpaolo.com
+bbva | bbva | BBVA | - | bbva.com
+caixabank | caixa ?bank | CaixaBank | - | caixabank.es
+n26 | n26 | N26 | - | n26.com
+ubs | ubs\b | UBS | - | ubs.com
+rabobank | rabobank | Rabobank | - | rabobank.nl
+abnamro | abn ?amro | ABN AMRO | - | abnamro.nl
+nordea | nordea | Nordea | - | nordea.com
+standardbank | standard bank | Standard Bank | - | standardbank.co.za
+fnb | fnb\b|first national bank | FNB | - | fnb.co.za
+absa | absa | Absa | - | absa.co.za
+capitec | capitec | Capitec | - | capitecbank.co.za
+equitybank | equity bank | Equity Bank | - | equitybankgroup.com
+kcb | kcb\b | KCB Bank | - | kcbgroup.com
+mpesa | m-?pesa | M-PESA | - | safaricom.co.ke
+accessbank | access bank | Access Bank | - | accessbankplc.com
+gtbank | gtbank|guaranty trust | GTBank | - | gtbank.com
+zenithbank | zenith bank | Zenith Bank | - | zenithbank.com
+ecobank | ecobank | Ecobank | - | ecobank.com
+nubank | nubank | Nubank | - | nubank.com.br
+itau | ita[uú]\b | Itaú | - | itau.com.br
+bradesco | bradesco | Bradesco | - | banco.bradesco
+mercadopago | mercado ?pago | Mercado Pago | - | mercadopago.com
