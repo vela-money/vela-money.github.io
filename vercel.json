@@ -23,5 +23,10 @@
       "destination": "https://vela-money.app/:path*",
       "permanent": true
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "redesign-mobile": false
+    }
+  }
 }
