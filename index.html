@@ -62,7 +62,7 @@
             --gut: clamp(20px, 4vw, 48px);
         }
         *, *::before, *::after { box-sizing: border-box; }
-        html { -webkit-text-size-adjust: 100%; }
+        html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
         html:not(.anim) { scroll-behavior: smooth; }
         section[id]:not(.scene):not(#top) { scroll-margin-top: 90px; }
         body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 var(--body); overflow-x: hidden; }
@@ -514,7 +514,7 @@
 
         footer { padding: 30px var(--gut) calc(env(safe-area-inset-bottom) + 36px); border-top: 1px solid var(--slip); color: var(--ink-3); font-size: .92rem; }
         footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; max-width: 1240px; margin: 0 auto; }
-        footer nav { display: flex; gap: 22px; }
+        footer nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
         footer nav a { display: inline-block; padding: 10px 0; }
 
         /* ============ Responsive ============ */
@@ -589,7 +589,31 @@
             .js .rise, .js .pop, .js .stage-in { opacity: 1; transform: none; translate: none; scale: none; }
             .phone { transform: rotateX(4deg) rotateY(-14deg); }
         }
-    </style>
+    
+        /* Phones: the top bar offers the Android app (Google Play), Sign in moves into the menu (4.91.3) */
+        .btn-app { display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; background: #0e0b18; color: #fff; font: 600 .9rem var(--body); text-decoration: none; margin-left: 6px; white-space: nowrap; box-shadow: 0 10px 22px -12px rgba(14, 11, 24, .8); }
+        .btn-app .play-logo { width: 20px; height: 20px; flex: none; }
+        .btn-app:active { transform: scale(.97); }
+        @media (max-width: 860px) {
+            .nav-pill .btn-main[href*="auth=signin"] { display: none; }
+            .btn-app { display: inline-flex; }
+        }
+
+        /* Phones (4.91.3): the privacy cards are a plain list (stacked, the next card hid the last line of each one),
+           and the account choices read as two tidy lines. */
+        @media (max-width: 560px) {
+            .cards li { position: relative; top: auto; margin-bottom: 14px; transform: none !important; }
+        }
+        .opt div > span { display: block; line-height: 1.4; margin-top: 2px; }
+
+        @media (max-width: 440px) {
+            .nav-pill { padding-left: 12px; }
+            .nav-pill .brand { margin-right: 2px; }
+            .nav-pill a.text { padding: 9px 7px; font-size: .84rem; }
+            .btn-app { padding: 0 12px 0 10px; gap: 6px; font-size: .84rem; margin-left: 4px; }
+        }
+        @media (max-width: 370px) { .btn-app span { display: none; } .btn-app { padding: 0 12px; } }
+</style>
 </head>
 <body>
     <div class="progress" id="progress" aria-hidden="true"></div>
@@ -604,6 +628,7 @@
             <a class="text" href="#private">Privacy</a>
             <a class="text" href="website/contact">Contact</a>
             <a class="btn btn-main" href="app/?auth=signin" data-open>Sign in</a>
+            <a class="btn-app" href="app/?get=app" aria-label="Get the Vela app for Android"><svg class="play-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 2.2 13.4 12 3.6 21.8c-.4-.2-.6-.6-.6-1.1V3.3c0-.5.2-.9.6-1.1z" fill="#00a0ff"/><path d="m16.7 8.7-3.3 3.3-9.8-9.8c.3-.2.8-.2 1.2 0z" fill="#00d36b"/><path d="m16.7 15.3-11.9 6.5c-.4.2-.9.2-1.2 0l9.8-9.8z" fill="#ff3a44"/><path d="M20.4 10.7c.9.5.9 2.1 0 2.6l-3.7 2L13.4 12l3.3-3.3z" fill="#ffd400"/></svg><span>Get the app</span></a>
             <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
         </div>
         <nav class="menu" id="menu" aria-label="Menu" hidden>
@@ -615,6 +640,7 @@
             <a href="#pricing">Pricing</a>
             <a href="#private">Privacy</a>
             <a href="website/contact">Contact us</a>
+            <a href="app/?auth=signin" data-open>Sign in</a>
             <a class="btn btn-main" href="app/?auth=signup" data-new>Create a free account</a>
         </nav>
     </header>

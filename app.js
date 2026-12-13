@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.2';
+const APP_VERSION = '4.91.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11632,11 +11632,11 @@ const devPreview = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) &&
 const signedIn = () => !!(state.auth.user && !state.auth.isMock);
 // On a phone's browser, Vela shows its Android app first (Google Play soon); "Use Vela in the browser" is remembered.
 const GET_APP_KEY = 'VELA_USE_WEB';
-const showGetApp = () => {
+const showGetApp = (force = false) => {
     const box = $('get-app');
     if (!box || isNative() || !window.matchMedia('(max-width: 767px)').matches) return;
-    if (window.matchMedia('(display-mode: standalone)').matches) return;
-    try { if (localStorage.getItem(GET_APP_KEY) === '1') return; } catch (e) { return; }
+    if (!force && window.matchMedia('(display-mode: standalone)').matches) return;
+    if (!force) { try { if (localStorage.getItem(GET_APP_KEY) === '1') return; } catch (e) { return; } }
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     $('get-app-ios').hidden = !ios;
     $('get-app-play').hidden = ios;
@@ -15391,11 +15391,17 @@ const renderTransferFunds = () => {
     const bal = sectionBalances();
     const cur = dcur();
     const fill = (sel, list, none, keep) => {
-        sel.innerHTML = `<option value="">${none}</option>` + list.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)} · ${escapeHtml(formatCurrency(bal[x.id] || 0, cur))}</option>`).join('');
+        sel.innerHTML = `<option value="">${none}</option>` + list.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)} · ${escapeHtml(formatCurrency(sel.id === 'transfer-fund-out' ? ((por[x.id] || {})[from.id] || 0) : (bal[x.id] || 0), cur))}</option>`).join('');
         sel.value = list.some((x) => x.id === keep) ? keep : '';
     };
-    const outList = from ? fundsFor(from.id) : [];
+    // Money can only leave a fund that holds money in the SENDING account (a Commercial Bank fund is never offered
+    // for a transfer out of Sampath); money arriving can go into any fund of the receiving account.
+    const por = fundPortions();
+    const editing = $('transfer-id').value ? state.transactions.find((t) => t.id === $('transfer-id').value) : null;
+    const outList = from ? fundsFor(from.id).filter((x) => ((por[x.id] || {})[from.id] || 0) > 0.004 || (editing && editing.sectionId === x.id && editing.accountId === from.id)) : [];
     const inList = to ? fundsFor(to.id) : [];
+    $('transfer-fund-out-label').textContent = from ? `Take from a fund in ${from.name}` : 'Take from a fund';
+    $('transfer-fund-in-label').textContent = to ? `Put into a fund in ${to.name}` : 'Put into a fund';
     $('transfer-fund-out-field').hidden = !outList.length;
     $('transfer-fund-in-field').hidden = !inList.length;
     fill($('transfer-fund-out'), outList, 'Not from a fund', $('transfer-fund-out').dataset.pick || $('transfer-fund-out').value);
@@ -15487,9 +15493,10 @@ const submitTransfer = () => {
     if (!inPart.ok) return false;
     if (outFund && date <= todayISO()) {
         const prevT = id && state.transactions.find((t) => t.id === id);
-        const have = round2((sectionBalances()[outFund.id] || 0) + (prevT && prevT.sectionId === outFund.id && !isUpcoming(prevT) ? toDisplay(fundTake(prevT), prevT.currency) : 0));
+        const inFrom = ((fundPortions()[outFund.id] || {})[from.id] || 0);
+        const have = round2(inFrom + (prevT && prevT.sectionId === outFund.id && prevT.accountId === from.id && !isUpcoming(prevT) ? toDisplay(fundTake(prevT), prevT.currency) : 0));
         const need = toDisplay(outPart.v || amount, from.currency);
-        if (need > have + 0.004) return fieldError(outPart.v ? $('transfer-fund-out-part') : $('transfer-fund-out'), `${outFund.name} has ${formatCurrency(Math.max(0, have), dcur())}. Type that much or less in "From this fund", and the rest comes from money not in a fund.`);
+        if (need > have + 0.004) return fieldError(outPart.v ? $('transfer-fund-out-part') : $('transfer-fund-out'), `${outFund.name} has ${formatCurrency(Math.max(0, have), dcur())} in ${from.name}. Type that much or less in "From this fund", or choose "Not from a fund".`);
     }
     const data = {
         type: 'transfer', desc: $('transfer-note').value.trim() || 'Transfer', amount, currency: from.currency,
@@ -15907,6 +15914,11 @@ const init = () => {
     fetchLiveExchangeRate();
     setTimeout(showPaymentsPopup, 1200);
     if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
+    // From the website's "Get the app" button (app/?get=app): show the Android app screen, then tidy the address.
+    if (/[?&]get=app\b/.test(location.search)) {
+        showGetApp(true);
+        try { const q = new URLSearchParams(location.search); q.delete('get'); history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash); } catch (e) { /* ignore */ }
+    }
 };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -2448,7 +2448,11 @@ export async function run() {
             const r = g('submitTransfer')(); await wait(350);
             return r;
         };
-        const inField = !$('transfer-fund-in-field') ? false : true;
+        // From the sender (no funds there): "take from a fund" is hidden; "put into a fund" lists the receiver's funds.
+        g('openTransfer')(); await wait(300);
+        $('transfer-from').value = 'acc-ta'; $('transfer-to').value = 'acc-tb'; g('updateTransferFields')(); await wait(200);
+        const inField = !$('transfer-fund-in-field').hidden && $('transfer-fund-out-field').hidden && /Main Bank/.test($('transfer-fund-in-label').textContent);
+        await close('modal-transfer');
         await move({ from: 'acc-ta', to: 'acc-tb', amount: 6500, inFund: 'tff', inPart: '2000', note: 'From Sampath' });
         const tin = st.transactions.find((t) => t.desc === 'From Sampath');
         const food = g('sectionBalances')().tff;

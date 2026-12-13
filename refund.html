@@ -108,6 +108,24 @@
     }
     @media (max-width: 420px) { .promises { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+        /* Phones: the top bar offers the Android app (Google Play), Sign in moves into the menu (4.91.3) */
+        .btn-app { display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; background: #0e0b18; color: #fff; font: 600 .9rem var(--body); text-decoration: none; margin-left: 6px; white-space: nowrap; box-shadow: 0 10px 22px -12px rgba(14, 11, 24, .8); }
+        .btn-app .play-logo { width: 20px; height: 20px; flex: none; }
+        .btn-app:active { transform: scale(.97); }
+        @media (max-width: 860px) {
+            .nav-pill .btn-main[href*="auth=signin"] { display: none; }
+            .btn-app { display: inline-flex; }
+        }
+    html { overflow-x: clip; }
+
+        @media (max-width: 440px) {
+            .nav-pill { padding-left: 12px; }
+            .nav-pill .brand { margin-right: 2px; }
+            .nav-pill a.text { padding: 9px 7px; font-size: .84rem; }
+            .btn-app { padding: 0 12px 0 10px; gap: 6px; font-size: .84rem; margin-left: 4px; }
+        }
+        @media (max-width: 370px) { .btn-app span { display: none; } .btn-app { padding: 0 12px; } }
 </style>
 </head>
 <body>
@@ -120,6 +138,7 @@
         <a class="text keep" href="privacy">Privacy</a>
         <a class="text keep" href="website/contact">Contact</a>
         <a class="btn btn-main" href="app/?auth=signin">Sign in</a>
+            <a class="btn-app" href="app/?get=app" aria-label="Get the Vela app for Android"><svg class="play-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 2.2 13.4 12 3.6 21.8c-.4-.2-.6-.6-.6-1.1V3.3c0-.5.2-.9.6-1.1z" fill="#00a0ff"/><path d="m16.7 8.7-3.3 3.3-9.8-9.8c.3-.2.8-.2 1.2 0z" fill="#00d36b"/><path d="m16.7 15.3-11.9 6.5c-.4.2-.9.2-1.2 0l9.8-9.8z" fill="#ff3a44"/><path d="M20.4 10.7c.9.5.9 2.1 0 2.6l-3.7 2L13.4 12l3.3-3.3z" fill="#ffd400"/></svg><span>Get the app</span></a>
     </div>
 </header>
 <main>
