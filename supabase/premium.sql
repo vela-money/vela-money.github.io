@@ -5,10 +5,13 @@
 -- Who has Premium, and until when.
 create table if not exists public.vela_premium (
     user_id uuid primary key references auth.users (id) on delete cascade,
-    plan text not null check (plan in ('month', 'year')),
+    plan text not null check (plan in ('month', 'year', 'life')),
     paid_until timestamptz not null,
     updated_at timestamptz not null default now()
 );
+-- 'life': Premium given by Vela for life (see premium-gift.sql). Older copies of this table only allowed month and year.
+alter table public.vela_premium drop constraint if exists vela_premium_plan_check;
+alter table public.vela_premium add constraint vela_premium_plan_check check (plan in ('month', 'year', 'life'));
 alter table public.vela_premium enable row level security;
 drop policy if exists "read own premium" on public.vela_premium;
 create policy "read own premium" on public.vela_premium for select to authenticated using (auth.uid() = user_id);
@@ -55,8 +58,8 @@ begin
     insert into public.vela_premium as p (user_id, plan, paid_until, updated_at)
     values (o.user_id, o.plan, now() + span, now())
     on conflict (user_id) do update
-       set plan = excluded.plan,
-           paid_until = greatest(p.paid_until, now()) + span,
+       set plan = case when p.plan = 'life' then 'life' else excluded.plan end, -- a lifetime gift stays a lifetime gift
+           paid_until = case when p.plan = 'life' then p.paid_until else greatest(p.paid_until, now()) + span end,
            updated_at = now()
     returning paid_until into until;
     return until;
@@ -78,7 +81,7 @@ begin
      returning * into o;
     if not found then return; end if;
     update public.vela_premium
-       set paid_until = paid_until - case when o.plan = 'year' then interval '1 year' else interval '1 month' end,
+       set paid_until = case when plan = 'life' then paid_until else paid_until - case when o.plan = 'year' then interval '1 year' else interval '1 month' end end,
            updated_at = now()
      where user_id = o.user_id;
 end;

@@ -1458,7 +1458,7 @@
         ['month', 'year'].forEach(function (k) {
             var about = '';
             if (z.cur === 'USD' && cur && cur !== 'USD' && rates && rates[cur]) {
-                try { about = 'about ' + new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(z[k] * rates[cur]) + ' in your money'; } catch (e) { about = ''; }
+                try { about = 'about ' + new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'symbol' }).format(z[k] * rates[cur]) + ' in your money'; } catch (e) { about = ''; }
             }
             set('[data-about="' + k + '"]', about);
         });

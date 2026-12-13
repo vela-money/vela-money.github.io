@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.92.0';
+const APP_VERSION = '4.92.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2652,7 +2652,7 @@ const localMoney = () => { const c = priceCountry; return c && c !== 'LK' ? (EUR
 const priceAbout = (usd) => {
     const cur = localMoney();
     if (priceZoneId() !== 'WORLD' || !cur || cur === 'USD' || !usdRates || !usdRates[cur]) return '';
-    try { return `about ${new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(usd * usdRates[cur])}`; } catch (e) { return ''; }
+    try { return `about ${new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'symbol' }).format(usd * usdRates[cur])}`; } catch (e) { return ''; }
 };
 const premiumPlans = () => {
     const z = zonePrice();
@@ -2744,6 +2744,7 @@ const premiumPaidNow = () => {
     const u = state.auth.user;
     return p && u && !state.auth.isMock && p.uid === u.id && Number(p.until) > Date.now() ? p : null;
 };
+const premiumForLife = () => { const p = premiumPaidNow(); return !!(p && p.plan === 'life'); };
 const premiumDemo = () => {
     const paid = premiumPaidNow();
     if (paid) return { plan: paid.plan, method: 'card', since: paid.since || Date.now(), until: paid.until, paid: true };
@@ -2780,7 +2781,8 @@ const loadPaidPremium = async () => {
         const { data, error } = await supabaseClient.from('vela_premium').select('plan, paid_until, updated_at').maybeSingle();
         if (error) return premiumPaidNow();
         const uid = state.auth.user.id;
-        paidPremium = data ? { uid, plan: data.plan === 'year' ? 'year' : 'month', until: Date.parse(data.paid_until), since: Date.parse(data.updated_at) } : null;
+        // 'life': Premium given for life by Vela (no end date, nothing to pay or add).
+        paidPremium = data ? { uid, plan: ['year', 'life'].includes(data.plan) ? data.plan : 'month', until: Date.parse(data.paid_until), since: Date.parse(data.updated_at) } : null;
         try { if (paidPremium) localStorage.setItem(PAID_KEY, JSON.stringify(paidPremium)); else localStorage.removeItem(PAID_KEY); } catch (e) { /* private mode */ }
         refreshPremiumViews();
         return premiumPaidNow();
@@ -2790,6 +2792,7 @@ const loadPaidPremium = async () => {
 const startPremiumPay = async (plan) => {
     premiumPick.plan = plan === 'month' ? 'month' : 'year';
     prmPlan = premiumPick.plan;
+    if (premiumForLife()) { showToast('You have Vela Premium for life. There is nothing to pay.', 'success'); return; }
     if (isNative()) { premiumSoon(); return; }
     await loadPayConfig();
     if (!payOpen()) { premiumSoon(); return; }
@@ -2921,7 +2924,7 @@ const premiumAfterSignIn = async () => {
     try { plan = sessionStorage.getItem(PAY_PLAN_KEY); sessionStorage.removeItem(PAY_PLAN_KEY); } catch (e) { plan = null; }
     if (plan && !payReturn) setTimeout(() => startPremiumPay(plan), 600);
     const p = premiumPaidNow();
-    if (p && p.until - Date.now() < 5 * 86400000) {
+    if (p && p.plan !== 'life' && p.until - Date.now() < 5 * 86400000) {
         const k = `vela-paid-remind-${new Date().toDateString()}`;
         try { if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); setTimeout(() => showToast(`Premium ends on ${payDate(p.until)}. Add more time in Settings > Vela Premium.`, 'info'), 2500); } } catch (e) { /* ignore */ }
     }
@@ -2975,6 +2978,16 @@ const renderPremium = () => {
     const features = `<ul class="premium-grid">${PREMIUM_FEATURES.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span><strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
     const compare = `<table class="premium-compare"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>`;
+    if (d && d.paid && d.plan === 'life') {
+        $('premium-body').innerHTML = `${hero}
+            <div class="premium-active">
+                <p class="premium-badge">${icon('i-check', 'ic ic-sm')} Premium for life</p>
+                <p class="faint">A gift from Vela: everything in Premium stays on for this account, on every device, and never ends. Nothing to pay.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got, step by step</button>
+            <h3 class="section-label">Included</h3>${features}`;
+        return;
+    }
     if (d && d.paid) {
         $('premium-body').innerHTML = `${hero}
             <div class="premium-active">
@@ -3414,7 +3427,7 @@ const updatePremiumDesc = () => {
     const el = $('premium-desc');
     if (!el) return;
     const d = premiumDemo();
-    el.textContent = d ? (d.paid ? `On until ${payDate(d.until)}` : `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged`) : payOpen() ? `${priceText(zonePrice().month)} a month or ${priceText(zonePrice().year)} a year` : `${priceText(zonePrice().month)} a month. Opening soon`;
+    el.textContent = d ? (d.paid ? (d.plan === 'life' ? 'On for life' : `On until ${payDate(d.until)}`) : `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged`) : payOpen() ? `${priceText(zonePrice().month)} a month or ${priceText(zonePrice().year)} a year` : `${priceText(zonePrice().month)} a month. Opening soon`;
 };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#look-body')) lookClick(e); });
@@ -7041,7 +7054,13 @@ const renderPremiumPage = () => {
     const d = premiumDemo();
     const plan = premiumPlans().find((p) => p.id === (d ? d.plan : prmPlan)) || premiumPlans()[0];
     const left = d ? Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000)) : 7;
-    const status = d && d.paid
+    const status = d && d.paid && d.plan === 'life'
+        ? `<section class="dk-card dk-hl prm-status">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-check')}</span><h3>Premium is on</h3><span class="prm-pill">For life</span></div>
+            <div class="dk-big"><span class="prm-big">For life</span><span class="dk-tag">A gift from Vela · never ends</span></div>
+            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="guide">Show me what I got</button></div>
+        </section>`
+        : d && d.paid
         ? `<section class="dk-card dk-hl prm-status">
             <div class="dk-card-head"><span class="dk-ico">${icon('i-check')}</span><h3>Premium is on</h3><span class="prm-pill">${d.plan === 'year' ? '1 year' : '1 month'}</span></div>
             <div class="dk-big"><span class="prm-big">Until ${escapeHtml(payDate(d.until))}</span><span class="dk-tag">Paid · nothing renews by itself</span></div>
@@ -7084,7 +7103,8 @@ const renderPremiumPage = () => {
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>
         <p class="prm-small">${icon('i-lock', 'ic ic-sm')} ${payOpen() ? 'Pay on PayHere\u2019s secure page by card, eZ Cash, mCash or bank. Vela never sees your card, and nothing renews by itself.' : `Opening soon: ${escapeHtml(SOON_NOTE)}`}</p>
     </section>`;
-    box.innerHTML = `<div class="prm-top">${status}${plans}</div>${feats}${compare}`;
+    const life = !!(d && d.paid && d.plan === 'life'); // nothing to buy or compare: just what's included
+    box.innerHTML = `<div class="prm-top">${status}${life ? '' : plans}</div>${feats}${life ? '' : compare}`;
 };
 document.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-prm], [data-prm-plan], [data-prm-go]');
