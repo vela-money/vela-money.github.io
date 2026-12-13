@@ -89,7 +89,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.92.2">
+    <link rel="stylesheet" href="style.css?v=4.93.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -2408,16 +2408,26 @@
             </div>
 
             <div class="auth-step" id="auth-step-2">
-                <div class="auth-logo"><svg aria-hidden="true"><use href="#logo-sail"/></svg></div>
-                <div class="auth-heading">
-                    <h1 class="auth-title">Welcome aboard</h1>
-                    <p class="auth-sub">Everything about your money in one place, in any currency you use.</p>
+                <!-- A small picture of Vela at work: a month's money and three entries landing (amounts filled in by app.js in the person's own money) -->
+                <div class="onb-hero" aria-hidden="true">
+                    <div class="onb-phone">
+                        <div class="onb-bal"><small>Left to spend this month</small><b data-onb="left">Rs. 84,250</b><i><span></span></i></div>
+                        <div class="onb-row" style="--d:.35s"><img src="logos/keells.webp" alt="" width="34" height="34"><span><b>Keells</b><small>Food · from bank SMS</small></span><em data-onb="a">−Rs. 2,450</em></div>
+                        <div class="onb-row" style="--d:.6s"><img src="logos/pickme.webp" alt="" width="34" height="34"><span><b>PickMe</b><small>Transport</small></span><em data-onb="b">−Rs. 640</em></div>
+                        <div class="onb-row is-in" style="--d:.85s"><span class="onb-ic"><svg class="ic"><use href="#i-arrow-down"/></svg></span><span><b>Salary</b><small>Income</small></span><em data-onb="c">+Rs. 185,000</em></div>
+                    </div>
+                    <span class="onb-chip onb-chip-a"><svg class="ic"><use href="#i-bank"/></svg>From your bank</span>
+                    <span class="onb-chip onb-chip-b"><svg class="ic"><use href="#i-bot"/></svg>Ask Vela AI</span>
                 </div>
-                <ul class="feature-list">
-                    <li class="feature"><span class="cat-badge" style="--cat:var(--income)"><svg class="ic"><use href="#i-wallet"/></svg></span><div><h3>Income, spending, balance</h3><p>Log both in seconds and always know what's left this month.</p></div></li>
-                    <li class="feature"><span class="cat-badge" style="--cat:var(--pal-cyan)"><svg class="ic"><use href="#i-repeat"/></svg></span><div><h3>Budgets and bills</h3><p>Limits per category, bills that log themselves, reminders before they're due.</p></div></li>
-                    <li class="feature"><span class="cat-badge" style="--cat:var(--pal-violet)"><svg class="ic"><use href="#i-target"/></svg></span><div><h3>Goals and debts</h3><p>Save toward targets and keep track of money you lent or borrowed.</p></div></li>
-                    <li class="feature"><span class="cat-badge" style="--cat:var(--pal-pink)"><svg class="ic"><use href="#i-lock"/></svg></span><div><h3>Private by default</h3><p>PIN or fingerprint lock, and your data stays on your phone unless you sign in.</p></div></li>
+                <div class="auth-heading onb-heading">
+                    <h1 class="auth-title" id="onb-title">Welcome aboard</h1>
+                    <p class="auth-sub">Your account is ready. Here is what Vela does for you.</p>
+                </div>
+                <ul class="onb-points">
+                    <li style="--tint:#22c55e"><span class="onb-pi"><svg class="ic"><use href="#i-wallet"/></svg></span><span><b>Every payment in one place</b><span>Add one in seconds, or let Vela read your bank alerts in the Android app.</span></span></li>
+                    <li style="--tint:#22c8e5"><span class="onb-pi"><svg class="ic"><use href="#i-repeat"/></svg></span><span><b>Budgets, bills and goals</b><span>Reminders before bills are due, and goals you can watch grow.</span></span></li>
+                    <li style="--tint:#b17aff"><span class="onb-pi"><svg class="ic"><use href="#i-bot"/></svg></span><span><b>Ask Vela AI</b><span>"Where did my money go?" Answers from your own entries.</span></span></li>
+                    <li style="--tint:#ff4d79"><span class="onb-pi"><svg class="ic"><use href="#i-lock"/></svg></span><span><b>Safe and private</b><span>Only you can see your data. Lock Vela with a PIN or fingerprint.</span></span></li>
                 </ul>
                 <div class="auth-nav"><button class="btn btn-primary" type="button" id="btn-complete-onboarding">Start using Vela</button></div>
             </div>
@@ -2432,7 +2442,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.92.2"></script>
+    <script src="app.js?v=4.93.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

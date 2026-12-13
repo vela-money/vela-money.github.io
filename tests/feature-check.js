@@ -4390,7 +4390,7 @@ export async function run() {
         const st = s();
         st.config.tourDone = false;
         g('startTour')(); await wait(200);
-        const n = g('TOUR_STEPS')().length;
+        const n = g('tourCount')(); // this run's steps (Home parts the screen doesn't have are left out)
         const first = $('tour').classList.contains('active') && /Step 1 of/.test($('tour-count').textContent);
         const seen = [];
         for (let i = 0; i < n; i++) {
@@ -4400,7 +4400,7 @@ export async function run() {
         }
         const ended = !$('tour').classList.contains('active') && st.config.tourDone === true;
         const reloaded = g('normalizeState')(JSON.parse(JSON.stringify(st))).config.tourDone === true;
-        return (first && n >= 6 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
+        return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
     await T('New user: Home asks to connect the bank until "Not now"', async () => {

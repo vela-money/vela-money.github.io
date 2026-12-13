@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.92.2';
+const APP_VERSION = '4.93.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11984,7 +11984,25 @@ const saveProfileChanges = async () => {
 /* =========================================================================
    27. Authentication & onboarding
    ========================================================================= */
+// The welcome picture's amounts, in the person's own money (Rs. for Sri Lanka, $ for the US, and so on), and their name.
+const fillWelcome = () => {
+    try {
+        const cur = (state.config && state.config.currency) || 'USD';
+        const usd = { left: 280, a: 8.2, b: 2.15, c: 620 };
+        const nice = (v) => { const n = convertAmount(v, 'USD', cur); const step = n >= 10000 ? 50 : n >= 1000 ? 10 : n >= 100 ? 5 : 0.5; return Math.max(step, Math.round(n / step) * step); };
+        const whole = (v) => formatWhole(v, cur);
+        const set = (k, txt) => { const el = document.querySelector(`#auth-step-2 [data-onb="${k}"]`); if (el) el.textContent = txt; };
+        set('left', whole(nice(usd.left)));
+        set('a', `\u2212${whole(nice(usd.a))}`);
+        set('b', `\u2212${whole(nice(usd.b))}`);
+        set('c', `+${whole(nice(usd.c))}`);
+        const first = String((state.auth.user && state.auth.user.full_name) || '').trim().split(/\s+/)[0];
+        const t = $('onb-title');
+        if (t) t.textContent = first && first.length <= 18 && !/^vela$/i.test(first) && !/@/.test(first) ? `Welcome aboard, ${first}` : 'Welcome aboard';
+    } catch (e) { /* the picture keeps its sample amounts */ }
+};
 const goToStep = (step) => {
+    if (step === 2) fillWelcome();
     document.querySelectorAll('.auth-step').forEach((s) => s.classList.toggle('active', s.id === `auth-step-${step}`));
     const dots = $('auth-step-indicators');
     dots.hidden = step === 1;
@@ -13003,11 +13021,23 @@ const showPremiumWelcome = async (next) => {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'prmw-title');
+    // The picture: a bank message turning into an entry by itself, and Vela AI answering (in the person's own money).
+    const cur = dcur();
+    const amt = (usd) => { const n = convertAmount(usd, 'USD', cur); const step = n >= 1000 ? 10 : n >= 100 ? 5 : 0.5; return Math.max(step, Math.round(n / step) * step); };
+    const spend = amt(8.2);
+    const bank = cur === 'LKR' ? 'ComBank' : 'Your bank';
+    const art = `<div class="prmw-art" aria-hidden="true">
+            <div class="prmw-sms"><span class="prmw-sms-from">${icon('i-bank', 'ic ic-sm')}${escapeHtml(bank)} · now</span>${escapeHtml(formatCurrency(spend, cur))} spent at KEELLS SUPER with card ***4821</div>
+            <span class="prmw-flow">${icon('i-arrow-down', 'ic ic-sm')}Vela adds it for you</span>
+            <div class="prmw-entry"><img src="logos/keells.webp" alt="" width="32" height="32"><span><b>Keells</b><small>Food · added automatically</small></span><em>\u2212${escapeHtml(formatWhole(spend, cur))}</em></div>
+            <div class="prmw-ai"><span class="prmw-ai-ic">${icon('i-bot', 'ic ic-sm')}</span><span>You spent 12% less on food than last month. Nice!</span></div>
+        </div>`;
     el.innerHTML = `<div class="prmw-card">
         <div class="prmw-top"><span class="prm-card-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span><span class="prmw-brand">Vela Premium</span></div>
+        ${art}
         <h2 id="prmw-title">Your free account is ready</h2>
-        <p class="prmw-lead">Free has everything to keep track of your money yourself. Premium makes Vela do more of it for you:</p>
-        <ul class="prmw-perks">${PRM_WELCOME_PERKS.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="prmw-ico" aria-hidden="true">${icon(ic)}</span><span><b>${escapeHtml(t)}</b><span>${escapeHtml(sub)}</span></span></li>`).join('')}</ul>
+        <p class="prmw-lead">Free keeps track of your money. Premium does more of the work for you:</p>
+        <ul class="prmw-perks">${PRM_WELCOME_PERKS.map(([ic, tint, t]) => `<li style="--tint:${tint}"><span class="prmw-ico" aria-hidden="true">${icon(ic)}</span><b>${escapeHtml(t)}</b></li>`).join('')}</ul>
         <p class="prmw-price"><b>${escapeHtml(priceText(z.month, z.cur))}</b> a month or <b>${escapeHtml(priceText(z.year, z.cur))}</b> a year<span>${escapeHtml(note)}</span></p>
         <div class="prmw-actions">
             ${canBuy ? `<button type="button" class="btn btn-primary btn-block prmw-go" data-prmw="buy">Get Premium</button><button type="button" class="btn btn-secondary btn-block" data-prmw="free">Continue with Free</button>`
@@ -13033,21 +13063,36 @@ const showPremiumWelcome = async (next) => {
 /* ---- First-run introduction: a step-by-step tour of the main places, then bank tracking ----
    Shown once after "Start using Vela"; Settings > App > Show the introduction again replays it. */
 const tourBankOn = () => !!(bankStatus && (bankStatus.smsEnabled || bankStatus.notifEnabled));
+// Step by step through the whole app: first each part of Home (scrolled to and lit up), then every tab, then bank
+// tracking. Parts that aren't on this person's Home (no bills yet, a computer layout) are left out.
 const TOUR_STEPS = () => [
-    { title: 'Welcome to Vela', text: 'A quick tour of where everything is. It takes about a minute, and you can skip it any time.' },
-    { target: '.fab', title: 'Add money in and out', text: 'Tap + to add an expense or income. Type the amount and Vela picks the category for you.' },
-    { tab: 'dashboard', title: 'Home', text: "Your month at a glance: what came in, what went out, what's left, and the bills coming up." },
-    { tab: 'activity', title: 'Activity', text: 'Every entry by month. Search, filter, and tap one to edit or mark it paid.' },
-    { tab: 'plan', title: 'Plan', text: 'Budgets, fixed bills and subscriptions (with reminders before they are due), funds, goals and debts.' },
-    { tab: 'analytics', title: 'Insights', text: 'Where your money went and came from, your savings rate, and a monthly PDF report.' },
-    { tab: 'settings', title: 'Connect your bank', bank: true,
+    { icon: 'logo', tint: '#b17aff', title: 'Welcome to Vela', text: 'A quick look around, one part at a time. It takes about a minute, and you can skip it any time.' },
+    { tab: 'dashboard', target: '#tab-dashboard .hero, #dk-bal', icon: 'i-wallet', tint: '#b17aff', title: 'Your month at a glance', text: "What came in, what went out and what's left this month. Tap the eye to hide amounts when someone is looking." },
+    { tab: 'dashboard', target: '#tab-dashboard .view-bar, #dk-pills', optional: true, icon: 'i-card', tint: '#22c8e5', title: 'All accounts, or one', text: 'Cash, bank accounts and cards: see them all together, or switch to just one.' },
+    { tab: 'dashboard', target: '#tab-dashboard .home-actions, .fab', icon: 'i-plus', tint: '#22c55e', title: 'Add money in and out', text: 'Tap Income or Expense (or the + button on any screen). Type the amount and Vela picks the category for you.' },
+    { tab: 'dashboard', target: '#tab-dashboard .recent-card, #dk-recent', optional: true, icon: 'i-list', tint: '#f59e0b', title: 'Recent entries', text: 'Your latest payments. Tap one to change it, add a receipt photo or mark it paid.' },
+    { tab: 'dashboard', target: '#dash-fixed > *', optional: true, icon: 'i-repeat', tint: '#ff4d79', title: 'Fixed bills this month', text: 'Rent, phone, subscriptions: what is paid and what is still due. Vela reminds you before each one.' },
+    { tab: 'dashboard', target: '#tab-dashboard .tile-row', optional: true, icon: 'i-target', tint: '#22c55e', title: 'Goals and debts', text: 'Money you are saving up, and money you lent or owe, always in view.' },
+    { tab: 'dashboard', target: '#accounts-card', optional: true, icon: 'i-bank', tint: '#22c8e5', title: 'Your accounts', text: 'Each account with its own balance. Tap to switch, hold for more choices.' },
+    { tab: 'dashboard', target: '#tab-dashboard .cashflow-card, #dk-chart', optional: true, icon: 'i-chart', tint: '#b17aff', title: 'Cash flow', text: 'Money in and out by day, month or year, so you can see how this month compares.' },
+    { target: '[aria-label="Ask Vela AI"]', optional: true, icon: 'i-bot', tint: '#ff2a5f', title: 'Ask Vela AI', text: '"Where did my money go?" "Can I afford it?" Vela AI answers from your own entries.' },
+    { tab: 'activity', icon: 'i-activity', tint: '#f59e0b', title: 'Activity', text: 'Every entry by month. Search, filter by account or category, and tap one to edit or mark it paid.' },
+    { tab: 'plan', icon: 'i-plan', tint: '#22c55e', title: 'Plan', text: 'Budgets, fixed bills and subscriptions with reminders, funds for each purpose, goals and debts.' },
+    { tab: 'analytics', icon: 'i-pie', tint: '#22c8e5', title: 'Insights', text: 'Where your money went and came from, your savings rate, and a monthly PDF report.' },
+    { tab: 'settings', target: '.prm-card', optional: true, icon: 'i-palette', tint: '#ff4d79', title: 'Vela Premium', text: 'Bank alerts recorded for you, Vela AI, reports, receipt photos and your own colours. See what you get here.' },
+    { tab: 'settings', icon: 'i-bank', tint: '#22c55e', title: 'Connect your bank', bank: true,
         text: isNative() ? 'Turn on bank tracking in Settings › Bank connections: Vela reads your bank SMS and bank app alerts and adds the payments for you. You confirm each one.'
             : 'On the Android app, Vela reads your bank SMS and adds payments for you. Here you can paste a bank SMS in Settings › Bank connections, or add entries with +.' }
 ];
 let tourIdx = -1;
+let tourList = null; // the steps for this run (parts missing on this screen left out)
+let tourPlaceTimer = 0;
+const tourSteps = () => tourList || TOUR_STEPS();
+const tourCount = () => tourSteps().length;
+const tourVisible = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden';
 const tourTarget = (step) => {
     const sel = step.target || (step.tab ? `.tab[data-tab="${step.tab}"], .side-link[data-tab="${step.tab}"]` : null);
-    return sel ? [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden') || null : null;
+    return sel ? [...document.querySelectorAll(sel)].find(tourVisible) || null : null;
 };
 const startTour = () => {
     if (!$('tour')) {
@@ -13057,7 +13102,7 @@ const startTour = () => {
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-modal', 'true');
         el.setAttribute('aria-labelledby', 'tour-title');
-        el.innerHTML = `<div class="tour-spot" aria-hidden="true"></div><div class="tour-card"><span class="tour-count" id="tour-count"></span><h2 class="tour-title" id="tour-title"></h2><p class="tour-text" id="tour-text"></p><div class="tour-dots" id="tour-dots" aria-hidden="true"></div><div class="tour-actions"><button type="button" class="btn btn-ghost btn-sm" data-tour="skip">Skip</button><span class="tour-spacer"></span><button type="button" class="btn btn-secondary btn-sm" data-tour="back">Back</button><button type="button" class="btn btn-primary btn-sm" data-tour="next">Next</button></div></div>`;
+        el.innerHTML = `<div class="tour-spot" aria-hidden="true"></div><div class="tour-card"><div class="tour-head"><span class="tour-ico" id="tour-ico" aria-hidden="true"></span><span class="tour-count" id="tour-count"></span></div><div class="tour-bar" aria-hidden="true"><i id="tour-bar"></i></div><h2 class="tour-title" id="tour-title"></h2><p class="tour-text" id="tour-text"></p><div class="tour-dots" id="tour-dots" aria-hidden="true" hidden></div><div class="tour-actions"><button type="button" class="btn btn-ghost btn-sm" data-tour="skip">Skip</button><span class="tour-spacer"></span><button type="button" class="btn btn-secondary btn-sm" data-tour="back">Back</button><button type="button" class="btn btn-primary btn-sm" data-tour="next">Next</button></div></div>`;
         document.body.appendChild(el);
         el.addEventListener('click', (e) => {
             const b = e.target.closest('[data-tour]');
@@ -13066,23 +13111,29 @@ const startTour = () => {
             if (what === 'skip') endTour();
             else if (what === 'back') showTourStep(tourIdx - 1);
             else if (what === 'bank') { endTour(); openBankSetup(); }
-            else if (tourIdx >= TOUR_STEPS().length - 1) endTour();
+            else if (tourIdx >= tourCount() - 1) endTour();
             else showTourStep(tourIdx + 1);
         });
         addEventListener('resize', () => { if (tourIdx >= 0) placeTour(); });
+        addEventListener('scroll', () => { if (tourIdx >= 0) placeTour(); }, { passive: true });
     }
+    // Home is drawn first, so the parts that this person's Home doesn't have can be left out.
+    switchTab('dashboard', { fromHistory: true });
+    tourList = TOUR_STEPS().filter((st) => !st.optional || !st.target || st.tab === 'settings' || !!tourTarget(st));
     $('tour').classList.add('active');
     showTourStep(0);
 };
 const showTourStep = (i) => {
-    const steps = TOUR_STEPS();
+    const steps = tourSteps();
     tourIdx = Math.max(0, Math.min(i, steps.length - 1));
     const step = steps[tourIdx];
-    if (step.tab && step.tab !== 'settings') switchTab(step.tab, { fromHistory: true });
+    if (step.tab && step.tab !== currentTab) switchTab(step.tab, { fromHistory: true });
     $('tour-count').textContent = `Step ${tourIdx + 1} of ${steps.length}`;
     $('tour-title').textContent = step.title;
     $('tour-text').textContent = step.text;
-    $('tour-dots').innerHTML = steps.map((_, k) => `<i${k === tourIdx ? ' class="on"' : ''}></i>`).join('');
+    $('tour-ico').innerHTML = step.icon === 'logo' ? '<svg><use href="#logo-sail"/></svg>' : icon(step.icon || 'i-info');
+    $('tour-ico').style.setProperty('--tint', step.tint || 'var(--primary)');
+    $('tour-bar').style.width = `${Math.round(((tourIdx + 1) / steps.length) * 100)}%`;
     const back = $('tour').querySelector('[data-tour="back"]');
     back.hidden = tourIdx === 0;
     const next = $('tour').querySelector('[data-tour="next"]');
@@ -13093,27 +13144,50 @@ const showTourStep = (i) => {
     if (last && step.bank && !tourBankOn()) {
         if (!bankBtn) { bankBtn = document.createElement('button'); bankBtn.type = 'button'; bankBtn.className = 'btn btn-primary btn-sm'; bankBtn.dataset.tour = 'bank'; bankBtn.textContent = 'Set up now'; next.after(bankBtn); }
     } else if (bankBtn) bankBtn.remove();
+    // The part is brought into the middle of the screen first, then lit up.
+    const t = tourTarget(step);
+    const card = $('tour').querySelector('.tour-card');
+    card.classList.remove('is-in');
+    void card.offsetWidth;
+    card.classList.add('is-in');
+    if (t && step.target) {
+        const r = t.getBoundingClientRect();
+        const fits = r.top >= 70 && r.bottom <= innerHeight - 240;
+        if (!fits) {
+            // Tall parts start just under the top bar; short ones sit a little above the middle (room for the card).
+            const tall = r.height > innerHeight * 0.45;
+            const y = scrollY + r.top - (tall ? 90 : Math.max(90, (innerHeight - 250 - r.height) / 2));
+            window.scrollTo({ top: Math.max(0, y), behavior: reduceMotion() ? 'auto' : 'smooth' });
+        }
+    } else if (step.tab) window.scrollTo({ top: 0 });
     placeTour();
+    clearTimeout(tourPlaceTimer);
+    tourPlaceTimer = setTimeout(placeTour, 420);
     ($('tour').querySelector('[data-tour="bank"]') || next).focus({ preventScroll: true });
 };
 const placeTour = () => {
-    const step = TOUR_STEPS()[tourIdx];
+    const step = tourSteps()[tourIdx];
     const spot = $('tour').querySelector('.tour-spot');
     const card = $('tour').querySelector('.tour-card');
     const t = step && tourTarget(step);
     if (!t) { spot.hidden = true; card.style.top = ''; card.style.bottom = ''; card.dataset.place = 'center'; return; }
     const r = t.getBoundingClientRect();
     const pad = 6;
+    // A tall part (a long list) is lit only as far as the screen shows it.
+    const top = Math.max(r.top, 8);
+    const bottom = Math.min(r.bottom, innerHeight - 8, top + innerHeight * 0.42);
     spot.hidden = false;
-    Object.assign(spot.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    Object.assign(spot.style, { left: `${r.left - pad}px`, top: `${top - pad}px`, width: `${r.width + pad * 2}px`, height: `${Math.max(0, bottom - top) + pad * 2}px` });
     // The card goes on the side with more room.
-    const below = r.top < innerHeight / 2;
+    const below = top + (bottom - top) / 2 < innerHeight / 2;
     card.dataset.place = below ? 'below' : 'above';
-    card.style.top = below ? `${Math.min(r.bottom + 16, innerHeight - 220)}px` : '';
-    card.style.bottom = below ? '' : `${Math.max(innerHeight - r.top + 16, 16)}px`;
+    card.style.top = below ? `${Math.min(bottom + 16, innerHeight - 250)}px` : '';
+    card.style.bottom = below ? '' : `${Math.max(innerHeight - top + 16, 16)}px`;
 };
 const endTour = () => {
     tourIdx = -1;
+    tourList = null;
+    clearTimeout(tourPlaceTimer);
     if ($('tour')) $('tour').classList.remove('active');
     state.config.tourDone = true;
     saveState();
