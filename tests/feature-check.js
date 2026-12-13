@@ -4403,6 +4403,32 @@ export async function run() {
         return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
+    await T('Vela AI: the picture under an answer fits the question (months, budget, bills, funds, accounts, none for small talk)', async () => {
+        const st = s();
+        const keep = { rec: st.recurring, sec: st.config.sections, budgetOn: st.config.budgetOn, budget: st.config.budget };
+        st.config.budgetOn = true; st.config.budget = st.config.budget || 1000;
+        st.recurring = [{ id: 'tb1', type: 'expense', name: 'SLT', amount: 8000, currency: st.config.currency, category: 'Utilities', frequency: 'monthly', nextDate: g('toISODate')(new Date(Date.now() + 5 * 864e5)), anchorDay: 1, autoLog: false, createdAt: 1 }];
+        st.config.sections = [{ id: 'tf1', name: 'Bills', mode: 'percent', value: 40, currency: st.config.currency, color: 'violet', icon: 'c-Utilities' }];
+        const back = (k) => { const d = new Date(); return g('toISODate')(new Date(d.getFullYear(), d.getMonth() - k, 10)); };
+        const extra = [1, 2].map((k) => ({ id: `t-ai-${k}`, type: 'expense', desc: 'Test', amount: 500 * k, currency: st.config.currency, category: 'Food', date: back(k), note: '', createdAt: Date.now(), accountId: st.accounts[0].id, recurringId: null, receipt: null, fixed: false, pending: false }));
+        st.transactions.push(...extra);
+        const head = (q) => { const d = document.createElement('div'); d.innerHTML = g('aiVisual')(q); const h = d.querySelector('.ai-viz-head span'); return h ? h.textContent : ''; };
+        const r = {
+            range: head('How did I spend in the last 3 months'),
+            budget: head('How much budget is left?'),
+            bills: head('Any bills coming up?'),
+            funds: head('Give full details for my funds'),
+            accounts: head('What is my bank balance?'),
+            hi: head('Hi'),
+            may: head('May I add kottu 1200?')
+        };
+        st.transactions = st.transactions.filter((t) => !/^t-ai-/.test(t.id));
+        st.recurring = keep.rec; st.config.sections = keep.sec; st.config.budgetOn = keep.budgetOn; st.config.budget = keep.budget; g('saveState')();
+        const months = g('aiMonthsAsked')('How i spen in October to December').length === 3 && g('aiMonthsAsked')('last 3 months').length === 3;
+        const ok = /^Spent, \w{3} to \w{3}$/.test(r.range) && r.budget === 'Budget this month' && r.bills === 'Bills coming up' && r.funds === 'Your funds' && r.accounts === 'Your accounts' && r.hi === '' && r.may === '' && months;
+        return ok || JSON.stringify(r) + ` months ${months}`;
+    });
+
     await T('Signing out clears everything of that account on this phone (funds, budgets, bank and payment details)', async () => {
         const st = s();
         const keepState = JSON.stringify(st);

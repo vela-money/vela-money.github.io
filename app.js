@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.94.0';
+const APP_VERSION = '4.94.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -9051,13 +9051,15 @@ const aiFacts = () => {
     const left = s.budget - s.spent;
     const catLine = (by) => Object.entries(by).sort((a, b) => b[1] - a[1]).map(([id, v]) => `${catById(id).name} ${m(v)}`).join(', ') || 'nothing';
     const lines = [
+        // What Vela's own words mean, so questions about them are answered from the right numbers.
+        'Vela words: "Budget" = the monthly spending limit; "left" = budget minus spent this month. "Accounts" = cash, bank accounts and cards with their balances. "Funds" (also called sections) = money set aside inside the accounts for a purpose (Bills, Food, Savings ...): each fund has a rule (a % of income, a fixed amount, the remainder of income, or only money added by hand) and its own balance. A "fund tag" on an entry = the fund that money came out of (expense) or went into (income or transfer). "Not in a fund" = account money that is in no fund (it is negative when the funds hold more than the account has). "Goals" = savings targets; "Debts" = money lent or borrowed; "Fixed" = bills that repeat. Never mix these up: funds are not accounts.',
         `Today: ${now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} (${todayISO()}), ${SLOT_NAMES[daySlot()]} time.`,
         `Display currency: ${cur}. Home currency for new entries: ${homeCurrency()}.`,
         `This month: spent ${m(s.spent)}, income ${m(s.income)}, budget ${m(s.budget)}${s.fromIncome ? ` (set from this month's income of ${m(s.plannedIncome)}${state.config.budgetSavePct ? `, keeping ${state.config.budgetSavePct}% for saving` : ''})` : ''}, ${left >= 0 ? `${m(left)} left (${m(left / daysLeftInMonth())} a day for ${daysLeftInMonth()} days)` : `${m(-left)} over budget`}. Spent on the same days last month: ${m(s.prevSpent)}.`,
         `This month by category: ${catLine(s.byCat)}.`,
         (() => { const f = fixedForMonth(); return `Fixed expenses this month: ${m(f.total)} (${m(f.paid)} paid, ${m(f.due)} still due): ${f.items.map((i) => `${i.name} ${m(i.amount)} ${i.paid ? 'paid' : 'due'} ${i.date}`).join('; ') || 'none'}. Income ${m(f.income)} minus fixed = ${m(f.left)} left for everything else.`; })()
     ];
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 12; i++) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const ms = monthStats(d.getFullYear(), d.getMonth());
         if (ms.spent || ms.income) lines.push(`${monthName(d.getFullYear(), d.getMonth())}: spent ${m(ms.spent)}, income ${m(ms.income)}; by category: ${catLine(ms.byCat)}.`);
@@ -9065,6 +9067,15 @@ const aiFacts = () => {
     const caps = Object.entries(state.config.categoryBudgets).map(([id, usd]) => `${catById(id).name} ${m(s.byCat[id] || 0)} of ${m(budgetIn(usd, cur))}`);
     if (caps.length) lines.push(`Category budgets this month: ${caps.join(', ')}.`);
     lines.push(`Accounts: ${state.accounts.map((a) => `${a.name} ${formatCurrency(accountBalance(a), a.currency)}`).join(', ')}; total ${m(netWorth())}.`);
+    // Funds: rule, balance, and this month's money in and out, per fund.
+    if (secList().length) {
+        const bal = sectionBalances();
+        const mon = sectionMonth(now.getFullYear(), now.getMonth());
+        const total = Object.values(bal).reduce((a, v) => a + v, 0);
+        lines.push(`Funds (${secList().length}, total ${m(total)}): ${secList().map((x) => { const mm = mon[x.id] || { in: 0, out: 0, spent: 0 }; const accs = fundAccs(x).map((id) => (state.accounts.find((a) => a.id === id) || {}).name).filter(Boolean); return `${x.name} [rule: ${secPlanLabelBase(x)}${accs.length ? `; in ${accs.join(' and ')}` : '; in every account'}] balance ${m(bal[x.id] || 0)}, this month added ${m(mm.in)}, spent from it ${m(mm.spent)}, taken out ${m(mm.out)}`; }).join('; ')}.`);
+        const notIn = state.accounts.map((a) => { const inFunds = secList().filter((x) => { const ids = fundAccs(x); return !ids.length || ids.includes(a.id); }).length; return inFunds ? null : a.name; }).filter(Boolean);
+        if (notIn.length) lines.push(`Accounts with no funds: ${notIn.join(', ')}.`);
+    } else lines.push('Funds: none set up yet (Plan > Funds).');
     if (state.savings.length) lines.push(`Savings goals: ${state.savings.map((g) => `${g.name} ${formatCurrency(g.saved, g.currency)} of ${formatCurrency(g.target, g.currency)}${g.deadline ? ` by ${g.deadline}` : ''}`).join('; ')}.`);
     const bills = state.recurring.slice().sort((a, b) => (a.nextDate > b.nextDate ? 1 : -1)).slice(0, 8);
     if (bills.length) lines.push(`Bills and regular income: ${bills.map((b) => `${b.name} ${formatCurrency(b.amount, b.currency)} ${b.type === 'income' ? '(income) ' : ''}${dueLabel(b.nextDate).text.toLowerCase()}`).join('; ')}.`);
@@ -9072,7 +9083,8 @@ const aiFacts = () => {
     if (owedToYou || youOwe) lines.push(`Debts: others owe the user ${m(owedToYou)}, the user owes ${m(youOwe)}.`);
     lines.push(`Usual items and local prices: ${smartPicks(homeCurrency(), 20).map((p) => `${p.name} ${formatCurrency(p.price, homeCurrency())}`).join(', ')}.`);
     const recent = sortByNewest(state.transactions).filter((t) => t.type !== 'transfer').slice(0, 60);
-    if (recent.length) lines.push(`Latest entries (newest first):\n${recent.map((t) => `${t.date} ${t.type === 'income' ? '+' : '-'}${formatCurrency(t.amount, t.currency)} ${t.desc} [${catById(t.category, t.type).name}]`).join('\n')}`);
+    const accName = (id) => (state.accounts.find((a) => a.id === id) || {}).name || '';
+    if (recent.length) lines.push(`Latest entries (newest first; account; fund tag if any):\n${recent.map((t) => { const f = t.sectionId ? secById(t.sectionId) : t.toSectionId ? secById(t.toSectionId) : null; return `${t.date} ${t.type === 'income' ? '+' : '-'}${formatCurrency(t.amount, t.currency)} ${t.desc} [${catById(t.category, t.type).name}]${accName(t.accountId) ? ` · ${accName(t.accountId)}` : ''}${f ? ` · fund ${f.name}` : ''}${t.pending ? ' · not paid yet' : ''}`; }).join('\n')}`);
     return lines.join('\n');
 };
 const aiData = () => ({
@@ -9190,31 +9202,129 @@ const aiError = async (error) => {
     return code && code.length < 320 ? code : 'Vela AI had a problem. Try again.';
 };
 
-// Questions about spending, saving or budgets get a picture under the answer, like Home: the money bar (how much
-// of what came in is spent) and the biggest categories with their share. Numbers come from the app, not the AI.
-const aiVisual = (q) => {
-    if (!/spen|spent|save|saving|budget|categor|money go|left|month|cost|afford|expens/i.test(String(q || ''))) return '';
-    const st = monthStats();
-    if (!(st.spent > 0) && !(st.income > 0)) return '';
-    const cur = dcur();
-    const short = (v) => escapeHtml(formatCompact(v, cur));
-    const over = st.income > 0 && st.spent > st.income;
-    const pct = st.income > 0 ? Math.min(100, (st.spent / st.income) * 100) : 100;
-    const on = Math.max(st.spent > 0 ? 1 : 0, Math.round(pct / 10));
-    const segs = Array.from({ length: 10 }, (_, i) => `<i class="${i < on ? (over ? 'on over' : 'on') : ''}" style="--i:${i}"></i>`).join('');
-    const cats = Object.entries(st.byCat || {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const top = cats.length ? cats[0][1] : 0;
-    const rows = cats.map(([id, v], i) => {
-        const c = catById(id, 'expense');
-        const share = st.spent > 0 ? Math.round((v / st.spent) * 100) : 0;
-        return `<li style="--c:${catColor(c)};--w:${top > 0 ? Math.max(6, (v / top) * 100) : 0}%;--i:${i}"><span class="ai-viz-name">${escapeHtml(c.name)}</span><span class="ai-viz-bar"><i></i></span><span class="ai-viz-amt">${short(v)} <small>${share}%</small></span></li>`;
-    }).join('');
-    const budgetLine = state.config.budgetOn !== false && st.budget > 0 ? `<p class="ai-viz-note">Budget: ${short(st.spent)} of ${short(st.budget)} used (${Math.round(st.budgetPct || 0)}%)</p>` : '';
-    return `<div class="ai-viz" role="img" aria-label="Spent ${short(st.spent)} of ${short(st.income)} income this month">
-        <div class="ai-viz-head"><span>This month</span><b>${short(st.spent)}</b><small>${st.income > 0 ? (over ? `spent ${short(st.spent - st.income)} more than came in` : `${Math.round(pct)}% of ${short(st.income)} income`) : 'no income yet'}</small></div>
-        <div class="ai-viz-segs" aria-hidden="true">${segs}</div>
-        ${rows ? `<ul class="ai-viz-cats">${rows}</ul>` : ''}${budgetLine}
+// A picture under the answer that fits the question (numbers always come from the app, never from the AI):
+// several months -> a bar for each month; one month -> that month's categories; budget -> what's left and a day's
+// share; bills -> the next ones due; funds -> each fund's balance; accounts -> each balance; goals -> progress.
+// Questions that aren't about these (advice, how-to, small talk) get no picture. Before, every answer got the same
+// "This month" card, even when it didn't match.
+const AI_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const aiMonthsAsked = (q) => {
+    const now = new Date();
+    const cy = now.getFullYear();
+    const cm = now.getMonth();
+    const back = (k) => { const d = new Date(cy, cm - k, 1); return { y: d.getFullYear(), m: d.getMonth() }; };
+    const lastN = /\b(?:last|past|previous)\s+(\d{1,2}|two|three|four|five|six|twelve)\s+months?\b/i.exec(q);
+    if (lastN) {
+        const words = { two: 2, three: 3, four: 4, five: 5, six: 6, twelve: 12 };
+        const n = Math.min(12, Math.max(2, Number(lastN[1]) || words[lastN[1].toLowerCase()] || 3));
+        return Array.from({ length: n }, (_, i) => back(n - 1 - i));
+    }
+    if (/\b(this|whole|full)\s+year\b|\bevery month\b|\beach month\b|\bmonth by month\b/i.test(q)) return Array.from({ length: cm + 1 }, (_, i) => ({ y: cy, m: i }));
+    if (/\blast month\b/i.test(q) && !/\bthis month\b/i.test(q)) return [back(1)];
+    // Month names, in the order written; "October to December" fills in the months between.
+    const found = [];
+    const re = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
+    let mt;
+    // "may" in small letters is the word, not the month.
+    while ((mt = re.exec(q))) if (mt[1] !== 'may') found.push({ m: AI_MONTHS.indexOf(mt[1].slice(0, 3).toLowerCase()), at: mt.index, end: re.lastIndex });
+    if (!found.length) return [];
+    const yearOf = (m) => (m > cm ? cy - 1 : cy); // a month later than now means last year's
+    if (found.length >= 2 && /\b(to|till|until|through|-|–)\b|\s[-–]\s/i.test(q.slice(found[0].end, found[found.length - 1].at))) {
+        const a = { y: yearOf(found[0].m), m: found[0].m };
+        const b = { y: yearOf(found[found.length - 1].m), m: found[found.length - 1].m };
+        const list = [];
+        for (let d = new Date(a.y, a.m, 1); d <= new Date(b.y, b.m, 1) && list.length < 12; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) list.push({ y: d.getFullYear(), m: d.getMonth() });
+        if (list.length) return list;
+    }
+    const seen = new Set();
+    return found.map((f) => ({ y: yearOf(f.m), m: f.m })).filter((x) => { const k = `${x.y}-${x.m}`; if (seen.has(k)) return false; seen.add(k); return true; });
+};
+const aiCard = (title, big, small, body, label) => `<div class="ai-viz" role="img" aria-label="${escapeHtml(label || title)}">
+        <div class="ai-viz-head"><span>${escapeHtml(title)}</span>${big ? `<b>${escapeHtml(big)}</b>` : ''}${small ? `<small>${escapeHtml(small)}</small>` : ''}</div>${body}
     </div>`;
+const aiRows = (rows) => (rows.length ? `<ul class="ai-viz-cats">${rows.map((r, i) => `<li style="--c:${r.color || 'var(--pal-violet)'};--w:${Math.max(r.w > 0 ? 6 : 0, Math.min(100, r.w || 0))}%;--i:${i}"><span class="ai-viz-name">${escapeHtml(r.name)}</span><span class="ai-viz-bar"><i></i></span><span class="ai-viz-amt">${escapeHtml(r.amt)}${r.note ? ` <small>${escapeHtml(r.note)}</small>` : ''}</span></li>`).join('')}</ul>` : '');
+const aiMeter = (pct, over) => `<div class="ai-viz-meter${over ? ' is-over' : ''}" aria-hidden="true"><i style="width:${Math.max(2, Math.min(100, pct))}%"></i></div>`;
+const aiVisual = (q) => {
+    q = String(q || '');
+    const cur = dcur();
+    const short = (v) => formatCompact(v, cur);
+    const monthCats = (y, mo, title) => {
+        const st = monthStats(y, mo);
+        if (!(st.spent > 0) && !(st.income > 0)) return '';
+        const over = st.income > 0 && st.spent > st.income;
+        const pct = st.income > 0 ? (st.spent / st.income) * 100 : 100;
+        const cats = Object.entries(st.byCat || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        const top = cats.length ? cats[0][1] : 0;
+        const rows = cats.map(([id, v]) => { const c = catById(id, 'expense'); return { name: c.name, color: catColor(c), w: top > 0 ? (v / top) * 100 : 0, amt: short(v), note: `${st.spent > 0 ? Math.round((v / st.spent) * 100) : 0}%` }; });
+        const sub = st.income > 0 ? (over ? `spent ${short(st.spent - st.income)} more than came in` : `${Math.round(pct)}% of ${short(st.income)} income`) : 'no income recorded';
+        return aiCard(title, short(st.spent), sub, (st.income > 0 ? aiMeter(pct, over) : '') + aiRows(rows), `${title}: spent ${short(st.spent)}`);
+    };
+    // Funds
+    if (/\bfunds?\b|\bsections?\b|fund tag/i.test(q)) {
+        if (!secList().length) return '';
+        const bal = sectionBalances();
+        const vals = secList().map((x) => ({ x, v: bal[x.id] || 0 }));
+        const total = vals.reduce((a, r) => a + r.v, 0);
+        const top = Math.max(...vals.map((r) => Math.abs(r.v)), 0);
+        const rows = vals.map(({ x, v }) => ({ name: x.name, color: `var(--pal-${PALETTE.includes(x.color) ? x.color : 'violet'})`, w: top > 0 ? (Math.abs(v) / top) * 100 : 0, amt: short(v), note: secPlanLabelBase(x).replace(' of income', '').replace('Remainder', 'rest') }));
+        return aiCard('Your funds', short(total), `in ${vals.length} fund${vals.length === 1 ? '' : 's'}`, aiRows(rows), `Funds total ${short(total)}`);
+    }
+    // Bills coming up
+    if (/\bbills?\b|\bdue\b|upcoming|subscriptions?|coming up|fixed (?:costs?|expenses?)/i.test(q)) {
+        const next = state.recurring.filter((b) => b.type !== 'income' && b.nextDate).slice().sort((a, b) => (a.nextDate > b.nextDate ? 1 : -1)).slice(0, 5);
+        if (!next.length) return '';
+        const sum = next.reduce((a, b) => a + toDisplay(b.amount, b.currency), 0);
+        const top = Math.max(...next.map((b) => toDisplay(b.amount, b.currency)));
+        const rows = next.map((b) => ({ name: b.name, color: catColor(catById(b.category, 'expense')), w: top > 0 ? (toDisplay(b.amount, b.currency) / top) * 100 : 0, amt: formatCompact(b.amount, b.currency), note: dueLabel(b.nextDate).text.replace(/^due /i, '') }));
+        return aiCard('Bills coming up', short(sum), `next ${next.length}`, aiRows(rows), `Next bills, ${short(sum)} in total`);
+    }
+    // Goals
+    if (/\bgoals?\b|saving (?:up )?for|target/i.test(q) && state.savings.length) {
+        const rows = state.savings.slice(0, 5).map((g) => ({ name: g.name, color: 'var(--pal-green)', w: g.target > 0 ? (g.saved / g.target) * 100 : 0, amt: formatCompact(g.saved, g.currency), note: g.target > 0 ? `${Math.round((g.saved / g.target) * 100)}%` : '' }));
+        const saved = state.savings.reduce((a, g) => a + toDisplay(g.saved, g.currency), 0);
+        return aiCard('Your goals', short(saved), 'saved so far', aiRows(rows), `Goals: ${short(saved)} saved`);
+    }
+    // Several months, or one month that isn't this one
+    const months = aiMonthsAsked(q);
+    if (months.length >= 2) {
+        const stats = months.map(({ y, m: mo }) => ({ y, mo, st: monthStats(y, mo) }));
+        const top = Math.max(...stats.map((r) => Math.max(r.st.spent, 0)), 0);
+        if (!(top > 0)) return '';
+        const total = stats.reduce((a, r) => a + r.st.spent, 0);
+        const now = new Date();
+        const rows = stats.map(({ y, mo, st }) => ({ name: `${monthName(y, mo, { month: 'short' })}${y !== now.getFullYear() ? ` ${String(y).slice(2)}` : ''}`, color: 'var(--pal-pink)', w: top > 0 ? (st.spent / top) * 100 : 0, amt: short(st.spent), note: y === now.getFullYear() && mo === now.getMonth() ? 'so far' : (st.income > 0 ? `in ${short(st.income)}` : '') }));
+        return aiCard(`Spent, ${monthName(months[0].y, months[0].m, { month: 'short' })} to ${monthName(months[months.length - 1].y, months[months.length - 1].m, { month: 'short' })}`, short(total), `${months.length} months`, aiRows(rows), `Spent ${short(total)} over ${months.length} months`);
+    }
+    if (months.length === 1) {
+        const { y, m: mo } = months[0];
+        const now = new Date();
+        if (!(y === now.getFullYear() && mo === now.getMonth())) return monthCats(y, mo, monthName(y, mo));
+    }
+    // Accounts and balances
+    if (/\baccounts?\b|\bbalances?\b|\bbanks?\b|how much (?:money )?(?:do )?i have|net worth/i.test(q) && !/budget/i.test(q)) {
+        const vals = state.accounts.map((a) => ({ a, v: accountBalance(a) }));
+        if (!vals.length) return '';
+        const top = Math.max(...vals.map((r) => Math.abs(toDisplay(r.v, r.a.currency))), 0);
+        const rows = vals.map(({ a, v }) => ({ name: a.name, color: v < 0 ? 'var(--pal-pink)' : 'var(--pal-cyan)', w: top > 0 ? (Math.abs(toDisplay(v, a.currency)) / top) * 100 : 0, amt: formatCompact(v, a.currency) }));
+        return aiCard('Your accounts', short(netWorth()), 'all together', aiRows(rows), `Accounts total ${short(netWorth())}`);
+    }
+    // Budget
+    if (/budget|left to spend|how much (?:is |do i have )?left|over (?:my )?budget|can i (?:still )?spend|per day|a day/i.test(q)) {
+        const st = monthStats();
+        if (!(st.budget > 0) || state.config.budgetOn === false) return '';
+        const left = st.budget - st.spent;
+        const days = daysLeftInMonth();
+        const pct = (st.spent / st.budget) * 100;
+        const f = fixedForMonth();
+        const note = `<p class="ai-viz-note">Spent ${escapeHtml(short(st.spent))} of ${escapeHtml(short(st.budget))}${left > 0 && days > 0 ? ` · about ${escapeHtml(short(left / days))} a day for ${days} day${days === 1 ? '' : 's'}` : ''}${f.due > 0 ? ` · ${escapeHtml(short(f.due))} in bills still due` : ''}</p>`;
+        return aiCard('Budget this month', left >= 0 ? short(left) : `${short(-left)} over`, left >= 0 ? 'left to spend' : 'over budget', aiMeter(pct, left < 0) + note, left >= 0 ? `${short(left)} left of the budget` : `${short(-left)} over budget`);
+    }
+    // Spending this month (where the money went, saving)
+    if (/spen|spent|categor|money go|expens|cost|save|saving|this month|where/i.test(q)) {
+        const now = new Date();
+        return monthCats(now.getFullYear(), now.getMonth(), 'This month');
+    }
+    return '';
 };
 const aiAsk = async (text) => {
     aiBusy = true;
