@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.8';
+const APP_VERSION = '4.91.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2576,7 +2576,7 @@ const settleFx = (t) => {
 const PRICE_ZONES = { LK: { cur: 'LKR', month: 249, year: 2690 }, WORLD: { cur: 'USD', month: 1.49, year: 14.99 } };
 const EURO_LANDS = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK';
 const MONEY_OF = { GB: 'GBP', US: 'USD', AU: 'AUD', CA: 'CAD', NZ: 'NZD', IN: 'INR', AE: 'AED', SA: 'SAR', QA: 'QAR', OM: 'OMR', KW: 'KWD', BH: 'BHD', MY: 'MYR', SG: 'SGD', JP: 'JPY', KR: 'KRW', CH: 'CHF', NO: 'NOK', SE: 'SEK', DK: 'DKK', MV: 'MVR', PK: 'PKR', BD: 'BDT', NP: 'NPR', TH: 'THB', HK: 'HKD', CN: 'CNY', ZA: 'ZAR', IL: 'ILS', PL: 'PLN', CZ: 'CZK', HU: 'HUF', TR: 'TRY', PH: 'PHP', ID: 'IDR', VN: 'VND', BR: 'BRL', MX: 'MXN', JO: 'JOD' };
-const REGION_KEY = 'vela-region';
+const REGION_KEY = 'vela-region-test'; // only the ?region= test switch is kept; the real country is asked on every visit
 let priceCountry = (() => {
     try {
         const q = new URLSearchParams(location.search).get('region'); // for checking: app/?region=GB
@@ -2616,7 +2616,7 @@ const loadPriceZone = () => {
                     const r = await fetch('https://vela-money.app/api/geo', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
                     clearTimeout(t);
                     const j = r.ok ? await r.json() : null;
-                    if (j && j.country) { priceCountry = j.country; try { sessionStorage.setItem(REGION_KEY, priceCountry); } catch (e) { /* ignore */ } }
+                    if (j && j.country) priceCountry = j.country;
                 } catch (e) { /* offline or blocked: the time zone guess stays */ }
             }
             if (priceZoneId() === 'WORLD' && localMoney() && localMoney() !== 'USD') {

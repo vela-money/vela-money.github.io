@@ -1441,8 +1441,8 @@
     var country = '';
     try {
         var q = new URLSearchParams(location.search).get('region'); // for checking: ?region=GB
-        if (q && /^[A-Za-z]{2}$/.test(q)) sessionStorage.setItem('vela-region', q.toUpperCase());
-        country = sessionStorage.getItem('vela-region') || '';
+        if (q && /^[A-Za-z]{2}$/.test(q)) sessionStorage.setItem('vela-region-test', q.toUpperCase());
+        country = sessionStorage.getItem('vela-region-test') || ''; // only the test switch is kept; the real country is asked every time
     } catch (e) { country = ''; }
     var tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Colombo' ? 'LK' : ''; } catch (e) { tz = ''; }
@@ -1454,7 +1454,6 @@
     if (country) { rates(country); return; }
     fetch('/api/geo', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j || !j.country) return;
-        try { sessionStorage.setItem('vela-region', j.country); } catch (e) { /* ignore */ }
         show(j.country, null);
         rates(j.country);
     }).catch(function () {});
