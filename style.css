@@ -5791,6 +5791,41 @@ html.is-december:not(.no-snow) .hero-amount.is-masked::after { animation-delay: 
 .sec-all-btn[aria-pressed="true"] { background: var(--primary-grad); border-color: transparent; color: #fff; }
 .sec-all-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
+/* Vela Premium card in Settings: the same night-sky look as the top of the Premium sheet, so it stands out from the plain rows */
+.prm-card { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 10px; padding: 18px 18px 16px;
+    font: inherit; text-align: left; color: #fff; cursor: pointer; border: 0; border-radius: 24px;
+    background: radial-gradient(130% 110% at 0% 0%, var(--primary-solid, #7b2cbf) 0%, rgba(var(--primary-rgb), 0.38) 48%, #0d0a14 100%), #0d0a14;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset, 0 14px 36px -14px rgba(var(--primary-rgb), 0.7);
+    transition: transform 0.15s ease; -webkit-tap-highlight-color: transparent; }
+.prm-card::before, .prm-card::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
+.prm-card::before { width: 240px; height: 240px; top: -130px; right: -80px; background: radial-gradient(circle, rgba(255, 42, 95, 0.5), transparent 70%); }
+.prm-card::after { width: 220px; height: 220px; bottom: -140px; left: 30%; background: radial-gradient(circle, rgba(56, 189, 248, 0.3), transparent 70%); }
+.prm-card:active { transform: scale(0.985); }
+.prm-card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.prm-card-top { display: flex; align-items: center; gap: 12px; }
+.prm-card-logo { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; background: #0b0b12;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 8px 22px rgba(var(--primary-hi-rgb, 177, 122, 255), 0.5); }
+.prm-card-logo svg { width: 28px; height: 28px; }
+.prm-card-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.prm-card-name b { font-size: 1.3rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.01em;
+    background: linear-gradient(90deg, #fff 0%, #f5d0fe 55%, #fecdd3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.prm-card-name #premium-desc { font-size: var(--fs-sm); color: rgba(255, 255, 255, 0.78); }
+.prm-card-line { font-size: var(--fs-sm); line-height: 1.45; color: rgba(255, 255, 255, 0.86); }
+.prm-card-perks { display: flex; flex-wrap: wrap; gap: 8px; }
+.prm-card-perks > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 22%, rgba(0, 0, 0, 0.35)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 30%, transparent) inset; }
+.prm-card-perks .ic { width: 18px; height: 18px; }
+.prm-card-perks > .prm-card-more { width: auto; padding: 0 10px; font-size: 0.8rem; font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.12); box-shadow: none; }
+.prm-card-cta { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 999px; font-weight: 700; color: #fff;
+    background: linear-gradient(90deg, #ff2a5f, var(--primary-solid, #9446e6)); box-shadow: 0 8px 22px -8px rgba(255, 42, 95, 0.6); }
+.prm-card-cta .ic { width: 18px; height: 18px; }
+/* One soft light sweep across the card when Settings opens (not repeated, and off when the phone asks for less motion) */
+.prm-card-cta { position: relative; overflow: hidden; }
+.prm-card-cta::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%); pointer-events: none;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%); animation: prmSweep 1.6s 0.4s ease-out both; }
+@keyframes prmSweep { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .prm-card-cta::after { animation: none; display: none; } .prm-card { transition: none; } }
+
 /* Vela Premium (demo) */
 #modal-premium .sheet-body { padding-bottom: 0; }
 .premium-hero { position: relative; overflow: hidden; text-align: center; padding: 26px 16px 22px; margin: 0 0 16px; border-radius: 24px; color: #fff;
