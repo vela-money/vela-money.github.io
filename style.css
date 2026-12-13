@@ -7794,3 +7794,61 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
     html[data-theme="light"] .tabbar .tab.active .ic { color: var(--primary-solid) !important; }
     html[data-theme="light"] .tabbar.tabbar { background: rgba(244, 243, 249, 0.94) !important; }
 }
+
+/* Premium guide pictures (4.90.5): a small drawing of each feature at the top of the step card */
+.part { position: relative; width: 100%; max-width: 300px; height: 150px; margin: 0 auto 16px; border-radius: 22px; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(80% 90% at 50% 0%, color-mix(in srgb, var(--tint, #8b5cf6) 30%, transparent), transparent 70%), color-mix(in srgb, var(--tint, #8b5cf6) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tint, #8b5cf6) 30%, transparent); animation: partIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes partIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+/* Premium is on */
+.part-on .part-glow { position: absolute; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.35), transparent 70%); animation: partPulse 2.4s ease-in-out infinite; }
+.part-on .part-sail { position: relative; width: 76px; height: 76px; border-radius: 24px; display: grid; place-items: center; background: #0e0b18; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.part-on .part-sail svg { width: 44px; height: 44px; }
+.part-on .part-badge { position: absolute; bottom: 14px; padding: 4px 12px; border-radius: 999px; background: linear-gradient(90deg, #8b5cf6, #ec4899); color: #fff; font: 800 11px var(--font-display); letter-spacing: 0.12em; }
+.part-on i { position: absolute; width: 7px; height: 7px; border-radius: 2px; background: #ffcf4d; animation: partConf 2.6s ease-in-out infinite; }
+.part-on i:nth-child(odd) { background: #ec4899; } .part-on i:nth-child(3n) { background: #22c55e; border-radius: 50%; }
+.part-on i:nth-of-type(1) { left: 18%; top: 22%; } .part-on i:nth-of-type(2) { left: 80%; top: 20%; animation-delay: .3s; } .part-on i:nth-of-type(3) { left: 12%; top: 62%; animation-delay: .6s; }
+.part-on i:nth-of-type(4) { left: 86%; top: 60%; animation-delay: .9s; } .part-on i:nth-of-type(5) { left: 30%; top: 12%; animation-delay: 1.2s; } .part-on i:nth-of-type(6) { left: 68%; top: 12%; animation-delay: 1.5s; }
+.part-on i:nth-of-type(7) { left: 24%; top: 80%; animation-delay: 1.8s; } .part-on i:nth-of-type(8) { left: 74%; top: 82%; animation-delay: 2.1s; }
+@keyframes partPulse { 50% { transform: scale(1.15); opacity: 0.7; } }
+@keyframes partConf { 0%, 100% { transform: translateY(0) rotate(0); opacity: 0.9; } 50% { transform: translateY(-8px) rotate(90deg); opacity: 0.5; } }
+/* Bank tracking */
+.part-bank { gap: 6px; align-content: center; padding: 12px; }
+.part-sms { justify-self: start; max-width: 85%; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: var(--surface-2); font-size: 11.5px; line-height: 1.35; color: var(--text-2); text-align: left; }
+.part-sms b { display: block; color: var(--text); font-size: 12px; }
+.part-arrow { color: var(--tint); } .part-arrow .ic { width: 16px; height: 16px; animation: partDrop 1.4s ease-in-out infinite; }
+@keyframes partDrop { 50% { transform: translateY(3px); } }
+.part-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--surface); box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.6); text-align: left; }
+.part-row b { display: block; font-size: 12.5px; color: var(--text); } .part-row small { font-size: 10.5px; color: var(--income, #22c55e); }
+.part-row em { margin-left: auto; font: 700 12.5px var(--font-display); font-style: normal; color: var(--text); }
+.part-dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #6cc04a; color: #fff; font: 800 12px var(--font-display); flex: none; }
+/* Vela AI */
+.part-bot { gap: 7px; align-content: center; padding: 12px 14px; }
+.part-bub { max-width: 82%; padding: 7px 11px; border-radius: 14px; font-size: 11.5px; line-height: 1.35; text-align: left; animation: partIn 0.5s both; }
+.part-bub.me { justify-self: end; background: var(--tint); color: #fff; border-bottom-right-radius: 4px; }
+.part-bub.ai { justify-self: start; background: var(--surface-2); color: var(--text); border-bottom-left-radius: 4px; animation-delay: .25s; }
+.part-bub.short { animation-delay: .5s; }
+/* Report */
+.part-page { position: relative; width: 112px; height: 128px; margin-top: 10px; padding: 12px 12px 0; border-radius: 10px 10px 0 0; background: #fff; box-shadow: 0 -6px 24px -12px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 6px; }
+.part-ph { height: 12px; width: 40%; border-radius: 4px; background: var(--tint); }
+.part-l { height: 5px; border-radius: 3px; background: #e5e1f0; } .w70 { width: 70%; } .w50 { width: 50%; } .w60 { width: 60%; }
+.part-bars { height: 42px; display: flex; align-items: flex-end; gap: 5px; padding: 0 2px; }
+.part-bars i { flex: 1; height: var(--h); border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--tint) 70%, #fff); animation: partGrow 1s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: bottom; }
+@keyframes partGrow { from { transform: scaleY(0); } }
+.part-page b { position: absolute; right: 8px; top: 8px; padding: 1px 5px; border-radius: 4px; background: #ff2a5f; color: #fff; font-size: 8.5px; font-weight: 800; }
+/* Make Vela yours */
+.part-look { gap: 14px; align-content: center; }
+.part-sw { display: flex; gap: 8px; }
+.part-sw i { width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: 0 6px 14px -6px var(--c); animation: partPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--k) * 70ms); }
+.part-sw i:first-child { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes partPop { from { transform: scale(0); } }
+.part-aa { display: flex; gap: 10px; font-size: 22px; color: var(--text); }
+.part-aa span { padding: 4px 10px; border-radius: 10px; background: var(--surface-2); font-family: var(--font-display); font-weight: 700; }
+.part-aa .r { font-family: 'Nunito', var(--font-body); } .part-aa .c { font-family: Georgia, serif; font-weight: 400; }
+/* Widgets */
+.part-phone { width: 150px; height: 132px; margin-top: 18px; padding: 10px; border-radius: 22px 22px 0 0; background: linear-gradient(160deg, #2a1f4e, #0e0b18); display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 34px; gap: 6px; }
+.part-w { padding: 5px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); color: #fff; text-align: left; display: flex; flex-direction: column; justify-content: center; }
+.part-w.big { grid-column: 1 / -1; background: linear-gradient(135deg, var(--tint), #6d28d9); }
+.part-w small { font-size: 8.5px; opacity: 0.8; } .part-w b { font: 800 12px var(--font-display); }
+.part-meter { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; } .part-meter i { display: block; width: 62%; height: 100%; background: #22c55e; }
+.part-app { width: 24px; height: 24px; border-radius: 8px; background: rgba(255, 255, 255, 0.16); justify-self: center; align-self: center; }
+@media (prefers-reduced-motion: reduce) { .part, .part *, .part i { animation: none !important; } }

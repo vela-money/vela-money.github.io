@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.4';
+const APP_VERSION = '4.90.5';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1633,12 +1633,14 @@ let rateStatus = 'offline';
 // The currency the app bar compares with the dollar: the display currency, or your first other one.
 const chipCurrency = () => (dcur() !== 'USD' ? dcur() : myCurrencies().find((c) => c !== 'USD') || null);
 
+// The rate at the top, short enough to fit: 332.8 · 3.67 · 0.385 (the full rate is in Settings).
+const chipRate = (r) => (r >= 100 ? (Math.round(r * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }) : r >= 1 ? r.toLocaleString('en-US', { maximumFractionDigits: 2 }) : Number(r.toPrecision(3)).toString());
 const setRateStatus = (status) => {
     rateStatus = status;
     const dot = $('connection-indicator');
     const text = $('current-rate-display');
     const c = chipCurrency();
-    if (text) text.textContent = status === 'syncing' ? 'Updating rates…' : (c ? `$1 = ${symbolFor(c).trim()}${/\s$/.test(symbolFor(c)) ? ' ' : ''}${rateFor(c) >= 100 ? (Math.round(rateFor(c) * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }) : formatRate(rateFor(c))}` : 'Exchange rates');
+    if (text) text.textContent = status === 'syncing' ? 'Updating rates…' : (c ? `$1 = ${symbolFor(c).trim()}${/\s$/.test(symbolFor(c)) ? ' ' : ''}${chipRate(rateFor(c))}` : 'Exchange rates');
     const shown = c && state.config.rateOverrides[c] > 0 ? 'manual' : status;
     if (dot) dot.dataset.status = shown;
     const chip = $('rate-chip');
@@ -2662,6 +2664,24 @@ const PREMIUM_STEPS = [
 let premiumStep = -1; // -1: the plan page; 0..n: the guide
 // Bank tracking and home screen widgets are in the Android app only, so the web guide leaves them out.
 const premiumSteps = () => PREMIUM_STEPS.filter((st) => isNative() || (st[5] !== 'bank' && !/^Widgets/.test(st[2])));
+// A small picture for each guide step, drawn in HTML (no image files): what that feature looks like.
+const pstepArt = (i, ic) => {
+    const step = premiumSteps()[i] || [];
+    return pstepArtFor(step[5] || (/^Widgets/.test(step[2] || '') ? 'widgets' : 'on'), ic);
+};
+const pstepArtFor = (kind, ic) => {
+    const cur = dcur();
+    const amt = (v) => escapeHtml(formatCompact(v, cur));
+    const art = {
+        on: `<div class="part part-on"><span class="part-glow"></span><span class="part-sail"><svg aria-hidden="true"><use href="#logo-sail"/></svg></span><span class="part-badge">PREMIUM</span>${'<i></i>'.repeat(8)}</div>`,
+        bank: `<div class="part part-bank"><div class="part-sms"><b>Commercial Bank</b><span>${amt(2500)} debited at Keells</span></div><span class="part-arrow">${icon('i-arrow-down', 'ic')}</span><div class="part-row"><span class="part-dot">K</span><span><b>Keells</b><small>Food · added by itself</small></span><em>−${amt(2500)}</em></div></div>`,
+        bot: `<div class="part part-bot"><div class="part-bub me">Where did my money go?</div><div class="part-bub ai">Most went on <b>Food: ${amt(12400)}</b>, 38% of this month.</div><div class="part-bub me short">kottu 1200</div></div>`,
+        pdf: `<div class="part part-pdf"><div class="part-page"><span class="part-ph"></span><span class="part-l w70"></span><span class="part-l w50"></span><div class="part-bars"><i style="--h:45%"></i><i style="--h:80%"></i><i style="--h:60%"></i><i style="--h:95%"></i><i style="--h:50%"></i></div><span class="part-l w60"></span><b>PDF</b></div></div>`,
+        look: `<div class="part part-look"><div class="part-sw">${['#8b5cf6', '#14b8a6', '#f97316', '#ec4899', '#3b82f6', '#22c55e'].map((c, k) => `<i style="--c:${c};--k:${k}"></i>`).join('')}</div><div class="part-aa"><span>Aa</span><span class="r">Aa</span><span class="c">Aa</span></div></div>`,
+        widgets: `<div class="part part-wid"><div class="part-phone"><div class="part-w big"><small>Balance</small><b>${amt(255219)}</b></div><div class="part-w"><small>Budget</small><span class="part-meter"><i></i></span></div><div class="part-w"><small>Bills</small><b>2</b></div>${'<span class="part-app"></span>'.repeat(4)}</div></div>`
+    };
+    return art[kind] || `<span class="pstep-icon">${icon(ic, 'ic')}</span>`;
+};
 const premiumStepsHtml = () => {
     const i = Math.max(0, Math.min(premiumStep, premiumSteps().length - 1));
     const [ic, tint, title, text, btn] = premiumSteps()[i];
@@ -2670,7 +2690,7 @@ const premiumStepsHtml = () => {
         <div class="pstep-top"><span class="pstep-count">Step ${i + 1} of ${premiumSteps().length}</span><button type="button" class="pstep-skip" data-premium-step="done">Skip</button></div>
         <div class="pstep-bar" aria-hidden="true">${premiumSteps().map((_, k) => `<i class="${k < i ? 'is-done' : k === i ? 'is-now' : ''}"></i>`).join('')}</div>
         <div class="pstep-card" aria-live="polite">
-            <span class="pstep-icon">${icon(ic, 'ic')}</span>
+            ${pstepArt(i, ic)}
             <h3 class="pstep-title">${escapeHtml(title)}</h3>
             <p class="pstep-text">${escapeHtml(text)}</p>
             ${btn ? `<button type="button" class="btn btn-secondary pstep-try" data-premium-try="${i}">${escapeHtml(btn)}</button>` : ''}
