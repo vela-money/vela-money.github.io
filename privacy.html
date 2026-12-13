@@ -154,7 +154,7 @@
     </div>
 </section>
 <div class="body">
-    <nav class="toc" aria-label="On this page"><b>On this page</b><a href="#who-is-responsible-for-your-data">Who is responsible for your data</a><a href="#what-vela-stores-and-why">What Vela stores, and why</a><a href="#your-consent">Your consent</a><a href="#bank-sms-tracking-optional-android">Bank SMS tracking (optional, Android)</a><a href="#bank-app-tracking-optional-android">Bank app tracking (optional, Android)</a><a href="#automatic-recording-optional-off-by-defa">Automatic recording (optional, off by default)</a><a href="#vela-ai-optional">Vela AI (optional)</a><a href="#data-stored-outside-sri-lanka">Data stored outside Sri Lanka</a><a href="#vela-premium">Vela Premium</a><a href="#other-services">Other services</a><a href="#how-long-data-is-kept">How long data is kept</a><a href="#rights">Your rights</a><a href="#security">Security</a><a href="#children">Children</a><a href="#changes-to-this-policy">Changes to this policy</a></nav>
+    <nav class="toc" aria-label="On this page"><b>On this page</b><a href="#who-is-responsible-for-your-data">Who is responsible for your data</a><a href="#what-vela-stores-and-why">What Vela stores, and why</a><a href="#your-consent">Your consent</a><a href="#bank-sms-tracking-optional-android">Bank SMS tracking (optional, Android)</a><a href="#bank-app-tracking-optional-android">Bank app tracking (optional, Android)</a><a href="#automatic-recording-optional-off-by-defa">Automatic recording (optional, off by default)</a><a href="#vela-ai-optional">Vela AI (optional)</a><a href="#data-stored-outside-sri-lanka">Data stored outside Sri Lanka</a><a href="#vela-premium">Vela Premium</a><a href="#other-services">Other services</a><a href="#how-long-data-is-kept">How long data is kept</a><a href="#rights">Your rights</a><a href="#security">How your data is kept safe</a><a href="#children">Children</a><a href="#changes-to-this-policy">Changes to this policy</a></nav>
     <div class="content">
         <section class="short rise"><p><strong>In short:</strong> Vela keeps your money records on your phone. If you create an account, they are also stored in your own private account on Vela's cloud servers (outside Sri Lanka) so you can use them on another device. Bank SMS and bank app notifications are read on your phone only and are never sent to Vela's servers or to any AI. Vela never asks for your bank password, PIN or one-time codes, has no ads or tracking, and never sells or shares your data.</p></section>
 <section class="sec rise" id="who-is-responsible-for-your-data">
@@ -256,8 +256,22 @@
 <p>If you can't do something in the app (for example you can't sign in), contact us as shown above (<a href="website/contact">Contact page</a>) and we'll answer within 21 working days.</p>
 </section>
 <section class="sec rise" id="security">
-<h2>Security</h2>
-<p>Data is sent over HTTPS. Each account can only read its own data. You can lock Vela with a PIN or fingerprint, and approve new devices that sign in to your account. Waiting bank detections are encrypted on the phone. If a data breach ever puts your data at risk, we will tell the Data Protection Authority and the affected users as the PDPA requires.</p>
+<h2>How your data is kept safe</h2>
+<p>What Vela does today to protect your money records:</p>
+<ul>
+<li><strong>Locked to you:</strong> every entry, setting, photo and payment record in your account can be read and changed only by you, signed in. People who are not signed in, and other Vela users, get no access to any of it (the database refuses them; this was checked on 14 December 2026).</li>
+<li><strong>Sent safely:</strong> everything between Vela and its servers goes over HTTPS (encrypted in transit). The cloud database encrypts the data it stores on its disks.</li>
+<li><strong>Passwords and codes:</strong> sign-in (password, email or phone code, or Google) is handled by Supabase Auth. Passwords are stored only as a one-way hash, never in a form anyone can read back, and Vela never sends your password anywhere else. Recovery codes are stored only as one-way hashes too.</li>
+<li><strong>New phones need your OK:</strong> you can turn on device approval, so a new phone or browser signing in to your account must be approved from a device you already use.</li>
+<li><strong>App lock:</strong> lock Vela with a PIN or fingerprint/face. The PIN is kept on your phone only as a strong one-way hash (PBKDF2-SHA256, 210,000 rounds), never as the PIN itself.</li>
+<li><strong>Hidden from screenshots:</strong> in the Android app, screenshots, screen recording, the recent-apps view and Circle to Search show Vela as a black screen, like bank apps (you can turn this off in Settings › Security).</li>
+<li><strong>Bank messages stay on your phone:</strong> bank SMS and bank app alerts are read on your phone. One-time codes (OTPs) and login messages are ignored. Raw bank messages are never sent to Vela AI or any other service. Detections waiting for you are encrypted with the Android Keystore and left out of phone backups.</li>
+<li><strong>Receipt photos are private:</strong> they are kept in a private folder of your account. To show one, Vela makes a link that works only for you and stops working after 10 minutes.</li>
+<li><strong>Payments:</strong> card details are typed only on PayHere's (or Google Play's) own secure page. Vela never sees or stores card numbers, and the price is set by Vela's server, not by the page you see.</li>
+<li><strong>No selling, no ads:</strong> Vela has no ads, no analytics and no tracking, and never sells or shares your data for marketing.</li>
+<li><strong>You stay in control:</strong> download a backup, delete entries, or delete your account and its data at any time from Settings.</li>
+</ul>
+<p>No system can promise to be perfectly secure. If a data breach ever puts your data at risk, we will tell the Data Protection Authority of Sri Lanka and the people affected, as the PDPA requires, and say what happened and what to do. To report a security problem, use the <a href="website/contact">contact page</a>.</p>
 </section>
 <section class="sec rise" id="children">
 <h2>Children</h2>
