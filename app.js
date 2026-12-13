@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.6';
+const APP_VERSION = '4.90.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -113,10 +113,25 @@ const syncDashUrl = () => {
     const q = new URLSearchParams(location.search);
     const hadU = q.has('u');
     q.delete('u');
-    if (location.pathname === want && !hadU) return;
+    const bareHash = /#$/.test(location.href) && !location.hash;
+    if (location.pathname === want && !hadU && !bareHash) return;
     const qs = q.toString();
     try { history.replaceState(history.state, '', want + (qs ? `?${qs}` : '') + location.hash); } catch (e) { /* ignore */ }
 };
+// A lone "#" at the end of the address (left by sign-in links, or a link with nothing to open) is taken away.
+const dropBareHash = () => {
+    if (isNative() || !history.replaceState || location.hash || !/#$/.test(location.href)) return;
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+};
+if (typeof window !== 'undefined') {
+    window.addEventListener('hashchange', dropBareHash);
+    window.addEventListener('popstate', () => setTimeout(dropBareHash, 0));
+    document.addEventListener('click', (e) => {
+        const a = e.target && e.target.closest && e.target.closest('a[href="#"]');
+        if (a) e.preventDefault();
+    }, true);
+    window.addEventListener('load', () => setTimeout(dropBareHash, 0));
+}
 const haptic = (style = 'LIGHT') => {
     const h = nativePlugin('Haptics');
     if (h) h.impact({ style }).catch(() => {});
@@ -14656,7 +14671,7 @@ const showMfaSheet = () => {
     $('mfa-setup').hidden = !enrol;
     if (enrol) {
         $('mfa-qr').src = g.qr; $('mfa-secret').textContent = g.secret;
-        $('mfa-open').href = g.uri || '#';
+        if (g.uri) $('mfa-open').href = g.uri; else $('mfa-open').removeAttribute('href');
         $('mfa-phone').hidden = !onPhone || !g.uri;
         $('mfa-qr').hidden = onPhone && !!g.uri;
         $('btn-mfa-showqr').hidden = !onPhone || !g.uri;
