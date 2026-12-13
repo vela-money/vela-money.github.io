@@ -7694,3 +7694,13 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 .cat-option-box > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(11px, 3.1vw, 13.5px); letter-spacing: -0.01em; padding: 0 4px; }
 .cat-option .cat-option-box > span:last-child { font-size: 12.5px !important; letter-spacing: -0.02em; padding: 0 2px; }
 .cat-option .cat-option-box > span.is-long { font-size: 10.5px !important; letter-spacing: -0.03em; }
+
+/* 4.89.7 — light mode: the round buttons at the top stay clear once the bar turns white (they were white on white) */
+@media (max-width: 959px) {
+    html[data-theme="light"] .appbar.is-scrolled .icon-btn.bordered, html[data-theme="light"] .appbar.is-scrolled .currency-chip {
+        background: #fff !important; border: 1px solid rgba(19, 18, 24, 0.08) !important; box-shadow: 0 4px 14px -8px rgba(30, 20, 60, 0.35) !important; color: var(--text) !important;
+    }
+    /* dark mode menu: the chosen tab keeps its glass; its icon and name are in your Vela colour, like light mode */
+    html:not([data-theme="light"]) .tabbar .tab.active { color: rgb(var(--primary-hi-rgb)) !important; }
+    html:not([data-theme="light"]) .tabbar .tab.active .ic { color: rgb(var(--primary-hi-rgb)) !important; }
+}

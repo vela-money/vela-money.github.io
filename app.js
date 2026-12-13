@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.89.6';
+const APP_VERSION = '4.89.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -13117,8 +13117,12 @@ const pdfColors = () => {
 };
 
 const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activityMonth.m }) => {
+    // The saving animation starts the moment you tap (loading the PDF maker can take a second or two).
+    const pdfStarted = Date.now();
+    closeSheet('modal-pdf');
+    fileCard.busy(`Making your ${pick.kind === 'year' ? String(pick.y) : monthName(pick.y, pick.m)} report`);
     let JsPDF;
-    try { JsPDF = await loadJsPdf(); } catch (err) { showToast('The PDF maker needs an internet connection the first time.', 'warning'); return; }
+    try { JsPDF = await loadJsPdf(); } catch (err) { fileCard.failed(); showToast('The PDF maker needs an internet connection the first time.', 'warning'); return; }
     const isYear = pick.kind === 'year';
     const Y = pick.y;
     const M = isYear ? 0 : pick.m;
@@ -13370,9 +13374,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
 
     const fileName = isYear ? `vela-report-${Y}.pdf` : `vela-report-${Y}-${pad2(M + 1)}.pdf`;
     try {
-        closeSheet('modal-pdf');
-        fileCard.busy(`Saving your ${title} report`);
-        const started = Date.now();
+        const started = pdfStarted;
         let where, share, open = null, savedName = fileName;
         if (isNative()) {
             const saved = await saveToPhone(fileName, doc.output('datauristring').split(',')[1], true, 'application/pdf', 'Report downloaded');
