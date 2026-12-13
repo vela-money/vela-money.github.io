@@ -44,7 +44,7 @@ const RULES = `You are Vela Help, the friendly helper on the Contact page of Vel
 About Vela (use only these facts; if something isn't covered, say you're not sure and suggest the contact form on this page):
 - Vela is a personal money tracker: income, expenses, transfers, several accounts and currencies, budgets, fixed bills, savings goals, debts, funds, trips, insights and reports.
 - It works on the web at vela-money.app/app and as an Android app. iPhone users can use the web app.
-- Free to use. Vela Premium (Rs. 200 a month or Rs. 1,990 a year) adds automatic bank recording, Vela AI, PDF reports and spreadsheet export, receipt photos, and more goals and funds. Sync and backup are free. There is no free trial. Payments are not switched on yet, so Premium is a demo for now and no money is taken.
+- Free to use. Vela Premium (Rs. 300 a month or Rs. 2,990 a year) adds automatic bank recording, Vela AI, PDF reports and spreadsheet export, receipt photos, and more goals and funds. Sync and backup are free. There is no free trial. Payments are not switched on yet, so Premium is a demo for now and no money is taken.
 - Bank tracking (Android, optional): reads bank SMS and bank app notifications on the phone only, to record transactions. Nothing from them is sent to Vela's servers or to any AI. It ignores one-time codes and never asks for bank passwords or PINs.
 - Accounts: sign in with email (a 6-digit code is sent) or Google. Data is kept on the phone and, with an account, synced to the user's private cloud account. Two-step verification and approving new devices are available in Settings.
 - Vela AI (in the app) answers questions about your own spending. It uses Google Gemini.

@@ -7,6 +7,17 @@
 <title>Vela Privacy Policy</title>
 <meta name="description" content="How Vela handles your money data, bank SMS and bank app notifications.">
 <link rel="canonical" href="https://vela-money.app/privacy">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vela">
+<meta property="og:title" content="Vela Privacy Policy">
+<meta property="og:description" content="How Vela handles your money data, bank SMS and bank app notifications.">
+<meta property="og:url" content="https://vela-money.app/privacy">
+<meta property="og:image" content="https://vela-money.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://vela-money.app/og-image.png">
+
 <meta name="theme-color" content="#f6f2fb">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
@@ -103,7 +114,9 @@
 <header class="nav">
     <div class="nav-pill">
         <a class="brand" href="./" aria-label="Vela website home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#4a4366" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela</a>
-        <a class="text" href="./">Home</a>
+        <a class="text" href="./#sort">How it works</a>
+        <a class="text" href="./#ai">Vela AI</a>
+        <a class="text" href="./#pricing">Pricing</a>
         <a class="text keep" href="privacy" aria-current="page">Privacy</a>
         <a class="text keep" href="website/contact">Contact</a>
         <a class="btn btn-main" href="app/?auth=signin">Sign in</a>
@@ -264,6 +277,13 @@
         var spy = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && links[e.target.id]) { document.querySelectorAll('.toc a.on').forEach(function (x) { x.classList.remove('on'); }); links[e.target.id].classList.add('on'); } }); }, { rootMargin: '-30% 0px -60% 0px' });
         document.querySelectorAll('.sec').forEach(function (s) { spy.observe(s); });
     }
+})();
+</script>
+<script>
+(function () {
+    var clean = function () { if (location.hash && !/access_token|code=|error=|token_hash/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); };
+    addEventListener('hashchange', function () { setTimeout(clean, 0); });
+    addEventListener('load', function () { setTimeout(clean, 900); });
 })();
 </script>
 </body>

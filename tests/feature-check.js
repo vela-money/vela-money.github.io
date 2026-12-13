@@ -1597,7 +1597,17 @@ export async function run() {
         }
         return true;
     });
-    s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now() };
+    await T('Premium cannot be started while payments are closed (no demo)', async () => {
+        g('needPremium')('Vela AI'); await wait(400);
+        const btn = document.querySelector('#premium-body [data-premium-start]');
+        if (!btn || !/Opening soon/.test(btn.textContent)) return 'no Opening soon button';
+        btn.click(); await wait(200);
+        const on = g('isPremium')();
+        g('closeSheet')('modal-premium'); await wait(300);
+        return !on || 'Premium turned on without paying';
+    });
+    // The rest runs as a Premium user (a test-only switch; real Premium comes from a payment).
+    s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
 
     await T('CSV export has every entry', async () => {
         const content = (await captureDownload(() => g('exportCsv')())).replace(/^﻿/, '');

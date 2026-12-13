@@ -21,6 +21,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Vela · Money</title>
     <meta name="description" content="Track spending, income, budgets, bills, savings goals and debts in USD and LKR.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Vela">
+    <meta property="og:title" content="Vela: every payment, in one place">
+    <meta property="og:description" content="Vela turns your payments into a clear month: what came in, what went out, and what's left.">
+    <meta property="og:url" content="https://vela-money.app/app/">
+    <meta property="og:image" content="https://vela-money.app/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://vela-money.app/og-image.png">
 
     <!-- Apply saved theme / lock / onboarding state before first paint -->
     <script>
@@ -79,9 +89,40 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.90.9">
+    <link rel="stylesheet" href="style.css?v=4.91.0">
 </head>
 <body data-view="dashboard">
+    <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
+    <section class="get-app" id="get-app" aria-labelledby="get-app-title" hidden>
+        <div class="get-app-in">
+            <div class="get-app-top">
+                <img class="get-app-icon" src="icon-512.png" alt="" width="96" height="96">
+                <div>
+                    <h1 id="get-app-title">Vela</h1>
+                    <p class="get-app-by">Zyton Labs · Finance</p>
+                    <p class="get-app-tags"><span>Free</span><span>No ads</span><span>Made in Sri Lanka</span></p>
+                </div>
+            </div>
+            <div class="get-app-shots" aria-hidden="true">
+                <div class="ga-shot"><small>Left this month</small><b>Rs. 86,400</b><i class="ga-bar"><i style="width:62%"></i></i><span class="ga-row"><em class="g"></em>Salary<b class="in">+150,000</b></span><span class="ga-row"><em class="o"></em>Keells<b>−2,500</b></span></div>
+                <div class="ga-shot sms"><small>Bank SMS</small><p>Rs. 2,500 debited at Keells</p><span class="ga-arrow">↓</span><p class="ok">Added to Food</p></div>
+                <div class="ga-shot ai"><small>Vela AI</small><p class="q">Where did my money go?</p><p class="a">Most went on Food: 38%.</p></div>
+            </div>
+            <ul class="get-app-list">
+                <li><svg class="ic" aria-hidden="true"><use href="#i-bank"/></svg><span><b>Reads your bank alerts</b>Bank SMS and bank app alerts become entries.</span></li>
+                <li><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span><b>Budgets, bills and goals</b>See what's left before you spend.</span></li>
+                <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Private</b>Bank messages stay on your phone.</span></li>
+            </ul>
+            <div class="get-app-actions">
+                <button type="button" class="get-app-play" id="get-app-play" aria-disabled="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5v17l15-8.5z" fill="currentColor"/></svg>
+                    <span><small>Coming soon to</small>Google Play</span>
+                </button>
+                <p class="get-app-ios" id="get-app-ios" hidden>On iPhone: open Vela in Safari, tap Share, then <b>Add to Home Screen</b>.</p>
+                <button type="button" class="get-app-web" id="get-app-web">Use Vela in the browser</button>
+            </div>
+        </div>
+    </section>
 
     <!-- ================= SPLASH ================= -->
     <div class="splash" id="splash" aria-label="Welcome to Vela (tap to enter)">
@@ -533,7 +574,7 @@
                         <div class="card list-card">
                             <button class="row-btn" type="button" data-action="open-premium">
                                 <span class="row-icon tint"><svg class="ic"><use href="#i-target"/></svg></span>
-                                <span class="row-label"><span>Vela Premium</span><span id="premium-desc">Rs. 200 a month. Try the demo, no money taken</span></span>
+                                <span class="row-label"><span>Vela Premium</span><span id="premium-desc">Rs. 300 a month. Opening soon</span></span>
                                 <svg class="ic chev"><use href="#i-chevron"/></svg>
                             </button>
                         </div>
@@ -2359,7 +2400,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.90.9"></script>
+    <script src="app.js?v=4.91.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

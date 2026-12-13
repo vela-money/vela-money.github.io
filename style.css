@@ -7878,3 +7878,51 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 /* the category bars line up in one column */
 .ai-viz-cats { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) auto; column-gap: 10px; row-gap: 10px; align-items: center; font-size: 12.5px; }
 .ai-viz-cats li { display: contents; }
+
+/* Premium is not on sale yet (4.91.0): the buy buttons look switched off */
+.premium-start[aria-disabled="true"], .prm-btn[aria-disabled="true"] { opacity: 0.55; filter: saturate(0.6); cursor: not-allowed; box-shadow: none; }
+/* Premium sheet: whatever is last (the guide's buttons, a note) clears the phone's gesture bar; the sticky price bar
+   already pads itself, so it keeps sitting flush at the bottom (4.91.0) */
+#modal-premium .sheet-body { padding-bottom: calc(var(--sp-5) + var(--safe-bottom, 0px)); }
+#modal-premium .sheet-body:has(> .premium-cta:last-child) { padding-bottom: 0; }
+
+/* Phone browser: "Get the app" screen before the web sign-in (4.91.0) */
+.get-app { position: fixed; inset: 0; z-index: 9000; overflow-y: auto; color: #fff; padding: calc(28px + var(--safe-top, 0px)) 20px calc(24px + var(--safe-bottom, 0px));
+    background: radial-gradient(90% 60% at 100% 0%, rgba(255, 42, 95, .28), transparent 60%), radial-gradient(90% 70% at 0% 100%, rgba(124, 58, 237, .4), transparent 60%), #0e0b18; }
+.get-app[hidden] { display: none; }
+.get-app-in { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; animation: gaIn .6s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes gaIn { from { opacity: 0; transform: translateY(14px); } }
+.get-app-top { display: flex; align-items: center; gap: 16px; }
+.get-app-icon { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 16px 34px -14px rgba(124, 58, 237, .8); }
+.get-app h1 { margin: 0; font: 800 2rem/1 var(--font-display); letter-spacing: -.03em; }
+.get-app-by { margin: 6px 0 0; color: #c4b5fd; font-weight: 600; font-size: .92rem; }
+.get-app-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.get-app-tags span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .1); font-size: .78rem; font-weight: 600; }
+.get-app-shots { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 4px 20px 8px; scrollbar-width: none; }
+.get-app-shots::-webkit-scrollbar { display: none; }
+.ga-shot { flex: 0 0 62%; scroll-snap-align: start; min-height: 170px; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px;
+    background: linear-gradient(150deg, #8b5cf6, #6d28d9 60%, #be185d); box-shadow: 0 18px 34px -22px rgba(0, 0, 0, .9); }
+.ga-shot small { font-size: .75rem; font-weight: 600; opacity: .85; }
+.ga-shot > b { font: 800 1.7rem/1 var(--font-display); letter-spacing: -.03em; }
+.ga-bar { display: block; height: 7px; border-radius: 9px; background: rgba(255, 255, 255, .25); overflow: hidden; } .ga-bar i { display: block; height: 100%; background: #fff; border-radius: 9px; }
+.ga-row { display: flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 600; } .ga-row b { margin-left: auto; } .ga-row b.in { color: #a7f3d0; }
+.ga-row em { width: 20px; height: 20px; border-radius: 50%; background: #0f9d63; } .ga-row em.o { background: #6cc04a; }
+.ga-shot.sms { background: #1b1730; border: 1px solid rgba(255, 255, 255, .08); } .ga-shot.ai { background: #1b1730; border: 1px solid rgba(255, 255, 255, .08); }
+.ga-shot p { margin: 0; font-size: .85rem; line-height: 1.35; padding: 9px 11px; border-radius: 14px; background: rgba(255, 255, 255, .08); }
+.ga-shot p.ok { background: rgba(15, 157, 99, .25); color: #a7f3d0; font-weight: 600; } .ga-arrow { align-self: center; color: #c4b5fd; }
+.ga-shot p.q { align-self: flex-end; background: #7c3aed; } .ga-shot p.a { align-self: flex-start; }
+.get-app-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.get-app-list li { display: flex; gap: 14px; align-items: flex-start; }
+.get-app-list .ic { flex: none; width: 40px; height: 40px; padding: 10px; border-radius: 13px; background: rgba(196, 181, 253, .14); color: #c4b5fd; }
+.get-app-list span { font-size: .9rem; color: rgba(255, 255, 255, .72); line-height: 1.4; } .get-app-list b { display: block; color: #fff; font-size: 1rem; margin-bottom: 2px; }
+.get-app-actions { display: grid; gap: 10px; margin-top: 4px; }
+.get-app-play { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 60px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .25); background: #000; color: #fff; font: 700 1.2rem var(--font-display); text-align: left; cursor: default; }
+.get-app-play svg { width: 26px; height: 26px; color: #34d399; }
+.get-app-play small { display: block; font: 600 .7rem var(--font-body); opacity: .75; letter-spacing: .02em; }
+.get-app-ios { margin: 0; text-align: center; font-size: .9rem; color: rgba(255, 255, 255, .8); }
+.get-app-web { min-height: 52px; border-radius: 16px; border: 0; background: rgba(255, 255, 255, .1); color: #fff; font: 600 1rem var(--font-body); cursor: pointer; }
+.get-app-web:active, .get-app-play:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .get-app-in { animation: none; } }
+.get-app-in { min-height: 100%; justify-content: center; }
+.get-app-shots { scroll-padding-inline: 20px; }
+.get-app-web { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; }

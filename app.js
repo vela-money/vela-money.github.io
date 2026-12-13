@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.9';
+const APP_VERSION = '4.91.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1059,8 +1059,8 @@ const normalizeState = (raw) => {
     }
     base.config.lastAccount = cfg.lastAccount ? String(cfg.lastAccount) : null;
     // Vela Premium demo (no payment): which plan and payment method were picked, and when it started.
-    if (cfg.premiumDemo && typeof cfg.premiumDemo === 'object' && Number.isFinite(Number(cfg.premiumDemo.since))) {
-        base.config.premiumDemo = { plan: cfg.premiumDemo.plan === 'year' ? 'year' : 'month', method: ['card', 'carrier', 'play', 'paypal'].includes(cfg.premiumDemo.method) ? cfg.premiumDemo.method : 'card', since: Number(cfg.premiumDemo.since) };
+    if ((PAYMENTS_OPEN || (cfg.premiumDemo && cfg.premiumDemo.test === true)) && cfg.premiumDemo && typeof cfg.premiumDemo === 'object' && Number.isFinite(Number(cfg.premiumDemo.since))) {
+        base.config.premiumDemo = { plan: cfg.premiumDemo.plan === 'year' ? 'year' : 'month', method: ['card', 'carrier', 'play', 'paypal'].includes(cfg.premiumDemo.method) ? cfg.premiumDemo.method : 'card', since: Number(cfg.premiumDemo.since), ...(cfg.premiumDemo.test === true ? { test: true } : {}) };
     }
     if (cfg.priceBook && typeof cfg.priceBook === 'object') {
         Object.keys(cfg.priceBook).forEach((cur) => {
@@ -2565,8 +2565,8 @@ const settleFx = (t) => {
    features), which takes the payment by card, mobile bill, Play balance or PayPal. Until then this shows how it will
    look and lets you try Premium as a demo. */
 const PREMIUM_PLANS = [
-    { id: 'month', name: 'Monthly', price: 200, per: 'a month', note: 'Cancel any time' },
-    { id: 'year', name: 'Yearly', price: 1990, per: 'a year', note: 'Rs. 166 a month', badge: 'Best value' }
+    { id: 'month', name: 'Monthly', price: 300, per: 'a month', note: 'Cancel any time' },
+    { id: 'year', name: 'Yearly', price: 2990, per: 'a year', note: 'Rs. 249 a month', badge: 'Best value' }
 ];
 // Real logos (from logos/) for each way Google Play takes the payment in Sri Lanka.
 const PREMIUM_METHODS = [
@@ -2604,10 +2604,17 @@ const PREMIUM_COMPARE = [
     ['Color, font, Home and app icon', 'Free for now', true]
 ];
 const premiumPick = { plan: 'year', method: 'card' };
+// Real payments (PayHere on the web, Google Play in the app) aren't switched on yet. Until they are, Premium can't be
+// started by anyone: there is no demo. (Tests switch it on with { test: true } to check the Premium features.)
+const PAYMENTS_OPEN = false;
 const premiumDemo = () => {
     const d = state.config.premiumDemo;
-    return d && d.since && Date.now() - d.since < 7 * 86400000 ? d : null;
+    if (!d) return null;
+    if (d.test) return d;
+    return PAYMENTS_OPEN && d.since && Date.now() - d.since < 7 * 86400000 ? d : null;
 };
+const SOON_NOTE = 'Premium can\'t be bought yet: payments open soon. Then you pay by card on the website, or with Google Play in the app, and Vela never sees your card. Until then, nothing is charged.';
+const premiumSoon = () => { haptic(); showToast('Premium opens soon. Payments aren\'t switched on yet, so nothing can be charged.', 'info'); };
 // Premium features (the "Free or Premium" table): free users see the Premium sheet with why it opened.
 const isPremium = () => !!premiumDemo();
 let premiumWhy = '';
@@ -2663,9 +2670,9 @@ const renderPremium = () => {
         <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}">
             <span class="premium-method-text"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.note)}</span></span>
             <span class="premium-logos">${m.logos.map(premiumLogo).join('')}</span></button>`).join('')}</div>
-        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Demo for now:</strong> payments are not switched on yet, so starting it unlocks everything for a short test and takes no money. When Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
-        <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Get Premium</button>
-        <p class="premium-cta-note">${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
+        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Opening soon:</strong> ${escapeHtml(SOON_NOTE)}</span></p>
+        <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start aria-disabled="true">Opening soon</button>
+        <p class="premium-cta-note">${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · not on sale yet</p></div>`;
 };
 // After Premium is turned on: a short guide, one step at a time, each with a button that opens that feature.
 const PREMIUM_STEPS = [
@@ -3018,6 +3025,7 @@ const premiumClick = (e) => {
     const method = e.target.closest('[data-premium-method]');
     if (plan) { premiumPick.plan = plan.dataset.premiumPlan; renderPremium(); return; }
     if (method) { premiumPick.method = method.dataset.premiumMethod; renderPremium(); return; }
+    if (e.target.closest('[data-premium-start]') && !PAYMENTS_OPEN) { premiumSoon(); return; }
     if (e.target.closest('[data-premium-start]')) {
         state.config.premiumDemo = { plan: premiumPick.plan, method: premiumPick.method, since: Date.now() };
         premiumStep = 0;
@@ -3055,7 +3063,7 @@ const updatePremiumDesc = () => {
     const el = $('premium-desc');
     if (!el) return;
     const d = premiumDemo();
-    el.textContent = d ? `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged` : 'Rs. 200 a month. Try the demo, no money taken';
+    el.textContent = d ? `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged` : 'Rs. 300 a month. Opening soon';
 };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#look-body')) lookClick(e); });
@@ -6696,9 +6704,9 @@ const renderPremiumPage = () => {
         </section>`
         : `<section class="dk-card dk-hl prm-status">
             <div class="dk-card-head"><span class="dk-ico">${icon('i-target')}</span><h3>Your money tracks itself</h3></div>
-            <div class="dk-big"><span class="prm-big">${escapeHtml(lkr(plan.price))}</span><span class="dk-tag">${escapeHtml(plan.per)} · demo for now, nothing charged</span></div>
+            <div class="dk-big"><span class="prm-big">${escapeHtml(lkr(plan.price))}</span><span class="dk-tag">${escapeHtml(plan.per)} · opening soon</span></div>
             <p class="prm-lead">Bank tracking, Vela AI, reports, sync and backup, receipt photos and more, all switched on.</p>
-            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="start">Get Premium</button><button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
+            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="start" aria-disabled="true">Opening soon</button><button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
         </section>`;
     const plans = `<div class="prm-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => {
         const on = p.id === plan.id;
@@ -6722,7 +6730,7 @@ const renderPremiumPage = () => {
         <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3>Free or Premium</h3></div>
         <table><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>
-        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Demo for now: payments are not switched on yet, so starting it unlocks everything for a short test and takes no money. When Vela is on Google Play, Google Play takes the payment and Vela never sees your card.</p>
+        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Opening soon: ${escapeHtml(SOON_NOTE)}</p>
     </section>`;
     box.innerHTML = `<div class="prm-top">${status}${plans}</div>${feats}${compare}`;
 };
@@ -6743,6 +6751,7 @@ document.addEventListener('click', (e) => {
     const a = t.dataset.prm;
     if (a === 'look') openLook();
     else if (a === 'guide') { premiumStep = 0; renderPremium(); openSheet('modal-premium'); }
+    else if (a === 'start' && !PAYMENTS_OPEN) premiumSoon();
     else if (a === 'start') {
         premiumPick.plan = prmPlan;
         state.config.premiumDemo = { plan: prmPlan, method: premiumPick.method, since: Date.now() };
@@ -11518,15 +11527,37 @@ const goToStep = (step) => {
 // account after signing in. Only the test preview on the developer's own computer (localhost) may open without one.
 const devPreview = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !isNative();
 const signedIn = () => !!(state.auth.user && !state.auth.isMock);
+// On a phone's browser, Vela shows its Android app first (Google Play soon); "Use Vela in the browser" is remembered.
+const GET_APP_KEY = 'VELA_USE_WEB';
+const showGetApp = () => {
+    const box = $('get-app');
+    if (!box || isNative() || !window.matchMedia('(max-width: 767px)').matches) return;
+    if (window.matchMedia('(display-mode: standalone)').matches) return;
+    try { if (localStorage.getItem(GET_APP_KEY) === '1') return; } catch (e) { return; }
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    $('get-app-ios').hidden = !ios;
+    $('get-app-play').hidden = ios;
+    box.hidden = false;
+};
+document.addEventListener('click', (e) => {
+    if (e.target.closest && e.target.closest('#get-app-web')) {
+        try { localStorage.setItem(GET_APP_KEY, '1'); } catch (err) { /* private mode: it shows again next time */ }
+        $('get-app').hidden = true;
+    } else if (e.target.closest && e.target.closest('#get-app-play')) {
+        haptic(); showToast('Vela is coming to Google Play soon. Use it in the browser until then.', 'info');
+    }
+});
 const showAuth = (step = 1) => {
     document.documentElement.classList.remove('needs-auth');
     $('auth-overlay-container').classList.add('active');
     applyLook();
     checkPhoneAuth();
+    showGetApp();
     goToStep(step);
 };
 
 const hideAuth = () => {
+    if ($('get-app')) $('get-app').hidden = true;
     document.documentElement.classList.remove('needs-auth');
     $('auth-overlay-container').classList.remove('active');
     applyLook();
@@ -11870,6 +11901,7 @@ const showAuthProblem = (message) => {
 };
 const clearAuthProblem = () => { if ($('auth-problem')) $('auth-problem').hidden = true; };
 const handleSession = async (session) => {
+    if ($('get-app')) $('get-app').hidden = true;
     if (!session || !session.user) return;
     const user = session.user;
     if (gatingUser === user.id) return;
@@ -12028,6 +12060,7 @@ const resetToSignedOut = () => {
 };
 
 const onAuthEvent = (event, session) => {
+    if (session && $('get-app')) $('get-app').hidden = true; // signed in: the "get the app" screen never covers what comes next
     if (event === 'INITIAL_SESSION') {
         if (session) handleSession(session);
         else if (!state.auth.isMock && state.auth.user) {
