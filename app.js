@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.95.0';
+const APP_VERSION = '4.95.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2925,8 +2925,7 @@ const checkPayReturn = async () => {
 const premiumAfterSignIn = async () => {
     if (!canSync()) return;
     await loadPaidPremium();
-    // Premium given for life: a thank-you email, once (the server checks the gift and sends it only once).
-    if (premiumForLife()) sendVelaMail('life');
+    // (Premium-for-life thank-you emails are sent personally by the owner, so the app doesn't send its own.)
     checkPayReturn();
     let plan = null;
     try { plan = sessionStorage.getItem(PAY_PLAN_KEY); sessionStorage.removeItem(PAY_PLAN_KEY); } catch (e) { plan = null; }
