@@ -7785,3 +7785,12 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
     #tab-activity .day-group > .card .tx, #tab-activity .day-group > .card .tx-list > li > .tx { border-radius: 0 !important; padding-left: 18px; padding-right: 18px; }
     #tab-activity .day-group > .card .tx-list { border-radius: inherit !important; overflow: hidden; }
 }
+/* 4.90.4 — light mode menu bar: the open tab is a white pill with its icon and name in your colour (not black) */
+@media (max-width: 959px) {
+    html[data-theme="light"] .tabbar .tab.active {
+        background: #fff !important; border: 1px solid rgba(var(--primary-rgb), 0.22) !important;
+        color: var(--primary-solid) !important; box-shadow: 0 6px 18px -10px rgba(var(--primary-rgb), 0.45) !important;
+    }
+    html[data-theme="light"] .tabbar .tab.active .ic { color: var(--primary-solid) !important; }
+    html[data-theme="light"] .tabbar.tabbar { background: rgba(244, 243, 249, 0.94) !important; }
+}
