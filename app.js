@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.0';
+const APP_VERSION = '4.91.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -800,6 +800,8 @@ const normalizeTx = (t, forcedType) => {
         ...(normalizeBankMeta(t.bank) ? { bank: normalizeBankMeta(t.bank) } : {}),
         ...(type === 'expense' && t.tripId ? { tripId: String(t.tripId).slice(0, 64) } : {}),
         ...(type === 'expense' && t.sectionId ? { sectionId: String(t.sectionId).slice(0, 64) } : {}),
+        // Part of it paid from the fund (the rest from money not in a fund); missing = all of it from the fund.
+        ...(type === 'expense' && t.sectionId && toNumber(t.sectionPart, 0) > 0 && toNumber(t.sectionPart, 0) < toNumber(t.amount, 0) ? { sectionPart: round2(toNumber(t.sectionPart, 0)) } : {}),
         // Dated before the account's balance was entered: already in that balance, so it doesn't change it again.
         ...(type !== 'transfer' && t.beforeBalance === true ? { beforeBalance: true } : {}),
         // Paid in another currency: what it was in that currency, the bank's charge used, and whether the account
@@ -5445,7 +5447,7 @@ const entryToMove = (t, i) => {
     Object.assign(t, { type: 'transfer', desc: 'Transfer', category: 'Transfer', accountId: from.id, toAccountId: to.id,
         toAmount: round2(convertAmount(t.amount, t.currency, to.currency)), toCurrency: to.currency,
         note: `From ${fromBank} to ${toBank} (bank messages)` });
-    delete t.sectionId; delete t.fixed; delete t.recurringId;
+    delete t.sectionId; delete t.sectionPart; delete t.fixed; delete t.recurringId;
     t.bank.sources = [...new Set((t.bank.sources || []).concat(i.sources || []))];
     t.bank.sourceIds = [...new Set((t.bank.sourceIds || [t.bank.smsId]).concat(i.sourceIds || [i.id]))];
     t.bank.kind = 'move';
@@ -7751,6 +7753,7 @@ const openAddTx = (type = 'expense', opts = {}) => {
     txParts = 0;
     txChargedTouched = false;
     txSectionId = null;
+    txSectionPart = null;
     txSectionTouched = false;
     resetTxCover();
     setTxType(type);
@@ -7826,6 +7829,7 @@ const openEditTx = (id) => {
     txBeforeTouched = true;
     txInBudget = typeof t.inBudget === 'boolean' ? t.inBudget : null;
     txSectionId = t.sectionId && secById(t.sectionId) ? t.sectionId : null;
+    txSectionPart = txSectionId && t.sectionPart > 0 ? t.sectionPart : null;
     txSectionTouched = true;
     resetTxCover();
     setTxType(t.type, t.category);
@@ -7895,14 +7899,24 @@ const submitTx = async () => {
     }
     if (!desc) return fieldError($('tx-desc'), txType === 'income' ? 'Add where the money came from, like "Salary".' : 'Add a short description, like "Groceries".');
     if (!isISODate(date)) return fieldError($('tx-date'), 'Pick a date.');
+    // Only part of it from the fund: the rest comes from money that isn't in a fund.
+    const partInput = $('tx-section-part');
+    const partTyped = partInput && !$('tx-section-part-row').hidden && partInput.value.trim() !== '' ? toNumber(partInput.value, NaN) : null;
+    if (partTyped !== null && !(partTyped > 0)) return fieldError(partInput, 'Enter how much comes from the fund, or leave it empty for all of it.');
+    if (partTyped !== null && partTyped > saveAmount + 0.004) return fieldError(partInput, "The fund's part can't be more than the whole payment.");
+    if (partTyped !== null) txSectionPart = partTyped < saveAmount - 0.004 ? round2(partTyped) : null;
+    else if (txCover !== 'split') txSectionPart = null;
     // Paid from a fund that hasn't got enough: ask where the rest comes from (once per entry).
     let coverNeed = 0;
     const coverFund = txType === 'expense' && txSectionId && !$('tx-section-field').hidden ? secById(txSectionId) : null;
     if (coverFund && date <= todayISO() && !txWaiting) {
         const prevT = id ? state.transactions.find((x) => x.id === id) : null;
-        const have = round2((sectionBalances()[coverFund.id] || 0) + (prevT && prevT.sectionId === coverFund.id && !isUpcoming(prevT) ? toDisplay(prevT.amount, prevT.currency) : 0));
-        coverNeed = round2(toDisplay(saveAmount, saveCurrency) - Math.max(0, have));
-        if (coverNeed > 0.004 && txCover === null) { showTxCover(coverFund, have, coverNeed, accountId); return false; }
+        const have = round2((sectionBalances()[coverFund.id] || 0) + (prevT && prevT.sectionId === coverFund.id && !isUpcoming(prevT) ? toDisplay(fundTake(prevT), prevT.currency) : 0));
+        const fromFund = txSectionPart > 0 ? txSectionPart : saveAmount;
+        coverNeed = round2(toDisplay(fromFund, saveCurrency) - Math.max(0, have));
+        if (coverNeed > 0.004 && txCover === null) { showTxCover(coverFund, have, coverNeed, accountId, saveCurrency); return false; }
+        // "Use what the fund has, the rest not from a fund": the fund's part is what it holds.
+        if (coverNeed > 0.004 && txCover === 'split') { txSectionPart = round2(convertAmount(Math.max(0, have), dcur(), saveCurrency)); coverNeed = 0; }
     }
 
     const prev = id ? state.transactions.find((t) => t.id === id) : null;
@@ -7975,7 +7989,8 @@ const submitTx = async () => {
         state.transactions.push(record);
         teachBillRef(record);
     }
-    if (coverNeed > 0.004 && txCover === 'none') delete record.sectionId;
+    if (record.type === 'expense' && record.sectionId && txSectionPart > 0 && txSectionPart < record.amount - 0.004) record.sectionPart = round2(txSectionPart); else delete record.sectionPart;
+    if (coverNeed > 0.004 && txCover === 'none') { delete record.sectionId; delete record.sectionPart; }
     if (coverNeed > 0.004 && txCover && secById(txCover) && record.sectionId) {
         state.config.sectionMoves = [...secMoves(), { id: generateId(), date, kind: 'move', incomeId: null, from: txCover, to: record.sectionId, amount: coverNeed, currency: dcur(), note: `To cover ${desc.slice(0, 80)}` }];
         const coverMsg = `${formatCurrency(coverNeed, dcur())} moved from ${secById(txCover).name} to ${secById(record.sectionId).name}`;
@@ -9785,7 +9800,7 @@ const fundPortions = () => {
         if (t.type !== 'expense' || !t.sectionId || !out[t.sectionId] || isUpcoming(t)) return;
         const fund = secById(t.sectionId);
         const k = fundAccs(fund).length && !fundAccs(fund).includes(t.accountId) ? keyOf(fund, null) : (t.accountId || '');
-        out[t.sectionId][k] = (out[t.sectionId][k] || 0) - toDisplay(t.amount, t.currency);
+        out[t.sectionId][k] = (out[t.sectionId][k] || 0) - toDisplay(fundTake(t), t.currency);
     });
     // Money added without a bank covers what a bank spent from the fund first, so no bank shows a minus while the
     // fund still has that money.
@@ -9837,7 +9852,7 @@ const sectionBalances = () => {
         if (m.from && bal[m.from] !== undefined) bal[m.from] -= v;
     });
     state.transactions.forEach((t) => {
-        if (t.type === 'expense' && t.sectionId && bal[t.sectionId] !== undefined && !isUpcoming(t)) bal[t.sectionId] -= toDisplay(t.amount, t.currency);
+        if (t.type === 'expense' && t.sectionId && bal[t.sectionId] !== undefined && !isUpcoming(t)) bal[t.sectionId] -= toDisplay(fundTake(t), t.currency);
     });
     Object.keys(bal).forEach((k) => { bal[k] = round2(bal[k]); });
     return bal;
@@ -9854,7 +9869,7 @@ const sectionMonth = (y, m) => {
         if (mv.to && out[mv.to]) out[mv.to].in += v;
         if (mv.from && out[mv.from]) out[mv.from].out += v;
     });
-    state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId && out[t.sectionId] && !isUpcoming(t) && inMonth(t, y, m)) out[t.sectionId].spent += toDisplay(t.amount, t.currency); });
+    state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId && out[t.sectionId] && !isUpcoming(t) && inMonth(t, y, m)) out[t.sectionId].spent += toDisplay(fundTake(t), t.currency); });
     return out;
 };
 const dividedIncomeIds = () => new Set([...secMoves().filter((m) => m.incomeId).map((m) => m.incomeId), ...(state.config.sectionSkipped || [])]);
@@ -9913,12 +9928,12 @@ const repairShortFunds = (onlyId = null) => {
             if (m.from === x.id) ev.push({ d: m.date, k: 1, v: -toDisplay(m.amount, m.currency) });
         });
         state.transactions.forEach((t) => {
-            if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) ev.push({ d: t.date, k: 2, v: -toDisplay(t.amount, t.currency), t });
+            if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) ev.push({ d: t.date, k: 2, v: -toDisplay(fundTake(t), t.currency), t });
         });
         ev.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.k - b.k));
         let run = 0;
         ev.forEach((e) => {
-            if (e.t && run + e.v < -0.004) { delete e.t.sectionId; queueSync('transaction', e.t.id, 'upsert', false); n++; return; }
+            if (e.t && run + e.v < -0.004) { delete e.t.sectionId; delete e.t.sectionPart; queueSync('transaction', e.t.id, 'upsert', false); n++; return; }
             run += e.v;
         });
     });
@@ -9927,7 +9942,7 @@ const repairShortFunds = (onlyId = null) => {
 // Start the funds again. Expenses and account balances never change: only what the funds hold.
 const resetFunds = (how) => {
     let n = 0;
-    state.transactions.forEach((t) => { if (t.sectionId) { delete t.sectionId; queueSync('transaction', t.id, 'upsert', false); n++; } });
+    state.transactions.forEach((t) => { if (t.sectionId) { delete t.sectionId; delete t.sectionPart; queueSync('transaction', t.id, 'upsert', false); n++; } });
     state.config.sectionMoves = [];
     state.config.sectionSkipped = [];
     // From now on: incomes before today are not offered for allocation again.
@@ -10220,11 +10235,25 @@ const openFundCheck = () => {
                 const left = round2(toDisplay(t.amount, t.currency) - (allocated[t.id] || 0));
                 if (left > 0.004) items.push({ t, v: left, what: allocated[t.id] ? 'Part not divided into funds' : 'Income not divided into funds' });
             } else if (t.type === 'expense' && !t.sectionId) items.push({ t, v: -toDisplay(t.amount, t.currency), what: 'Not paid from a fund' });
+            else if (t.type === 'expense' && t.sectionPart > 0) items.push({ t, v: -toDisplay(round2(t.amount - fundTake(t)), t.currency), what: `${formatCurrency(t.sectionPart, t.currency)} from ${(secById(t.sectionId) || {}).name || 'a fund'}` });
         });
-        items.sort((a, b) => (a.t.date < b.t.date ? 1 : a.t.date > b.t.date ? -1 : 0));
+        // Oldest first, to show what was left "not in a fund" after each entry; then newest first on screen.
+        items.sort((a, b) => (a.t.date < b.t.date ? -1 : a.t.date > b.t.date ? 1 : (a.t.createdAt || 0) - (b.t.createdAt || 0)));
+        const sumIn = round2(items.filter((x) => x.v > 0).reduce((a, x) => a + x.v, 0));
+        const sumOut = round2(items.filter((x) => x.v < 0).reduce((a, x) => a - x.v, 0));
+        const start = round2(free - sumIn + sumOut); // the starting balance and anything older that never went into a fund
+        let run = start;
+        items.forEach((x) => { run = round2(run + x.v); x.after = run; });
+        items.reverse();
         html += `<div class="section-head"><h2>Not in a fund</h2></div>
-            <p class="field-hint">Money that came in or went out of ${escapeHtml(viewing.name)} without a fund. Tap an entry to open it.</p>`;
-        html += items.length ? `<ul class="sec-history">${items.slice(0, 60).map(({ t, v, what }) => line(`${t.type === 'transfer' ? `<span class="row-icon tint">${icon('i-swap')}</span>` : entryBadge(t.desc, t.category, t.type)}<span class="sec-h-main"><span>${escapeHtml(t.desc || what)}</span><span>${escapeHtml(shortDate(t.date))} · ${escapeHtml(what)}</span></span>`, money(v, v < 0 ? 'text-expense' : 'text-income'), `data-edit-tx="${escapeHtml(t.id)}"`)).join('')}</ul>`
+            <p class="field-hint">Money in ${escapeHtml(viewing.name)} that isn't set aside in any fund: what came in without being divided, and what was paid without a fund. Tap an entry to open it, and pick a fund there to pay all or part of it from that fund.</p>
+            <div class="fund-check fund-free-sum">
+                <div class="fund-check-row"><span>Starting balance and older money</span>${money(start, start < 0 ? 'text-expense' : '')}</div>
+                <div class="fund-check-row"><span>Came in, not put in a fund</span>${money(sumIn, 'text-income')}</div>
+                <div class="fund-check-row"><span>Paid, not from a fund</span>${money(-sumOut, sumOut > 0 ? 'text-expense' : '')}</div>
+                <div class="fund-check-row is-total"><span>Not in a fund now</span>${money(free, free < 0 ? 'text-expense' : '')}</div>
+            </div>`;
+        html += items.length ? `<ul class="sec-history">${items.slice(0, 60).map(({ t, v, what, after }) => line(`${t.type === 'transfer' ? `<span class="row-icon tint">${icon('i-swap')}</span>` : entryBadge(t.desc, t.category, t.type)}<span class="sec-h-main"><span>${escapeHtml(t.desc || what)}</span><span>${escapeHtml(shortDate(t.date))} · ${escapeHtml(what)}</span></span>`, `<span class="fund-free-amt">${money(v, v < 0 ? 'text-expense' : 'text-income')}<small>Left ${escapeHtml(formatCurrency(after, cur))}</small></span>`, `data-edit-tx="${escapeHtml(t.id)}"`)).join('')}</ul>`
             : '<p class="field-hint">Every entry of this account went through a fund.</p>';
     } else {
         html += '<p class="field-hint">Each account: what its funds hold and what is not in a fund. Switch account at the top to see one in detail.</p>';
@@ -10382,7 +10411,7 @@ const txDetailRows = (t) => {
     else { const a = state.accounts.find((x) => x.id === t.accountId); if (a) add(t.type === 'income' ? 'Into account' : 'From account', a.name); }
     if (t.type !== 'transfer') add('Category', catById(t.category, t.type).name);
     const sec = t.sectionId ? secById(t.sectionId) : null;
-    if (sec) add('Fund', sec.name);
+    if (sec) add('Fund', t.sectionPart ? `${sec.name}: ${formatCurrency(t.sectionPart, t.currency)} (the rest, ${formatCurrency(round2(t.amount - t.sectionPart), t.currency)}, not from a fund)` : sec.name);
     const bill = t.recurringId ? state.recurring.find((x) => x.id === t.recurringId) : null;
     if (bill) add('Fixed payment', bill.name);
     const ref = t.billRef || (bill && bill.ref);
@@ -10637,7 +10666,7 @@ const renderSectionView = () => {
                 : `Allocated from ${inc ? inc.desc : 'income'}`;
         items.push({ date: m.date, label, v: (m.to === x.id ? 1 : -1) * toDisplay(m.amount, m.currency), incomeId: m.kind === 'income' || m.kind === 'fill' ? m.incomeId : null, ic: m.kind === 'move' ? 'i-swap' : m.kind === 'fill' ? 'i-check' : m.kind === 'add' ? 'i-plus' : m.kind === 'out' ? 'i-arrow-up' : 'i-arrow-down' });
     });
-    state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) items.push({ date: t.date, label: t.desc, v: -toDisplay(t.amount, t.currency), tx: t.id, badge: entryBadge(t.desc, t.category, 'expense') }); });
+    state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) items.push({ date: t.date, label: t.sectionPart ? `${t.desc} (part)` : t.desc, v: -toDisplay(fundTake(t), t.currency), tx: t.id, badge: entryBadge(t.desc, t.category, 'expense') }); });
     items.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     const seenIncome = new Set();
     $('section-view-body').innerHTML = `
@@ -10645,7 +10674,7 @@ const renderSectionView = () => {
         ${(() => {
         let added = 0; let out = 0; let spent = 0;
         secMoves().forEach((m) => { const v = toDisplay(m.amount, m.currency); if (m.to === x.id) added += v; if (m.from === x.id) out += v; });
-        state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) spent += toDisplay(t.amount, t.currency); });
+        state.transactions.forEach((t) => { if (t.type === 'expense' && t.sectionId === x.id && !isUpcoming(t)) spent += toDisplay(fundTake(t), t.currency); });
         const tgt = x.target ? toDisplay(x.target, x.currency) : 0;
         return `<div class="fund-stats"><span><small>Added</small><strong class="text-income">${escapeHtml(formatCurrency(added, cur))}</strong></span><span><small>Taken out</small><strong>${escapeHtml(formatCurrency(out, cur))}</strong></span><span><small>Spent</small><strong class="text-expense">${escapeHtml(formatCurrency(spent, cur))}</strong></span></div>`
             + (tgt ? `<div class="fund-target"><div class="fund-target-row"><span>Target ${escapeHtml(formatCurrency(tgt, cur))}</span><span>${Math.min(100, Math.max(0, Math.round((bal / tgt) * 100)))}%</span></div>${meterHtml(Math.max(0, (bal / tgt) * 100), null, `${x.name} target`)}<span class="fund-target-left">${bal >= tgt ? 'Target reached' : `${escapeHtml(formatCurrency(tgt - Math.max(0, bal), cur))} still to go`}</span></div>` : '');
@@ -10877,17 +10906,21 @@ const renderSectionsInsights = (list) => {
 };
 
 /* ---- The entry form: which section an expense comes out of ---- */
+// How much of an expense came out of its fund, in the entry's currency: all of it, or the part you set.
+const fundTake = (t) => (!t || !t.sectionId ? 0 : t.sectionPart > 0 && t.sectionPart < t.amount ? t.sectionPart : t.amount);
+let txSectionPart = null; // the part paid from the fund in the form (null = all of it)
 let txSectionId = null;
 let txSectionTouched = false;
-let txCover = null; // null = not asked yet; a fund id, 'below' (let it go under zero) or 'none' (not from a fund)
+let txCover = null; // null = not asked yet; a fund id, 'below' (let it go under zero), 'split' (what it has, the rest not from a fund) or 'none' (not from a fund)
 const resetTxCover = () => { txCover = null; if ($('tx-fund-cover')) $('tx-fund-cover').hidden = true; };
 // The chosen fund hasn't got enough: say how much is missing and offer the funds that can cover it.
-const showTxCover = (fund, have, need, accountId) => {
+const showTxCover = (fund, have, need, accountId, payCur = dcur()) => {
     const cur = dcur();
     const bal = sectionBalances();
     const others = fundsFor(accountId).filter((x) => x.id !== fund.id && (bal[x.id] || 0) > 0.004).sort((a, b) => (bal[b.id] || 0) - (bal[a.id] || 0));
     $('tx-fund-cover').innerHTML = `<p class="cover-msg">${icon('i-alert', 'ic ic-sm')}<span><strong>${escapeHtml(fund.name)}</strong> has ${escapeHtml(formatCurrency(Math.max(0, have), cur))}. This needs <strong>${escapeHtml(formatCurrency(need, cur))}</strong> more. Take it from:</span></p>
         <div class="cover-list">${others.map((x) => { const b = bal[x.id] || 0; const ok = b + 0.004 >= need; return `<button type="button" class="cover-opt" data-tx-cover="${escapeHtml(x.id)}" ${ok ? '' : 'disabled'}>${secBadge(x, ' is-mini')}<span><span>${escapeHtml(x.name)}</span><span>${escapeHtml(formatCurrency(b, cur))}${ok ? '' : ' · not enough'}</span></span>${icon('i-chevron', 'ic ic-sm')}</button>`; }).join('')}
+        ${have > 0.004 ? `<button type="button" class="cover-opt" data-tx-cover="split"><span class="row-icon tint">${icon('i-swap')}</span><span><span>Use the ${escapeHtml(formatCurrency(have, cur))} in ${escapeHtml(fund.name)}</span><span>The other ${escapeHtml(formatCurrency(need, cur))} comes from money not in a fund</span></span>${icon('i-chevron', 'ic ic-sm')}</button>` : ''}
         <button type="button" class="cover-opt" data-tx-cover="none"><span class="row-icon tint">${icon('i-wallet')}</span><span><span>Not from a fund</span><span>Pay it from money that isn't in any fund</span></span>${icon('i-chevron', 'ic ic-sm')}</button>
         <button type="button" class="cover-opt" data-tx-cover="below"><span class="row-icon tint">${icon('i-alert')}</span><span><span>Let ${escapeHtml(fund.name)} go below zero</span><span>The next income fills it first</span></span>${icon('i-chevron', 'ic ic-sm')}</button></div>`;
     $('tx-fund-cover').hidden = false;
@@ -10906,8 +10939,30 @@ const renderTxSections = () => {
     const cur = dcur();
     $('tx-section-picker').innerHTML = list.map((x) => `<button type="button" class="sec-pick" data-tx-section="${escapeHtml(x.id)}" aria-pressed="${txSectionId === x.id}">${secBadge(x, ' is-mini')}<span><span>${escapeHtml(x.name)}</span><span class="${bal[x.id] < 0 ? 'text-expense' : ''}">${escapeHtml(formatCompact(bal[x.id] || 0, cur))}</span></span></button>`).join('')
         + `<button type="button" class="sec-pick is-none" data-tx-section="" aria-pressed="${!txSectionId}"><span><span>Unallocated</span></span></button>`;
+    const row = $('tx-section-part-row');
+    if (row) {
+        row.hidden = !txSectionId;
+        const inp = $('tx-section-part');
+        if (document.activeElement !== inp) inp.value = txSectionPart > 0 ? String(txSectionPart) : '';
+        updateSectionPartHint();
+    }
 };
-const pickTxSection = (id) => { txSectionId = id || null; txSectionTouched = true; resetTxCover(); renderTxSections(); haptic(); };
+// "From this fund": empty = all of it; a smaller amount = that much from the fund, the rest from money not in a fund.
+const updateSectionPartHint = () => {
+    const hint = $('tx-section-part-hint');
+    if (!hint) return;
+    const total = toNumber($('tx-amount').value, 0);
+    const part = toNumber($('tx-section-part').value, 0);
+    const cur = $('tx-currency') ? $('tx-currency').value || dcur() : dcur();
+    const fund = txSectionId ? secById(txSectionId) : null;
+    hint.textContent = !fund ? '' : part > 0 && total > 0 && part < total
+        ? `${formatCurrency(part, cur)} from ${fund.name}, ${formatCurrency(round2(total - part), cur)} from money not in a fund.`
+        : `Leave empty to pay all of it from ${fund.name}. Type less to pay only part from it; the rest comes from money not in a fund.`;
+};
+const pickTxSection = (id) => { txSectionId = id || null; if (!txSectionId) txSectionPart = null; txSectionTouched = true; resetTxCover(); renderTxSections(); haptic(); };
+document.addEventListener('input', (e) => {
+    if (e.target && (e.target.id === 'tx-section-part' || e.target.id === 'tx-amount')) { resetTxCover(); updateSectionPartHint(); }
+});
 const syncTxSectionToCategory = () => {
     if (txSectionTouched || $('tx-id').value) return;
     const cat = (document.querySelector('input[name="tx-category"]:checked') || {}).value;

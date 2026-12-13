@@ -7926,3 +7926,13 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 .get-app-in { min-height: 100%; justify-content: center; }
 .get-app-shots { scroll-padding-inline: 20px; }
 .get-app-web { display: flex; align-items: center; justify-content: center; text-align: center; width: 100%; }
+
+/* Not in a fund: a short sum, and what was left after each entry; paying part of an entry from a fund (4.91.1) */
+.fund-free-sum { margin-top: 4px; }
+.fund-free-sum .is-total { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; font-weight: 700; }
+.fund-free-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: auto; text-align: right; }
+.fund-free-amt small { font-size: 0.74rem; color: var(--text-3, var(--text-2)); font-weight: 500; white-space: nowrap; }
+.sec-part { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+.sec-part label { font-weight: 600; font-size: 0.92rem; }
+.sec-part input { min-width: 0; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 600 1rem var(--font-body); text-align: right; }
+.sec-part .field-hint { grid-column: 1 / -1; margin: 0; }

@@ -2386,6 +2386,49 @@ export async function run() {
             || `5000 -> ${b1}, +2000 (tapped twice) -> ${b2}, -1500 -> ${b3}, take out 9000 refused ${tooMuch !== true} (${outMsg}), over free refused ${overFree !== true}, now ${b4}, history ${history}, note ${noted}, hold menu ${menu} (tile ${!!tile})`;
     });
 
+    await T('Part from a fund: Rs. 7,000 paid, Rs. 400 from Bills, Rs. 6,600 not from a fund; "use what the fund has" pays the rest outside the fund', async () => {
+        const st = s();
+        st.accounts.push({ id: 'acc-pf', name: 'Part Fund Bank', kind: 'bank', currency: 'LKR', opening: 10000, createdAt: 0 });
+        const keep = { sections: st.config.sections, sectionMoves: st.config.sectionMoves };
+        st.config.sections = [{ id: 'pfb', name: 'Bills', mode: 'manual', value: 0, currency: 'LKR', color: 'violet', icon: 'c-Utilities', accountId: 'acc-pf' }];
+        st.config.sectionMoves = [{ id: 'pfm1', date: today, kind: 'add', incomeId: null, from: null, to: 'pfb', amount: 1000, currency: 'LKR', note: '' }];
+        g('saveState')();
+        const fill = async (amount, desc, part) => {
+            g('openAddTx')('expense'); await wait(250);
+            $('tx-amount').value = String(amount); g('fillCurrencySelect')($('tx-currency'), 'LKR');
+            $('tx-desc').value = desc; $('tx-date').value = today; $('tx-account').value = 'acc-pf';
+            $('tx-account').dispatchEvent(new Event('change')); await wait(150);
+            g('pickTxSection')('pfb'); await wait(100);
+            if (part !== undefined) $('tx-section-part').value = String(part);
+        };
+        await fill(7000, 'Claude part test', 400);
+        const rowShown = !$('tx-section-part-row').hidden;
+        await g('submitTx')(); await wait(400);
+        const t1 = find('Claude part test');
+        const fund1 = g('sectionBalances')().pfb;
+        // 2,000 more from Bills, which now has 600: the cover question offers "use the 600, the rest not from a fund".
+        await fill(2000, 'Split cover test');
+        const asked = await g('submitTx')(); await wait(300);
+        const splitBtn = document.querySelector('[data-tx-cover="split"]');
+        if (splitBtn) splitBtn.click();
+        await wait(500);
+        const t2 = find('Split cover test');
+        const fund2 = g('sectionBalances')().pfb;
+        g('setViewAccount')('acc-pf');
+        g('openFundCheck')(); await wait(400);
+        const body = $('fund-check-body').textContent;
+        const detail = /Not in a fund now/.test(body) && /from Bills/.test(body) && /Left /.test(body);
+        await close('modal-fund-check');
+        // Not in a fund = 10,000 - 7,000 - 2,000 - what Bills holds (0) = 1,000.
+        const free = Math.round(g('accountBalance')(st.accounts.find((a) => a.id === 'acc-pf')) - g('accountFundsTotal')('acc-pf'));
+        g('setViewAccount')('acc-cash');
+        st.transactions = st.transactions.filter((t) => !['Claude part test', 'Split cover test'].includes(t.desc));
+        st.accounts = st.accounts.filter((a) => a.id !== 'acc-pf');
+        Object.assign(st.config, keep); g('saveState')();
+        return (rowShown && t1 && t1.sectionPart === 400 && fund1 === 600 && asked === false && !!splitBtn && t2 && t2.sectionPart === 600 && fund2 === 0 && detail && free === 1000)
+            || `row ${rowShown}, part ${t1 && t1.sectionPart}, fund ${fund1} (600), asked ${asked}, split button ${!!splitBtn}, part2 ${t2 && t2.sectionPart} (600), fund ${fund2} (0), details ${detail}, free ${free} (1000)`;
+    });
+
     await T('Allocate a salary: 50% leaves half unallocated; custom amount; 100%', async () => {
         const st = s();
         st.accounts.push({ id: 'acc-al', name: 'Alloc Bank', kind: 'bank', currency: 'LKR', opening: 0, createdAt: 0 });
