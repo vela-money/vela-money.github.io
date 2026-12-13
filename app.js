@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.89.9';
+const APP_VERSION = '4.90.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -12913,6 +12913,10 @@ const saveFile = async (fileName, content, mime, isBase64 = false) => {
     } else {
         blob = new Blob([content], { type: mime });
     }
+    // On the web too: the saving card, then "Downloaded" (with Share where the browser can share files).
+    const kindW = (fileName.split('.').pop() || 'FILE').toUpperCase();
+    fileCard.busy(`Saving ${kindW === 'CSV' ? 'your spreadsheet' : kindW === 'JSON' ? 'your backup' : 'your file'}`, kindW);
+    const startedW = Date.now();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -12920,7 +12924,15 @@ const saveFile = async (fileName, content, mime, isBase64 = false) => {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const fileW = typeof File === 'function' ? new File([blob], fileName, { type: mime }) : null;
+    const canShare = !!(fileW && navigator.canShare && navigator.canShare({ files: [fileW] }));
+    await wait(Math.max(0, 1100 - (Date.now() - startedW)));
+    fileCard.done({
+        title: kindW === 'CSV' ? 'Spreadsheet downloaded' : kindW === 'JSON' ? 'Backup downloaded' : 'File downloaded',
+        name: fileName, where: 'Saved in your Downloads folder',
+        share: canShare ? async () => { try { await navigator.share({ files: [fileW], title: fileName }); } catch (e) { /* closed */ } } : null
+    });
 };
 
 const shareCancelled = (err) => /cancel/i.test(String(err && err.message));
