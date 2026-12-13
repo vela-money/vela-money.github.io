@@ -1,0 +1,9 @@
+# Only the website and web app are served on Vercel; the rest is source for the phone app and tools.
+mobile/
+supabase/
+tests/
+scripts/
+store/
+logos-check/
+*.apk
+*.aab
