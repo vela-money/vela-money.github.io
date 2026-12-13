@@ -3681,6 +3681,14 @@ html.native body::-webkit-scrollbar { display: none; width: 0; height: 0; }
     html, body { scrollbar-width: none; }
     html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
 }
+/* The same for every part that scrolls by itself (the sign-in and welcome screens, sheets, lists): a grey bar showed
+   down the side of the welcome screen on phones. */
+html.native *, html.native *::before { scrollbar-width: none; }
+html.native *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+@media (hover: none) and (pointer: coarse) {
+    * { scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
 /* Locked or signed out: the page behind can't be scrolled. */
 html.is-locked,
 html.is-locked body,
@@ -8127,3 +8135,19 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 @keyframes tourInC { from { opacity: 0.4; } }
 .tour-actions { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { .tour-card.is-in { animation: none; } .tour-bar i, .tour-spot { transition: none; } }
+
+/* "Premium" tags on Premium features; gone once Premium is on */
+.prm-tag { white-space: nowrap; }
+body.is-premium .prm-tag { display: none; }
+.dk-ai .prm-tag { color: #fff; background: rgba(255, 255, 255, 0.18); }
+.receipt-add .prm-tag { margin-left: auto; }
+
+/* Sign-in and welcome screens: what scrolls up stops under the phone's status bar (it showed through the clock and
+   battery icons before). A strip the colour of the page sits over the status bar. */
+.auth.active::before, html.needs-auth .auth::before {
+    content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); z-index: 2; pointer-events: none; background: var(--bg);
+}
+
+/* Settings > Legal */
+#legal-group .legal-note { margin: 10px 4px 0; font-size: var(--fs-xs); line-height: 1.55; color: var(--text-3); }
+#legal-group a.row-btn { color: inherit; text-decoration: none; }

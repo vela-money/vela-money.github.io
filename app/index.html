@@ -89,7 +89,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.93.0">
+    <link rel="stylesheet" href="style.css?v=4.94.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -741,7 +741,7 @@
                             <div class="bank-options" id="bank-options">
                                 <div class="setting" id="sms-auto-row">
                                     <div class="setting-row">
-                                        <div class="setting-text"><span class="setting-title">Add clear ones automatically</span><span class="setting-desc">Off: Vela asks before every bank transaction. On: a clear payment, money in or ATM withdrawal is added the moment the SMS or bank app alert arrives, even while Vela is closed, and Vela tells you with a notification. Anything unclear still asks.</span></div>
+                                        <div class="setting-text"><span class="setting-title">Add clear ones automatically <span class="look-pro prm-tag">Premium</span></span><span class="setting-desc">Off: Vela asks before every bank transaction. On: a clear payment, money in or ATM withdrawal is added the moment the SMS or bank app alert arrives, even while Vela is closed, and Vela tells you with a notification. Anything unclear still asks.</span></div>
                                         <button class="switch" type="button" role="switch" aria-checked="false" id="switch-sms-auto" aria-label="Add confident bank transactions automatically"></button>
                                     </div>
                                 </div>
@@ -768,12 +768,12 @@
                         <div class="card list-card">
                             <button class="row-btn" type="button" id="btn-report-pdf">
                                 <span class="row-icon tint"><svg class="ic"><use href="#i-file"/></svg></span>
-                                <span class="row-label"><span>Report (PDF)</span><span id="report-month-desc">A month or a whole year, in your Vela color</span></span>
+                                <span class="row-label"><span>Report (PDF) <span class="look-pro prm-tag">Premium</span></span><span id="report-month-desc">A month or a whole year, in your Vela color</span></span>
                                 <svg class="ic chev"><use href="#i-chevron"/></svg>
                             </button>
                             <button class="row-btn" type="button" id="btn-export-csv">
                                 <span class="row-icon tint"><svg class="ic"><use href="#i-download"/></svg></span>
-                                <span class="row-label"><span>Export to spreadsheet (CSV)</span><span>Every expense and income entry</span></span>
+                                <span class="row-label"><span>Export to spreadsheet (CSV) <span class="look-pro prm-tag">Premium</span></span><span>Every expense and income entry</span></span>
                                 <svg class="ic chev"><use href="#i-chevron"/></svg>
                             </button>
                         </div>
@@ -845,8 +845,29 @@
                         </div>
                     </div>
 
+                    <div class="settings-group" id="legal-group">
+                        <h2 class="section-label">Legal</h2>
+                        <div class="card list-card">
+                            <a class="row-btn" href="https://vela-money.app/privacy" target="_blank" rel="noopener">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-lock"/></svg></span>
+                                <span class="row-label"><span>Privacy policy</span><span>What Vela keeps, why, and how it is kept safe</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </a>
+                            <a class="row-btn" href="https://vela-money.app/terms" target="_blank" rel="noopener">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-file"/></svg></span>
+                                <span class="row-label"><span>Terms and conditions</span><span>The rules for using Vela and Vela Premium</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </a>
+                            <a class="row-btn" href="https://vela-money.app/refund" target="_blank" rel="noopener">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-refresh"/></svg></span>
+                                <span class="row-label"><span>Refund policy</span><span>When and how Premium is refunded</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </a>
+                        </div>
+                        <p class="legal-note">Vela is a money tracking app made by Zyton Labs in Sri Lanka. It is not a bank: it does not hold or move your money, and it does not give financial advice. Personal data is handled under Sri Lanka's Personal Data Protection Act, No. 9 of 2022. &copy; 2026 Zyton Labs.</p>
+                    </div>
+
                     <p class="app-version" id="app-version">Vela. Exchange rates from open.er-api.com</p>
-                    <p class="app-version"><a href="https://vela-money.app/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
                     <p class="powered-by">Powered by <strong>Zyton Labs</strong></p>
                 </section>
             </main>
@@ -2442,7 +2463,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.93.0"></script>
+    <script src="app.js?v=4.94.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

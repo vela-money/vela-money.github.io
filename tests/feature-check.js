@@ -4403,6 +4403,33 @@ export async function run() {
         return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
+    await T('Signing out clears everything of that account on this phone (funds, budgets, bank and payment details)', async () => {
+        const st = s();
+        const keepState = JSON.stringify(st);
+        const keys = ['VELA_SMS', 'vela-pay-buyer', 'VELA_NOTIF_LOG', 'VELA_SHOP_LOGOS'];
+        const keepKeys = keys.map((k) => localStorage.getItem(k));
+        st.config.sections = [{ id: 'leak', name: 'Bills', mode: 'percent', value: 40 }];
+        st.config.sectionMoves = [{ id: 'm', amount: 5 }];
+        st.config.trips = [{ id: 't' }];
+        keys.forEach((k) => localStorage.setItem(k, '{"x":1}'));
+        const theme = st.config.theme;
+        const realAuth = st.auth;
+        st.auth = { user: { id: 'u-leak-test' }, isMock: false, completedOnboarding: true };
+        g('resetToSignedOut')(); await wait(200);
+        const now = s();
+        const cleared = now.config.sections.length === 0 && now.config.sectionMoves.length === 0 && now.config.trips.length === 0 && keys.every((k) => localStorage.getItem(k) === null);
+        const kept = now.config.theme === theme;
+        // put the test phone back as it was
+        g('hideAuth')();
+        const back = JSON.parse(keepState);
+        Object.keys(now).forEach((k) => { delete now[k]; });
+        Object.assign(now, back);
+        now.auth = realAuth;
+        keys.forEach((k, i) => { if (keepKeys[i] === null) localStorage.removeItem(k); else localStorage.setItem(k, keepKeys[i]); });
+        g('saveState')();
+        return (cleared && kept) || `cleared ${cleared}, theme kept ${kept}`;
+    });
+
     await T('New user: Home asks to connect the bank until "Not now"', async () => {
         const st = s();
         const keep = { n: st.config.bankNudgeNew, d: st.config.bankNudgeDone };

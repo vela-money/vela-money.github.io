@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.93.0';
+const APP_VERSION = '4.94.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -6851,7 +6851,7 @@ const deskSkeleton = () => `
         <button type="button" class="dk-card dk-ai dk-in-a" style="--i:4" data-action="open-bot">
             <svg class="dk-ai-sail" aria-hidden="true"><use href="#logo-sail"/></svg>
             <span class="dk-ai-glow" aria-hidden="true"></span>
-            <span class="dk-ai-text">Ask Vela AI about your month ${icon('i-arrow-up', 'ic dk-arrow')}</span>
+            <span class="dk-ai-text">Ask Vela AI about your month <span class="look-pro prm-tag">Premium</span> ${icon('i-arrow-up', 'ic dk-arrow')}</span>
             <span class="dk-ai-sub">"Where did my money go?" "Can I afford it?" Answers from your own entries.</span>
             <span class="dk-ai-btn">Ask Vela AI <svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></span>
         </button>
@@ -11984,18 +11984,63 @@ const saveProfileChanges = async () => {
 /* =========================================================================
    27. Authentication & onboarding
    ========================================================================= */
+// Shops, rides and banks people know where they live, for the welcome pictures (Sri Lanka: Keells, PickMe, ComBank;
+// India: Swiggy, Ola, HDFC Bank; UK: Tesco, Uber, HSBC ...). Only brands whose logo Vela has are used.
+const LOCAL_SCENES = {
+    LK: ['keells', 'Keells', 'Food', 'pickme', 'PickMe', 'ComBank', 'KEELLS SUPER'],
+    IN: ['swiggy', 'Swiggy', 'Food', 'ola', 'Ola', 'HDFC Bank', 'SWIGGY'],
+    PK: ['foodpanda', 'foodpanda', 'Food', 'careem', 'Careem', 'Your bank', 'FOODPANDA'],
+    BD: ['foodpanda', 'foodpanda', 'Food', 'uber', 'Uber', 'Your bank', 'FOODPANDA'],
+    AE: ['carrefour', 'Carrefour', 'Food', 'careem', 'Careem', 'Your bank', 'CARREFOUR'],
+    SA: ['carrefour', 'Carrefour', 'Food', 'careem', 'Careem', 'Your bank', 'CARREFOUR'],
+    QA: ['carrefour', 'Carrefour', 'Food', 'careem', 'Careem', 'Your bank', 'CARREFOUR'],
+    KW: ['talabat', 'talabat', 'Food', 'careem', 'Careem', 'Your bank', 'TALABAT'],
+    BH: ['talabat', 'talabat', 'Food', 'careem', 'Careem', 'Your bank', 'TALABAT'],
+    OM: ['carrefour', 'Carrefour', 'Food', 'careem', 'Careem', 'Your bank', 'CARREFOUR'],
+    GB: ['tesco', 'Tesco', 'Food', 'uber', 'Uber', 'HSBC', 'TESCO STORES'],
+    IE: ['tesco', 'Tesco', 'Food', 'bolt', 'Bolt', 'Your bank', 'TESCO STORES'],
+    US: ['walmart', 'Walmart', 'Food', 'lyft', 'Lyft', 'Your bank', 'WALMART'],
+    CA: ['costco', 'Costco', 'Food', 'uber', 'Uber', 'Your bank', 'COSTCO'],
+    SG: ['foodpanda', 'foodpanda', 'Food', 'grab', 'Grab', 'Your bank', 'FOODPANDA'],
+    MY: ['foodpanda', 'foodpanda', 'Food', 'grab', 'Grab', 'Your bank', 'FOODPANDA'],
+    PH: ['jollibee', 'Jollibee', 'Food', 'grab', 'Grab', 'Your bank', 'JOLLIBEE'],
+    TH: ['foodpanda', 'foodpanda', 'Food', 'grab', 'Grab', 'Your bank', 'FOODPANDA'],
+    ID: ['shopee', 'Shopee', 'Shopping', 'grab', 'Grab', 'Your bank', 'SHOPEE'],
+    VN: ['shopee', 'Shopee', 'Shopping', 'grab', 'Grab', 'Your bank', 'SHOPEE'],
+    EU: ['lidl', 'Lidl', 'Food', 'bolt', 'Bolt', 'Your bank', 'LIDL'],
+    ANY: ['starbucks', 'Starbucks', 'Food', 'uber', 'Uber', 'Your bank', 'STARBUCKS']
+};
+// Sample amounts that look normal where the person lives (a Sri Lankan salary in rupees, a UK one in pounds).
+const SAMPLE_LEVEL = { LKR: 0.15, INR: 0.2, PKR: 0.15, BDT: 0.15, NPR: 0.15, PHP: 0.3, IDR: 0.3, VND: 0.3, THB: 0.35, USD: 1 };
+const sampleAmount = (usd, cur) => {
+    const level = SAMPLE_LEVEL[cur] || (typeof PRICE_LEVEL !== 'undefined' && PRICE_LEVEL[cur]) || 0.6;
+    const n = convertAmount(usd * level, 'USD', cur);
+    const step = n >= 10000 ? 50 : n >= 1000 ? 10 : n >= 100 ? 1 : 0.05;
+    return Math.max(step, Math.round(n / step) * step);
+};
+const homeCountry = () => (state.config && state.config.currency && state.config.currency !== 'USD' && CUR_COUNTRY[state.config.currency]) || priceCountry || guessCountry() || '';
+const localScene = () => {
+    const c = homeCountry();
+    const row = LOCAL_SCENES[c] || (EURO_LANDS.includes(c) ? LOCAL_SCENES.EU : LOCAL_SCENES.ANY);
+    const [shopLogo, shop, shopCat, rideLogo, ride, bank, shopSms] = row;
+    return { shopLogo: `logos/${shopLogo}.webp`, shop, shopCat, rideLogo: `logos/${rideLogo}.webp`, ride, bank, shopSms };
+};
 // The welcome picture's amounts, in the person's own money (Rs. for Sri Lanka, $ for the US, and so on), and their name.
 const fillWelcome = () => {
     try {
         const cur = (state.config && state.config.currency) || 'USD';
-        const usd = { left: 280, a: 8.2, b: 2.15, c: 620 };
-        const nice = (v) => { const n = convertAmount(v, 'USD', cur); const step = n >= 10000 ? 50 : n >= 1000 ? 10 : n >= 100 ? 5 : 0.5; return Math.max(step, Math.round(n / step) * step); };
-        const whole = (v) => formatWhole(v, cur);
+        const usd = { left: 1800, a: 42.3, b: 14.6, c: 4200 }; // US prices, scaled to the local price level below
+        const nice = (v) => sampleAmount(v, cur);
+        const whole = (v) => (v < 100 ? formatCurrency(v, cur) : formatWhole(v, cur));
         const set = (k, txt) => { const el = document.querySelector(`#auth-step-2 [data-onb="${k}"]`); if (el) el.textContent = txt; };
         set('left', whole(nice(usd.left)));
         set('a', `\u2212${whole(nice(usd.a))}`);
         set('b', `\u2212${whole(nice(usd.b))}`);
         set('c', `+${whole(nice(usd.c))}`);
+        const sc = localScene();
+        const rows = document.querySelectorAll('#auth-step-2 .onb-row');
+        if (rows[0]) { rows[0].querySelector('img').src = sc.shopLogo; rows[0].querySelector('b').textContent = sc.shop; rows[0].querySelector('small').textContent = `${sc.shopCat} · from bank SMS`; }
+        if (rows[1]) { rows[1].querySelector('img').src = sc.rideLogo; rows[1].querySelector('b').textContent = sc.ride; }
         const first = String((state.auth.user && state.auth.user.full_name) || '').trim().split(/\s+/)[0];
         const t = $('onb-title');
         if (t) t.textContent = first && first.length <= 18 && !/^vela$/i.test(first) && !/@/.test(first) ? `Welcome aboard, ${first}` : 'Welcome aboard';
@@ -12446,16 +12491,11 @@ const finishSession = async (user) => {
     const hasLocal = state.transactions.length || state.savings.length || state.recurring.length || state.debts.length;
     const wasGuestWithData = state.auth.isMock && state.auth.completedOnboarding && hasLocal;
     const previousCloudUser = !state.auth.isMock && state.auth.user ? state.auth.user.id : null;
-    if (previousCloudUser && previousCloudUser !== user.id) {
-        state.transactions = [];
-        state.savings = [];
-        state.recurring = [];
-        state.debts = [];
-        state.categories = mergeCategories([]);
-        state.accounts = [];
-        ensureAccounts(state);
-        state.sync = {};
-    }
+    // The last account that used this phone (also after signing out, and from Vela versions that kept settings).
+    let lastUser = null;
+    try { lastUser = localStorage.getItem(LAST_USER_KEY); } catch (e) { /* storage blocked */ }
+    if ((previousCloudUser && previousCloudUser !== user.id) || (!wasGuestWithData && lastUser && lastUser !== user.id)) wipeAccountData();
+    try { localStorage.setItem(LAST_USER_KEY, user.id); } catch (e) { /* storage blocked */ }
 
     const meta = user.user_metadata || {};
     let fullName = meta.full_name || meta.name || (user.email ? user.email.split('@')[0] : 'Vela user');
@@ -12525,22 +12565,34 @@ const restoreLookForUser = (uid) => {
     applyLook();
     followColorIcon();
 };
+// Everything one person's account keeps on this phone. Signing out (or a different account signing in) clears all of
+// it, so the next person never sees the last one's funds, budgets, bank connections, payment details or photos.
+// Before, only entries and accounts were cleared: funds, budgets and bank details stayed and a new account picked
+// them up (and could even sync them into itself). Device choices (theme, exchange rates, snow, this device's id) stay.
+const ACCOUNT_KEYS = () => [BUYER_KEY, PAID_KEY, PAY_ORDER_KEY, NOTIF_KEY, SHOP_LOGO_KEY, SMS_KEY, SMS_QUEUE_KEY, TX_DRAFT_KEY, VIEW_KEY, HIDE_KEY,
+    HIDE_ALL_KEY, INSIGHTS_ALL_KEY, AI_CONSENT_KEY, APPROVE_EMAIL_KEY, MFA_RESET_KEY, 'VELA_RECENT_ALL', 'VELA_TOGETHER'];
+const LAST_USER_KEY = 'vela-last-user';
+const wipeAccountData = () => {
+    const keep = { theme: state.config.theme, rates: state.config.rates, ratesUpdatedAt: state.config.ratesUpdatedAt };
+    const fresh = createDefaultState();
+    applyRegionDefaults(fresh);
+    Object.assign(fresh.config, keep);
+    fresh.auth = state.auth;
+    state = fresh;
+    dataVersion++;
+    paidPremium = null;
+    try { ACCOUNT_KEYS().forEach((k) => localStorage.removeItem(k)); sessionStorage.removeItem(PAY_PLAN_KEY); } catch (e) { /* storage blocked */ }
+    receiptStore.clear().catch(() => {});
+    // Bank tracking on this phone belonged to that person: it is switched off and anything waiting is removed.
+    const plugin = smsPlugin();
+    if (plugin && typeof plugin.disconnect === 'function') plugin.disconnect().catch(() => {});
+    if (typeof bankStatus !== 'undefined') bankStatus = null;
+};
 const resetToSignedOut = () => {
     { const w = nativePlugin('BalanceWidget'); if (w) w.clear().catch(() => {}); }
     stashLookForSignOut();
     handledUserId = null;
-    state.transactions = [];
-    state.savings = [];
-    state.recurring = [];
-    state.debts = [];
-    state.categories = mergeCategories([]);
-    state.config.categoryBudgets = {};
-    state.accounts = [];
-    ensureAccounts(state);
-    state.sync = {};
-    state.syncSettings = false;
-    state.settingsUser = null;
-    state.settingsSig = null;
+    wipeAccountData();
     state.auth = { user: null, isMock: true, completedOnboarding: false };
     // Signed out: nothing is left on this device to protect, so the app PIN goes too (it was asked for with nothing behind it).
     state.config.lock = { enabled: false, hash: null, salt: null, biometric: false };
@@ -12755,7 +12807,7 @@ const handleSignOut = () => {
         title: 'Sign out?',
         message: pending
             ? `${plural(pending, 'change')} haven't synced yet and will be lost if you sign out now. Connect to the internet first to keep them.`
-            : 'Your data stays safe in your account. It will be removed from this device until you sign in again.',
+            : `Your data stays safe in your account. Everything (entries, funds, budgets${isNative() ? ', bank connections' : ''} and photos) is removed from this device until you sign in again.`,
         confirmLabel: 'Sign out',
         onConfirm: async () => {
             try { if (supabaseClient) await supabaseClient.auth.signOut(); } catch (err) { /* ignore */ }
@@ -12771,7 +12823,7 @@ const deleteMyAccount = () => {
     if (!supabaseClient || state.auth.isMock || !state.auth.user) return;
     showConfirm({
         title: 'Delete your account?',
-        message: 'This permanently deletes your Vela account, every entry, budget, bill, goal and photo synced to it, and all Vela data on this phone. It cannot be undone. Export a backup first (Settings › Reports) if you might need it.',
+        message: 'This permanently deletes your Vela account, every entry, budget, bill, goal and photo synced to it, and all Vela data on this phone. It cannot be undone. Save a backup first (Settings › Your data › Back up) if you might need it.',
         confirmLabel: 'Delete my account',
         onConfirm: async () => {
             try {
@@ -13023,13 +13075,13 @@ const showPremiumWelcome = async (next) => {
     el.setAttribute('aria-labelledby', 'prmw-title');
     // The picture: a bank message turning into an entry by itself, and Vela AI answering (in the person's own money).
     const cur = dcur();
-    const amt = (usd) => { const n = convertAmount(usd, 'USD', cur); const step = n >= 1000 ? 10 : n >= 100 ? 5 : 0.5; return Math.max(step, Math.round(n / step) * step); };
-    const spend = amt(8.2);
-    const bank = cur === 'LKR' ? 'ComBank' : 'Your bank';
+    const spend = sampleAmount(42.3, cur);
+    const sc = localScene();
+    const bank = sc.bank;
     const art = `<div class="prmw-art" aria-hidden="true">
-            <div class="prmw-sms"><span class="prmw-sms-from">${icon('i-bank', 'ic ic-sm')}${escapeHtml(bank)} · now</span>${escapeHtml(formatCurrency(spend, cur))} spent at KEELLS SUPER with card ***4821</div>
+            <div class="prmw-sms"><span class="prmw-sms-from">${icon('i-bank', 'ic ic-sm')}${escapeHtml(bank)} · now</span>${escapeHtml(formatCurrency(spend, cur))} spent at ${escapeHtml(sc.shopSms)} with card ***4821</div>
             <span class="prmw-flow">${icon('i-arrow-down', 'ic ic-sm')}Vela adds it for you</span>
-            <div class="prmw-entry"><img src="logos/keells.webp" alt="" width="32" height="32"><span><b>Keells</b><small>Food · added automatically</small></span><em>\u2212${escapeHtml(formatWhole(spend, cur))}</em></div>
+            <div class="prmw-entry"><img src="${escapeHtml(sc.shopLogo)}" alt="" width="32" height="32"><span><b>${escapeHtml(sc.shop)}</b><small>${escapeHtml(sc.shopCat)} · added automatically</small></span><em>\u2212${escapeHtml(spend < 100 ? formatCurrency(spend, cur) : formatWhole(spend, cur))}</em></div>
             <div class="prmw-ai"><span class="prmw-ai-ic">${icon('i-bot', 'ic ic-sm')}</span><span>You spent 12% less on food than last month. Nice!</span></div>
         </div>`;
     el.innerHTML = `<div class="prmw-card">
@@ -16091,7 +16143,8 @@ const receiptStore = (() => {
     return {
         get: (k) => run('readonly', (st) => st.get(k)),
         put: (k, v) => run('readwrite', (st) => st.put(v, k)),
-        del: (k) => run('readwrite', (st) => st.delete(k))
+        del: (k) => run('readwrite', (st) => st.delete(k)),
+        clear: () => run('readwrite', (st) => st.clear())
     };
 })();
 
@@ -16151,7 +16204,7 @@ const renderReceiptBox = () => {
     const box = $('receipt-box');
     const has = receiptDraft.mode === 'new' || receiptDraft.mode === 'keep';
     if (!has) {
-        box.innerHTML = `<button type="button" class="receipt-add" data-action="pick-receipt">${icon('i-camera')}<span>Add a photo of the receipt</span></button>`;
+        box.innerHTML = `<button type="button" class="receipt-add" data-action="pick-receipt">${icon('i-camera')}<span>Add a photo of the receipt</span><span class="look-pro prm-tag">Premium</span></button>`;
         return;
     }
     const thumb = receiptDraft.url
