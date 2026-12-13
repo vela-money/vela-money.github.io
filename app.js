@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.92.1';
+const APP_VERSION = '4.92.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1514,6 +1514,7 @@ const hideSheet = (id) => {
     if (idx !== -1) openSheets.splice(idx, 1);
     if (!openSheets.length) document.body.classList.remove('sheet-open');
     if (id === 'modal-look' || id === 'modal-premium') lookSheetClosed(id);
+    if (id === 'modal-premium' && tourAfterPremium) { const n = tourAfterPremium; tourAfterPremium = null; setTimeout(n, 350); }
 };
 // Look sheet closed without Premium: offer Premium to keep the colour; Premium closed without starting it: Vela's
 // own look comes back.
@@ -12959,9 +12960,73 @@ const completeOnboarding = async () => {
         switchTab('dashboard', { fromHistory: true });
         flushSync();
         scheduleReminders();
-        if (!state.config.tourDone) setTimeout(() => startTour(), 500);
-        else showToast("You're all set. Tap + to add your first entry.", 'success');
+        const next = () => { if (!state.config.tourDone) startTour(); else showToast("You're all set. Tap + to add your first entry.", 'success'); };
+        // A new free account first hears about Premium once (like other apps do), then the tour.
+        setTimeout(() => showPremiumWelcome(next), 500);
         sendVelaMail('welcome');
+    });
+};
+
+/* ---- Right after a free account is made: one screen about Vela Premium, shown once (then the tour).
+   "Continue with Free" is always there; nothing is bought from here unless payments are open on the website.
+   In the Android app it only says Premium comes with Google Play (the app never points to paying on the web). ---- */
+let premiumWelcomeNext = null;
+let tourAfterPremium = null;
+const PRM_WELCOME_PERKS = [
+    ['i-bank', '#22c55e', 'Bank alerts recorded for you', 'Payments from your bank SMS and app alerts go in by themselves.'],
+    ['i-bot', '#b17aff', 'Vela AI', 'Ask about your month in plain words.'],
+    ['i-download', '#f59e0b', 'PDF reports and spreadsheets', 'A clear monthly report to keep or share.'],
+    ['i-camera', '#f472b6', 'Receipt photos', 'Keep the bill with the entry.'],
+    ['i-palette', '#38bdf8', 'Your own colours and font', 'Make Vela look the way you like.']
+];
+const closePremiumWelcome = (then) => {
+    const el = $('prm-welcome');
+    if (el) { el.classList.remove('is-open'); setTimeout(() => el.remove(), reduceMotion() ? 0 : 260); }
+    document.removeEventListener('keydown', premiumWelcomeKey);
+    const next = premiumWelcomeNext;
+    premiumWelcomeNext = null;
+    if (then) then(next); else if (next) next();
+};
+const premiumWelcomeKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); closePremiumWelcome(); } };
+const showPremiumWelcome = async (next) => {
+    if (state.config.premiumWelcome || isPremium() || $('prm-welcome')) { if (next) next(); return; }
+    state.config.premiumWelcome = true;
+    saveState();
+    premiumWelcomeNext = next || null;
+    if (!isNative()) { try { await Promise.race([loadPayConfig(), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* shows "opening soon" */ } }
+    const z = zonePrice();
+    const canBuy = payOpen();
+    const note = canBuy ? 'Pay once for a month or a year. Nothing renews by itself.' : isNative() ? 'Coming soon in the app with Google Play. Nothing is charged now.' : 'Opening soon. Nothing is charged now.';
+    const el = document.createElement('div');
+    el.id = 'prm-welcome';
+    el.className = 'prm-welcome';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'prmw-title');
+    el.innerHTML = `<div class="prmw-card">
+        <div class="prmw-top"><span class="prm-card-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span><span class="prmw-brand">Vela Premium</span></div>
+        <h2 id="prmw-title">Your free account is ready</h2>
+        <p class="prmw-lead">Free has everything to keep track of your money yourself. Premium makes Vela do more of it for you:</p>
+        <ul class="prmw-perks">${PRM_WELCOME_PERKS.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="prmw-ico" aria-hidden="true">${icon(ic)}</span><span><b>${escapeHtml(t)}</b><span>${escapeHtml(sub)}</span></span></li>`).join('')}</ul>
+        <p class="prmw-price"><b>${escapeHtml(priceText(z.month, z.cur))}</b> a month or <b>${escapeHtml(priceText(z.year, z.cur))}</b> a year<span>${escapeHtml(note)}</span></p>
+        <div class="prmw-actions">
+            ${canBuy ? `<button type="button" class="btn btn-primary btn-block prmw-go" data-prmw="buy">Get Premium</button><button type="button" class="btn btn-secondary btn-block" data-prmw="free">Continue with Free</button>`
+                : `<button type="button" class="btn btn-primary btn-block" data-prmw="free">Continue with Free</button><button type="button" class="link-btn prmw-more" data-prmw="more">See everything in Premium</button>`}
+        </div>
+    </div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-open'));
+    document.addEventListener('keydown', premiumWelcomeKey);
+    const first = el.querySelector('[data-prmw]');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 50);
+    el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-prmw]');
+        if (!b) return;
+        haptic();
+        const what = b.dataset.prmw;
+        if (what === 'free') closePremiumWelcome();
+        else if (what === 'more') closePremiumWelcome((n) => { tourAfterPremium = n; openPremium(); });
+        else if (what === 'buy') closePremiumWelcome((n) => { tourAfterPremium = n; startPremiumPay('year'); });
     });
 };
 

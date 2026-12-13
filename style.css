@@ -7998,3 +7998,44 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 .sec-part label { font-weight: 600; font-size: 0.92rem; }
 .sec-part input { min-width: 0; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: 600 1rem var(--font-body); text-align: right; }
 .sec-part .field-hint { grid-column: 1 / -1; margin: 0; }
+
+/* Right after a free account is made: one screen about Vela Premium (shown once, then the tour) */
+.prm-welcome { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: flex-end; justify-content: center; padding: 0;
+    background: rgba(6, 4, 14, 0.62); opacity: 0; transition: opacity 0.26s ease; }
+.prm-welcome.is-open { opacity: 1; }
+.prmw-card { position: relative; isolation: isolate; overflow: hidden auto; width: 100%; max-height: 100%; color: #fff;
+    padding: 22px 20px calc(20px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    border-radius: 28px 28px 0 0; display: flex; flex-direction: column; gap: 14px;
+    background: radial-gradient(130% 90% at 0% 0%, var(--primary-solid, #7b2cbf) 0%, rgba(var(--primary-rgb), 0.35) 45%, #0d0a14 100%), #0d0a14;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset, 0 -20px 60px -20px rgba(var(--primary-rgb), 0.6);
+    transform: translateY(24px); transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.prm-welcome.is-open .prmw-card { transform: none; }
+.prmw-card::before { content: ""; position: absolute; z-index: -1; width: 280px; height: 280px; top: -150px; right: -90px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 42, 95, 0.45), transparent 70%); pointer-events: none; }
+.prmw-top { display: flex; align-items: center; gap: 12px; }
+.prmw-brand { font-weight: 800; font-size: 1.05rem; letter-spacing: -0.01em;
+    background: linear-gradient(90deg, #fff 0%, #f5d0fe 55%, #fecdd3 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.prmw-card h2 { margin: 2px 0 0; font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.02em; color: #fff; }
+.prmw-lead { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: rgba(255, 255, 255, 0.84); }
+.prmw-perks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.prmw-perks li { display: flex; align-items: center; gap: 12px; }
+.prmw-perks li > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.prmw-perks b { font-size: 0.95rem; color: #fff; }
+.prmw-perks li > span:last-child > span { font-size: 0.82rem; color: rgba(255, 255, 255, 0.72); line-height: 1.35; }
+.prmw-ico { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 22%, rgba(0, 0, 0, 0.35)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 30%, transparent) inset; }
+.prmw-ico .ic { width: 20px; height: 20px; }
+.prmw-price { margin: 2px 0 0; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.08); font-size: 0.95rem; color: rgba(255, 255, 255, 0.9); }
+.prmw-price b { color: #fff; }
+.prmw-price span { display: block; margin-top: 3px; font-size: 0.8rem; color: rgba(255, 255, 255, 0.7); }
+.prmw-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.prmw-actions .btn { min-height: 50px; }
+.prmw-actions .btn-primary { background: #fff; color: #2a0a6b; box-shadow: none; }
+.prmw-actions .prmw-go { background: linear-gradient(90deg, #ff2a5f, var(--primary-solid, #9446e6)); color: #fff; }
+.prmw-actions .btn-secondary { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+.prmw-more { align-self: center; min-height: 44px; color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 600px) {
+    .prm-welcome { align-items: center; padding: 24px; }
+    .prmw-card { max-width: 440px; border-radius: 28px; padding-bottom: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .prm-welcome, .prmw-card { transition: none; } }
