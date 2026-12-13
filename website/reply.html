@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Reply · Vela</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#f6f2fb">
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #17122e; --ink-2: #4a4366; --ink-3: #6f6889; --paper: #f6f2fb; --cream: #fbf8ff; --slip: #e6e1f2;
+            --violet: #6d28d9; --violet-deep: #5b21b6; --lilac: #c4b5fd; --mint: #0f9d63;
+            --display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif;
+            --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            --ease: cubic-bezier(.22, 1, .36, 1);
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: radial-gradient(60% 40% at 15% 0%, #ece3ff, transparent 70%), radial-gradient(50% 40% at 100% 100%, #fde4ef, transparent 70%), var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 var(--body); }
+        h1, h2 { font-family: var(--display); margin: 0; font-weight: 800; letter-spacing: -0.03em; }
+        :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 10px; }
+        .top { display: flex; align-items: center; gap: 10px; max-width: 760px; margin: 0 auto; padding: 22px 20px 8px; }
+        .brand { display: inline-flex; align-items: center; gap: 8px; font: 800 1.35rem var(--display); color: var(--ink); text-decoration: none; letter-spacing: -0.03em; }
+        .brand svg { width: 28px; height: 28px; }
+        .top .tag { margin-left: auto; padding: 6px 12px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--slip); font: 600 .82rem var(--body); color: var(--ink-3); }
+        main { max-width: 760px; margin: 0 auto; padding: 10px 20px 40px; }
+        .thread { background: #fff; border-radius: 30px; box-shadow: 0 40px 80px -50px rgba(45, 27, 105, .55), inset 0 0 0 1px var(--slip); overflow: hidden; display: flex; flex-direction: column; min-height: min(78vh, 760px); }
+        .head { display: flex; align-items: center; gap: 14px; padding: 20px 22px; background: linear-gradient(135deg, #6d28d9, #4c1d95 60%, #be185d); color: #fff; }
+        .av { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .18); font: 800 1.2rem var(--display); }
+        .head b { display: block; font: 800 1.15rem var(--display); letter-spacing: -0.02em; }
+        .head small { display: block; color: rgba(255, 255, 255, .82); font-size: .88rem; }
+        .head .ref { margin-left: auto; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .16); font: 700 .78rem var(--body); white-space: nowrap; }
+        .log { flex: 1; padding: 22px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; background: linear-gradient(180deg, #fbf9ff, #fff 30%); }
+        .day { align-self: center; font: 600 .78rem var(--body); color: var(--ink-3); padding: 4px 12px; border-radius: 999px; background: var(--paper); }
+        .msg { max-width: 80%; padding: 14px 18px; border-radius: 22px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; animation: msgIn .45s var(--ease) both; }
+        .msg .who { display: block; font: 700 .78rem var(--body); margin-bottom: 4px; opacity: .75; }
+        .msg .subj { display: block; font: 800 1rem var(--display); margin-bottom: 4px; letter-spacing: -0.01em; }
+        .them { align-self: flex-start; background: var(--paper); border-bottom-left-radius: 8px; }
+        .me { align-self: flex-end; background: var(--violet); color: #fff; border-bottom-right-radius: 8px; box-shadow: 0 14px 28px -18px rgba(109, 40, 217, .8); }
+        .me .sent { display: flex; align-items: center; gap: 6px; margin-top: 8px; font: 600 .78rem var(--body); opacity: .85; }
+        .me .sent svg { width: 14px; height: 14px; }
+        @keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+        .compose { border-top: 1px solid var(--slip); padding: 14px; background: #fff; }
+        .compose form { display: flex; gap: 10px; align-items: flex-end; }
+        .compose textarea { flex: 1; min-height: 54px; max-height: 240px; resize: none; padding: 15px 18px; border-radius: 22px; border: 2px solid var(--slip); background: var(--cream); font: 400 1rem/1.5 var(--body); color: var(--ink); }
+        .compose textarea:focus { outline: none; border-color: var(--violet); background: #fff; }
+        .send { flex: none; height: 54px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--violet); color: #fff; font: 700 1rem var(--body); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: transform .2s var(--ease), background .2s; }
+        .send:hover { background: var(--violet-deep); transform: translateY(-1px); }
+        .send:disabled { opacity: .6; cursor: default; transform: none; }
+        .send svg { width: 18px; height: 18px; }
+        .hint { margin: 8px 6px 0; font-size: .85rem; color: var(--ink-3); }
+        .note { margin: 8px 6px 0; font-size: .88rem; }
+        .note.bad { color: #be123c; }
+        .typing { align-self: flex-end; display: inline-flex; gap: 5px; padding: 15px 18px; border-radius: 22px; background: var(--lilac); }
+        .typing i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: dot 1s infinite ease-in-out; }
+        .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+        @keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-4px); opacity: 1; } }
+        .empty { margin: auto; text-align: center; padding: 40px 20px; color: var(--ink-2); }
+        .empty h2 { font-size: 1.5rem; margin-bottom: 8px; }
+        .empty a { color: var(--violet); font-weight: 700; }
+        @media (max-width: 560px) { .msg { max-width: 92%; } .send span { display: none; } .send { width: 54px; padding: 0; justify-content: center; } .head .ref { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .msg, .typing i { animation: none; } }
+    </style>
+</head>
+<body>
+    <div class="top">
+        <a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(124,58,237,0.35)" stroke="#7c3aed" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#17122e" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela</a>
+        <span class="tag">Team reply</span>
+    </div>
+    <main>
+        <section class="thread" id="thread" aria-label="Conversation">
+            <div class="log" id="log" role="log" aria-live="polite"><div class="empty">Opening the conversation…</div></div>
+        </section>
+    </main>
+    <script>
+    (function () {
+        var URL_C = 'https://qtgkbpfqrcczrdmhglhq.supabase.co/functions/v1/vela-contact';
+        var t = new URLSearchParams(location.search).get('t') || '';
+        // The link stays in the address bar only while the page is open (not in history or shared).
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+        var thread = document.getElementById('thread'), log = document.getElementById('log');
+        var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+        var post = function (body) {
+            return fetch(URL_C, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); });
+        };
+        var bad = function (text) { log.innerHTML = '<div class="empty"><h2>This link can’t be used</h2><p>' + text + '</p><p><a href="../">Go to Vela</a></p></div>'; };
+        if (!t) { bad('Open it from the "Reply" button in the email Vela sent you.'); return; }
+        post({ action: 'check', t: t }).then(function (res) {
+            if (!res.ok || !res.j.thread) { bad('It may have expired (links work for 30 days). Answer from Gmail instead: press Reply on the email.'); return; }
+            var th = res.j.thread, first = th.name.split(' ')[0];
+            document.title = 'Reply to ' + first + ' · Vela';
+            thread.insertAdjacentHTML('afterbegin', '<div class="head"><span class="av">' + esc(first.charAt(0).toUpperCase()) + '</span><span><b>' + esc(th.name) + '</b><small>' + esc(th.topic) + '</small></span><span class="ref">Ref ' + esc(th.ref) + '</span></div>');
+            log.innerHTML = '<span class="day">Message from the Contact page</span><div class="msg them"><span class="who">' + esc(first) + ' wrote</span><span class="subj">' + esc(th.subject) + '</span>' + esc(th.message) + '</div>';
+            thread.insertAdjacentHTML('beforeend', '<div class="compose"><form id="f"><label for="txt" style="position:absolute;left:-9999px">Your reply</label><textarea id="txt" rows="2" maxlength="6000" placeholder="Write your reply to ' + esc(first) + '…"></textarea><button class="send" id="go" type="submit"><span>Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><p class="hint">' + esc(first) + ' gets this as an email from Vela, with their message quoted. They can write back by replying.</p><p class="note" id="note" role="status"></p></div>');
+            var f = document.getElementById('f'), txt = document.getElementById('txt'), go = document.getElementById('go'), note = document.getElementById('note');
+            var grow = function () { txt.style.height = 'auto'; txt.style.height = Math.min(240, txt.scrollHeight) + 'px'; };
+            txt.addEventListener('input', grow);
+            txt.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) f.requestSubmit(); });
+            txt.focus();
+            f.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var text = txt.value.trim();
+                if (text.length < 2) { note.textContent = 'Write a reply first.'; note.className = 'note bad'; return; }
+                go.disabled = true; note.textContent = ''; note.className = 'note';
+                var typing = document.createElement('div'); typing.className = 'typing'; typing.innerHTML = '<i></i><i></i><i></i>'; log.appendChild(typing); log.scrollTop = log.scrollHeight;
+                post({ action: 'reply', t: t, text: text }).then(function (r) {
+                    typing.remove();
+                    if (r.ok && r.j.ok) {
+                        log.insertAdjacentHTML('beforeend', '<div class="msg me"><span class="who">You · Vela team</span>' + esc(text) + '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sent to ' + esc(r.j.to || first) + '</span></div>');
+                        txt.value = ''; grow();
+                    } else {
+                        note.textContent = r.j.error === 'bad_link' ? 'This link has expired. Answer from Gmail instead.' : r.j.error === 'slow_down' ? 'Too many replies in a short time. Try again in a little while.' : 'Your reply didn’t send. Try again.';
+                        note.className = 'note bad';
+                    }
+                    log.scrollTop = log.scrollHeight;
+                }).catch(function () { typing.remove(); note.textContent = 'Couldn’t reach Vela. Check your connection and try again.'; note.className = 'note bad'; })
+                  .then(function () { go.disabled = false; });
+            });
+        }).catch(function () { bad('Couldn’t reach Vela. Check your connection and open the link again.'); });
+    })();
+    </script>
+</body>
+</html>
