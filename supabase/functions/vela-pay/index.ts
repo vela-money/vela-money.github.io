@@ -95,6 +95,13 @@ Deno.serve(async (req) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return send({ error: "Your account has no email address." }, 400);
   if (!allow(user.id)) return send({ error: "Too many tries. Wait a while, then try again." }, 429);
 
+  // Premium for life (a gift from Vela): there is nothing to buy, so no order is made.
+  try {
+    const has = await rest(`vela_premium?user_id=eq.${encodeURIComponent(user.id)}&select=plan`, { method: "GET" });
+    const rows = has.ok ? await has.json() : [];
+    if (Array.isArray(rows) && rows[0] && rows[0].plan === "life") return send({ error: "You have Vela Premium for life. There is nothing to pay." }, 409);
+  } catch { /* can't tell: carry on, a payment just adds time */ }
+
   const price = priceFor(String(body.zone ?? ""), String(body.plan));
   const orderId = `V${Date.now().toString(36).toUpperCase()}${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(0, 4)}`;
   const saved = await rest("vela_payments", {
