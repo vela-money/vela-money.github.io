@@ -7776,3 +7776,12 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
     html[data-theme="light"] .tabbar .tab { background: rgba(19, 18, 24, 0.05) !important; border-color: rgba(19, 18, 24, 0.06) !important; box-shadow: none !important; color: rgba(19, 18, 24, 0.6) !important; }
     html[data-theme="light"] .tabbar .tab.active { background: #131218 !important; border-color: #131218 !important; box-shadow: none !important; color: #fff !important; }
 }
+/* why the Premium sheet opened (a locked feature) */
+.premium-why { display: flex; gap: 10px; align-items: center; margin: 4px 0 14px; padding: 12px 14px; border-radius: 16px; background: rgba(var(--primary-rgb), 0.12); border: 1px solid rgba(var(--primary-rgb), 0.25); color: var(--text); font-size: 0.92rem; line-height: 1.45; }
+.premium-why .ic { color: var(--primary); flex: none; }
+/* Computer Activity: the mouse-over highlight fills the whole entry card, with the card's rounded corners */
+@media (min-width: 960px) {
+    #tab-activity .day-group > .card { padding: 0 !important; overflow: hidden; }
+    #tab-activity .day-group > .card .tx, #tab-activity .day-group > .card .tx-list > li > .tx { border-radius: 0 !important; padding-left: 18px; padding-right: 18px; }
+    #tab-activity .day-group > .card .tx-list { border-radius: inherit !important; overflow: hidden; }
+}

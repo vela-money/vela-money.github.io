@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.1';
+const APP_VERSION = '4.90.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1122,7 +1122,7 @@ const settingsPayload = () => {
         currency: c.currency,
         currencies: c.currencies,
         rateOverrides: c.rateOverrides,
-        theme: c.theme,
+        // theme (dark / light) is NOT synced: each phone and computer keeps its own
         priceBook: c.priceBook,
         lastCategory: c.lastCategory,
         lastAccount: c.lastAccount,
@@ -1170,7 +1170,6 @@ const applyCloudSettings = (d) => {
         c.rateOverrides = {};
         Object.keys(d.rateOverrides).forEach((k) => { const v = toNumber(d.rateOverrides[k], 0); if (isCurrency(k) && v > 0) c.rateOverrides[k] = v; });
     }
-    if (d.theme === 'light' || d.theme === 'dark') c.theme = d.theme;
     if (d.priceBook && typeof d.priceBook === 'object') c.priceBook = normalizeState({ config: { priceBook: d.priceBook } }).config.priceBook;
     if (d.lastCategory && typeof d.lastCategory === 'object') c.lastCategory = { ...c.lastCategory, ...d.lastCategory };
     if (typeof d.lastAccount === 'string') c.lastAccount = d.lastAccount;
@@ -1762,7 +1761,7 @@ const syncAutoAdd = () => {
     const plugin = smsPlugin();
     if (!plugin || typeof plugin.setAutoAdd !== 'function') return;
     try {
-        const enabled = !!smsPrefs().autoAdd;
+        const enabled = !!smsPrefs().autoAdd && isPremium(); // recording by itself is Premium
         const banks = enabled ? NATIVE_BANKS.filter((bank) => !!smsAccountFor({ bank })) : [];
         const key = `${enabled}|${banks.join(',')}`;
         if (key === autoSyncKey) return;
@@ -2544,7 +2543,7 @@ const settleFx = (t) => {
     t.currency = acc.currency;
     return true;
 };
-/* ---- Vela Premium: plans and payment methods, as a demo. Nothing is charged and nothing is locked yet. ----
+/* ---- Vela Premium: plans and payment methods, as a demo. Nothing is charged; Premium features need the demo on (needPremium). ----
    When Vela is on Google Play, the real purchase goes through Google Play Billing (the only way Play allows for app
    features), which takes the payment by card, mobile bill, Play balance or PayPal. Until then this shows how it will
    look and lets you try Premium as a demo. */
@@ -2559,7 +2558,7 @@ const PREMIUM_METHODS = [
     { id: 'play', name: 'Google Play balance', note: 'From a Google Play gift card', logos: ['google'] },
     { id: 'paypal', name: 'PayPal', note: 'Your PayPal account', logos: ['paypal'] }
 ];
-// What Premium includes: all of it already in Vela (nothing is locked yet in this demo).
+// What Premium includes (locked for free users by needPremium; sync and backup stay open for now).
 const PREMIUM_FEATURES = [
     ['i-bank', '#22c55e', 'Automatic bank tracking', 'SMS and bank app alerts recorded by themselves'],
     ['i-bot', '#b17aff', 'Vela AI', 'Ask about your money in plain words'],
@@ -2592,6 +2591,18 @@ const premiumDemo = () => {
     const d = state.config.premiumDemo;
     return d && d.since && Date.now() - d.since < 7 * 86400000 ? d : null;
 };
+// Premium features (the "Free or Premium" table): free users see the Premium sheet with why it opened.
+const isPremium = () => !!premiumDemo();
+let premiumWhy = '';
+const needPremium = (what) => {
+    if (isPremium()) return false;
+    premiumWhy = what;
+    premiumStep = -1;
+    renderPremium();
+    openOrSwap('modal-premium');
+    haptic();
+    return true;
+};
 const premiumLogo = (slug) => `<img class="premium-pay-logo" src="logos/${slug}.webp" alt="" loading="lazy" decoding="async">`;
 const premiumCell = (v) => (v === true ? `<span class="premium-yes" aria-label="Yes">${icon('i-check', 'ic ic-sm')}</span>` : v === false ? '<span class="premium-no" aria-label="No">–</span>' : escapeHtml(v));
 const renderPremium = () => {
@@ -2605,7 +2616,7 @@ const renderPremium = () => {
             <p class="premium-kicker">${d ? 'Demo on' : 'Vela'}</p>
             <h3 class="premium-name">Premium</h3>
             <p class="premium-tag">${d ? 'Everything in Vela, nothing charged' : 'Your money tracks itself'}</p>
-        </div>`;
+        </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium. Try it free for 7 days.</span></p>` : ''}`;
     const features = `<ul class="premium-grid">${PREMIUM_FEATURES.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span><strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
     const compare = `<table class="premium-compare"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>`;
@@ -2635,7 +2646,7 @@ const renderPremium = () => {
         <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}">
             <span class="premium-method-text"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.note)}</span></span>
             <span class="premium-logos">${m.logos.map(premiumLogo).join('')}</span></button>`).join('')}</div>
-        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Demo only, nothing is locked yet.</strong> When Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
+        <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Demo for now:</strong> starting it unlocks everything for 7 days and takes no money. When Vela is on Google Play, Google Play takes the payment safely and Vela never sees your card. Starting the demo takes <strong>no money</strong>.</span></p>
         <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Try Premium free for 7 days</button>
         <p class="premium-cta-note">Then ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · demo, nothing charged</p></div>`;
 };
@@ -2680,7 +2691,7 @@ const premiumTry = (i) => {
         else if (what === 'look') openLook();
     }, 280);
 };
-const openPremium = () => { premiumStep = -1; renderPremium(); openSheet('modal-premium'); };
+const openPremium = () => { premiumWhy = ''; premiumStep = -1; renderPremium(); openSheet('modal-premium'); };
 
 /* Customize Vela (a Premium feature, open to everyone until Google Play payments are live).
    Accent colour, font and text size are kept on this phone (localStorage 'vela-look') so they apply before
@@ -5531,7 +5542,7 @@ const smsTakeNow = (messages) => {
     if (fresh.length) { const q = smsPrefs(); q.lastDetected = Date.now(); saveSmsPrefs(q); }
     fresh.sort((x, y) => (x.date < y.date ? 1 : -1));
     // Optional: confident detections with nothing to match are added straight away.
-    if (p.autoAdd) {
+    if (p.autoAdd && isPremium()) {
         const auto = fresh.filter((i) => i.confidence === 'high' && i.type !== 'reversal' && i.type !== 'cardpay' && !smsMatchFor(i) && smsAccountFor(i));
         auto.forEach((i) => smsApply(i, smsAccountFor(i)));
         if (auto.length) {
@@ -6676,7 +6687,7 @@ const renderPremiumPage = () => {
         <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3>Free or Premium</h3></div>
         <table><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>
-        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Demo only, nothing is locked yet. When Vela is on Google Play, Google Play takes the payment and Vela never sees your card.</p>
+        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Demo for now: starting it unlocks everything for 7 days and takes no money. When Vela is on Google Play, Google Play takes the payment and Vela never sees your card.</p>
     </section>`;
     box.innerHTML = `<div class="prm-top">${status}${plans}</div>${feats}${compare}`;
 };
@@ -8579,6 +8590,7 @@ const wakeAi = () => {
 document.addEventListener('pointerover', (e) => { if (e.target && e.target.closest && e.target.closest('[data-action="open-bot"]')) wakeAi(); }, { passive: true });
 document.addEventListener('touchstart', (e) => { if (e.target && e.target.closest && e.target.closest('[data-action="open-bot"]')) wakeAi(); }, { passive: true });
 const openBot = () => {
+    if (needPremium('Vela AI')) return;
     wakeAi();
     const uid = state.auth.user ? state.auth.user.id : null;
     if (uid !== aiUserId) { aiUserId = uid; aiHistory = []; botStarted = false; $('bot-log').innerHTML = ''; }
@@ -8834,6 +8846,7 @@ const starterPick = (name) => {
    22. Sheets: goals & deposits
    ========================================================================= */
 const openAddGoal = () => {
+    if (state.savings.length >= 3 && needPremium('More than 3 goals')) return;
     $('goal-form').reset();
     $('goal-id').value = '';
     $('goal-title').textContent = 'New savings goal';
@@ -10403,6 +10416,7 @@ let secEditIcon = 'i-wallet';
 let secEditOnce = false;
 const SECTION_ICONS = ['i-wallet', 'c-Rent', 'c-Food', 'c-Utilities', 'c-Travel', 'c-Entertainment', 'c-Health', 'c-Shopping', 'c-Investment', 'c-Gift', 'x-school', 'x-book', 'x-coffee', 'x-plane', 'x-gym', 'x-paw', 'x-phone', 'x-fuel', 'x-music', 'x-tools'];
 const openSectionEditor = (id) => {
+    if (!id && (state.config.sections || []).length >= 3 && needPremium('More than 3 funds')) return;
     const x = id ? secById(id) : null;
     $('section-id').value = x ? x.id : '';
     $('section-edit-title').textContent = x ? `Edit ${x.name}` : 'New fund';
@@ -11811,7 +11825,9 @@ const handleSession = async (session) => {
         else if (phone === 'phone') allowed = true; // approved on your other phone: that is the second step
         else {
             let mfa = await needsMfaCode();
-            if (mfa && (mfaResetPending(user.id) || await cameFromEmailLink())) {
+            // Two-step is only reset when YOU started "I can't use my authenticator" here (not on every sign-in with an
+            // emailed code: that is Vela's normal sign-in, so it turned two-step off every time).
+            if (mfa && mfaResetPending(user.id)) {
                 signStep('Setting up two-step again');
                 const err = await finishMfaReset();
                 if (!err) { mfa = false; showToast('Checked. Two-step is cleared, so you\u2019re in.', 'success'); offerMfaSetupAgain(); }
@@ -13041,6 +13057,7 @@ const fileCard = (() => {
 })();
 
 const exportCsv = async () => {
+    if (needPremium('Spreadsheet export')) return;
     if (!state.transactions.length) { showToast('Nothing to export yet.', 'info'); return; }
     const cell = (v) => {
         const s = String(v == null ? '' : v);
@@ -13082,6 +13099,7 @@ const pdfMoney = (v, cur) => `${v < 0 ? '-' : ''}${/^[\x20-\xFF]+$/.test(symbolF
 // Report choice: a month or a whole year (the sheet), then the PDF in the app's colour.
 const pdfPick = { kind: 'month', y: null, m: null };
 const openPdfSheet = () => {
+    if (needPremium('PDF reports')) return;
     pdfPick.kind = pdfPick.kind || 'month';
     pdfPick.y = activityMonth.y;
     pdfPick.m = activityMonth.m;
@@ -13928,7 +13946,7 @@ const initEvents = () => {
             case 'open-premium': openPremium(); break;
             case 'open-look': openLook(); break;
             case 'open-currencies': openCurrencySheet(); break;
-            case 'pick-receipt': $('tx-receipt-input').click(); break;
+            case 'pick-receipt': if (!needPremium('Receipt photos')) $('tx-receipt-input').click(); break;
             case 'remove-receipt': receiptDraft = { mode: 'remove', blob: null, url: null }; renderReceiptBox(); break;
             case 'view-receipt': openReceiptViewer(); break;
             case 'new-category-inline': catReturnToTx = true; catReturnToManager = false; openCategoryEditor(null, txType); break;
@@ -14287,6 +14305,7 @@ const initEvents = () => {
     });
     $('switch-sms-auto').addEventListener('click', (e) => {
         const on = !isOn(e.currentTarget);
+        if (on && needPremium('Automatic bank tracking')) return;
         const q = smsPrefs(); q.autoAdd = on; saveSmsPrefs(q);
         setSwitch(e.currentTarget, on);
         syncAutoAdd();

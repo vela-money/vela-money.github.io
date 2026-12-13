@@ -1584,6 +1584,21 @@ export async function run() {
         return document.documentElement.scrollWidth <= window.innerWidth + 1 || 'page wider than screen';
     });
 
+    // Premium features are locked for free users (needPremium): check that, then run the rest as a Premium user.
+    await T('Free user: Premium features open the Premium sheet instead (Vela AI, PDF, spreadsheet, more goals)', async () => {
+        delete s().config.premiumDemo;
+        const tries = [['openBot', 'Vela AI'], ['openPdfSheet', 'PDF reports'], ['exportCsv', 'Spreadsheet export']];
+        for (const [fn, why] of tries) {
+            g(fn)(); await wait(400);
+            const open = document.getElementById('modal-premium').classList.contains('active');
+            const says = (document.getElementById('premium-body').textContent || '').includes(why);
+            g('closeSheet')('modal-premium'); await wait(300);
+            if (!open || !says) return `${fn}: premium sheet ${open ? 'open' : 'closed'}, reason ${says ? 'shown' : 'missing'}`;
+        }
+        return true;
+    });
+    s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now() };
+
     await T('CSV export has every entry', async () => {
         const content = (await captureDownload(() => g('exportCsv')())).replace(/^﻿/, '');
         const lines = content.trim().split('\r\n').length - 1;
@@ -3843,12 +3858,16 @@ export async function run() {
         return (inCloud && phoneGone && !stillInCloud) || `uploaded ${inCloud}, gone on phone ${phoneGone}, still in cloud ${stillInCloud}`;
     });
 
-    await T('Signed in: a settings change uploads by itself', async () => {
-        g('setTheme')('light'); await wait(1500);
+    await T('Signed in: a settings change uploads by itself (dark / light stays on each device)', async () => {
+        const before = s().config.reminders;
+        s().config.reminders = !before; g('saveState')(); await wait(1500);
         const client = window.__fakeClient;
         const set = await client.from('vela_settings').select().maybeSingle();
-        g('setTheme')('dark'); await wait(1200);
-        return (set.data && set.data.data && set.data.data.theme === 'light') || `cloud theme ${set.data && set.data.data && set.data.data.theme}`;
+        const d = set.data && set.data.data;
+        s().config.reminders = before; g('saveState')(); await wait(1200);
+        if (!d) return 'nothing uploaded';
+        if ('theme' in d) return 'the theme was uploaded (it should stay on each device)';
+        return d.reminders === !before || `cloud reminders ${d.reminders}`;
     });
 
     // A fake server for "approve new sign-ins": phones, requests and the approval switch, with the same rules as the SQL.
