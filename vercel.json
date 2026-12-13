@@ -17,7 +17,7 @@
       "has": [
         {
           "type": "host",
-          "value": "velamoney.vercel.app"
+          "value": "(?<sub>.+)\\.vercel\\.app"
         }
       ],
       "destination": "https://vela-money.app/:path*",
