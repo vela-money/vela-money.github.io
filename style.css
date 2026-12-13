@@ -7704,3 +7704,43 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
     html:not([data-theme="light"]) .tabbar .tab.active { color: rgb(var(--primary-hi-rgb)) !important; }
     html:not([data-theme="light"]) .tabbar .tab.active .ic { color: rgb(var(--primary-hi-rgb)) !important; }
 }
+
+/* Download card (4.89.8): a ring that fills while saving, an arrow dropping into the file, the step it is on,
+   then the ring turns green, a tick pops and a few sparks fly. */
+.file-anim { width: 120px; height: 120px; }
+.file-ring { display: none !important; }
+.file-meter { position: absolute; inset: 0; width: 120px; height: 120px; transform: rotate(-90deg); }
+.file-meter circle { fill: none; stroke-width: 6; }
+.file-meter-track { stroke: rgba(var(--primary-rgb), 0.15); }
+.file-meter-bar { stroke: url(#fileGrad); stroke-linecap: round; stroke-dasharray: 339.3; stroke-dashoffset: 339.3; animation: fileMeter 2.4s cubic-bezier(0.3, 0.7, 0.2, 1) forwards; filter: drop-shadow(0 0 6px rgba(var(--primary-hi-rgb), 0.6)); }
+@keyframes fileMeter { to { stroke-dashoffset: 30; } }
+.file-card-wrap.done .file-meter-bar { animation: none; stroke-dashoffset: 0; stroke: #12b76a; filter: drop-shadow(0 0 8px rgba(18, 183, 106, 0.6)); transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease; }
+.file-arrow { position: absolute; left: 50%; top: 8px; width: 30px; height: 30px; margin-left: -15px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--primary-grad); box-shadow: 0 6px 14px -6px var(--primary-glow); z-index: 2; animation: fileDrop 1.1s cubic-bezier(0.5, 0, 0.5, 1) infinite; }
+.file-arrow .ic { width: 16px; height: 16px; }
+@keyframes fileDrop { 0% { transform: translateY(-6px) scale(0.9); opacity: 0; } 25% { opacity: 1; } 70% { transform: translateY(26px) scale(1); opacity: 1; } 100% { transform: translateY(34px) scale(0.6); opacity: 0; } }
+.file-card-wrap.done .file-arrow { display: none; }
+.file-doc { width: 48px; height: 60px; }
+.file-stage { margin: 2px 0 0; min-height: 20px; color: var(--text-2); font-size: 0.9rem; transition: opacity 0.2s; }
+.file-card-wrap.done .file-stage { display: none; }
+.file-spark { position: absolute; inset: 0; pointer-events: none; }
+.file-spark i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #12b76a; opacity: 0; }
+.file-spark i:nth-child(2n) { background: var(--primary-hi, #a78bfa); }
+.file-spark i:nth-child(3n) { background: #ffb020; }
+.file-card-wrap.done .file-spark i { animation: fileSpark 0.8s 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.file-card-wrap.done .file-spark i:nth-child(1) { --dx: 0px; --dy: -70px; }
+.file-card-wrap.done .file-spark i:nth-child(2) { --dx: 60px; --dy: -36px; }
+.file-card-wrap.done .file-spark i:nth-child(3) { --dx: 60px; --dy: 36px; }
+.file-card-wrap.done .file-spark i:nth-child(4) { --dx: 0px; --dy: 70px; }
+.file-card-wrap.done .file-spark i:nth-child(5) { --dx: -60px; --dy: 36px; }
+.file-card-wrap.done .file-spark i:nth-child(6) { --dx: -60px; --dy: -36px; }
+@keyframes fileSpark { 0% { transform: translate(0, 0) scale(0.4); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .file-meter-bar, .file-arrow, .file-spark i { animation: none !important; } }
+.file-meter-bar, .file-card-wrap.done .file-meter-bar { filter: none !important; }
+.file-anim { border-radius: 50%; }
+.file-anim::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--primary-hi-rgb), 0.18), transparent 70%); pointer-events: none; }
+.file-card-wrap.done .file-anim::before { background: radial-gradient(circle, rgba(18, 183, 106, 0.2), transparent 70%); }
+/* no square box or square outline around the finished download ring */
+.file-card-wrap.done .file-doc::before { display: none !important; }
+.file-anim, .file-meter { background: none !important; box-shadow: none !important; }
+.file-spark i { visibility: hidden; }
+.file-card-wrap.done .file-spark i { visibility: visible; }

@@ -4,12 +4,14 @@
 // and each kind is sent once (welcome) or at most once a day (premium), recorded in the user's app_metadata.
 //
 // Needs these Edge Function secrets (Supabase -> Edge Functions -> Secrets):
+//   CONTACT_GMAIL + CONTACT_GMAIL_PASS  the Vela Gmail and its app password (same as the Contact form), or
 //   RESEND_API_KEY  your Resend API key (Sending access)
 //   MAIL_FROM       optional, e.g. "Vela <hello@your-domain.com>" once your domain is verified in Resend
 //                   (default "Vela <onboarding@resend.dev>", which Resend only delivers to your own address)
 //
 // Deploy:  npx supabase functions deploy vela-mail --project-ref <your project ref>
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 import { layout, para, SITE, ticks } from "../_shared/mail.ts";
 
 const cors = {
@@ -24,7 +26,7 @@ const APP_URL = "https://vela-money.github.io/app/";
 function welcome(name: string) {
   const hi = name ? `Welcome to Vela, ${name}` : "Welcome to Vela";
   return {
-    subject: "Welcome to Vela",
+    subject: name ? `Welcome to Vela, ${name}. Your account is ready` : "Welcome to Vela. Your account is ready",
     text: `${hi}\n\nYour account is ready. Vela shows what came in, what went out and what's left each month.\n\n- Add a payment with the + button\n- Let Vela read your bank SMS (Android) so payments add themselves\n- Set a monthly budget and see how you're doing\n\nOpen Vela: ${APP_URL}\n\nYour entries are saved to your account, so they're there on every phone and computer you sign in on.`,
     html: layout({
       preheader: "Your account is ready. Here's how to get started.",
@@ -46,7 +48,7 @@ function welcome(name: string) {
 function premium(name: string, plan: string) {
   const yearly = plan === "year";
   return {
-    subject: "Vela Premium is on",
+    subject: "Vela Premium is on: 7 days free, no money taken",
     text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nYour ${yearly ? "yearly" : "monthly"} Premium demo is on for 7 days. No money was taken.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Sync and daily backup on every phone\n\nOpen Vela: ${APP_URL}`,
     html: layout({
       preheader: "Your 7-day Premium demo is on. No money was taken.",
@@ -71,10 +73,14 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  // Sent through the Vela Gmail (the same CONTACT_GMAIL / CONTACT_GMAIL_PASS secrets as the Contact form);
+  // RESEND_API_KEY is still used instead when it is set.
   const resendKey = Deno.env.get("RESEND_API_KEY");
+  const gmail = (Deno.env.get("CONTACT_GMAIL") ?? "").trim();
+  const gmailPass = (Deno.env.get("CONTACT_GMAIL_PASS") ?? "").replace(/\s+/g, "");
   if (!url || !serviceKey) return json({ error: "not_configured" }, 500);
-  if (!resendKey) return json({ error: "mail_not_configured" }, 503);
-  const from = Deno.env.get("MAIL_FROM") || "Vela <onboarding@resend.dev>";
+  if (!resendKey && !(gmail && gmailPass)) return json({ error: "mail_not_configured" }, 503);
+  const from = Deno.env.get("MAIL_FROM") || (resendKey ? "Vela <onboarding@resend.dev>" : `Vela <${gmail}>`);
 
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "not_signed_in" }, 401);
@@ -98,20 +104,25 @@ Deno.serve(async (req) => {
   const name = String(meta.full_name || meta.name || "").trim().split(/\s+/)[0].slice(0, 40);
   const mail = kind === "welcome" ? welcome(name) : premium(name, String(body.plan || "month"));
 
-  const r = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from,
-      to: [user.email],
-      subject: mail.subject,
-      html: mail.html,
-      text: mail.text, // a plain-text part too: mail apps trust it more, and it reads well everywhere
-    }),
-  });
-  if (!r.ok) {
-    const detail = await r.text().catch(() => "");
-    return json({ error: "send_failed", status: r.status, detail: detail.slice(0, 200) }, 502);
+  if (resendKey) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [user.email], subject: mail.subject, html: mail.html, text: mail.text }),
+    });
+    if (!r.ok) {
+      const detail = await r.text().catch(() => "");
+      return json({ error: "send_failed", status: r.status, detail: detail.slice(0, 200) }, 502);
+    }
+  } else {
+    const client = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: gmail, password: gmailPass } } });
+    try {
+      await client.send({ from, to: user.email, subject: mail.subject, content: mail.text, html: mail.html });
+    } catch (err) {
+      return json({ error: "send_failed", detail: String(err).slice(0, 200) }, 502);
+    } finally {
+      try { await client.close(); } catch { /* ignore */ }
+    }
   }
   await admin.auth.admin.updateUserById(user.id, { app_metadata: { ...user.app_metadata, vela_mail: { ...sent, [kind]: Date.now() } } });
   return json({ sent: true });

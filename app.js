@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.89.7';
+const APP_VERSION = '4.89.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -12959,11 +12959,14 @@ const fileCard = (() => {
         el.className = 'file-card-wrap';
         el.innerHTML = `<div class="file-card" role="dialog" aria-modal="true" aria-labelledby="file-card-title">
             <div class="file-anim" aria-hidden="true">
+                <svg class="file-meter" viewBox="0 0 120 120"><defs><linearGradient id="fileGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--primary-hi, #a78bfa)"/><stop offset="1" stop-color="#ff4d8d"/></linearGradient></defs><circle class="file-meter-track" cx="60" cy="60" r="54"/><circle class="file-meter-bar" cx="60" cy="60" r="54"/></svg>
+                <span class="file-arrow">${icon('i-arrow-down')}</span>
                 <span class="file-doc"><i></i><i></i><i></i><b>PDF</b></span>
-                <span class="file-ring"></span>
                 <span class="file-tick">${icon('i-check')}</span>
+                <span class="file-spark"><i></i><i></i><i></i><i></i><i></i><i></i></span>
             </div>
             <h3 id="file-card-title"></h3>
+            <p class="file-stage" aria-live="polite"></p>
             <div class="file-progress" aria-hidden="true"><i></i></div>
             <p class="file-name"></p>
             <p class="file-where"></p>
@@ -12982,10 +12985,22 @@ const fileCard = (() => {
         return el;
     };
     const close = () => { if (!el) return; el.classList.remove('open'); setTimeout(() => { if (el && !el.classList.contains('open')) el.hidden = true; }, 300); };
+    let stageTimer = 0;
+    const STAGES = {
+        PDF: ['Collecting your entries…', 'Adding up the month…', 'Drawing the tables…', 'Saving to your phone…'],
+        CSV: ['Collecting your entries…', 'Writing the spreadsheet…', 'Saving to your phone…'],
+        JSON: ['Collecting everything…', 'Packing your backup…', 'Saving to your phone…']
+    };
     const busy = (title, kind = 'PDF') => {
         if (!el) build();
         el.hidden = false;
         el.classList.remove('done', 'failed');
+        const stages = STAGES[kind] || STAGES.PDF;
+        let n = 0;
+        const stageEl = el.querySelector('.file-stage');
+        stageEl.textContent = stages[0];
+        clearInterval(stageTimer);
+        stageTimer = setInterval(() => { n = Math.min(n + 1, stages.length - 1); stageEl.textContent = stages[n]; }, 650);
         el.querySelector('.file-doc b').textContent = kind;
         el.querySelector('#file-card-title').textContent = title;
         el.querySelector('.file-name').textContent = '';
@@ -12995,6 +13010,8 @@ const fileCard = (() => {
     };
     const done = ({ title, name, where, share, open }) => {
         if (!el) busy(title);
+        clearInterval(stageTimer);
+        el.querySelector('.file-stage').textContent = '';
         el._open = open;
         el.querySelector('[data-file="open"]').hidden = !open;
         el.querySelector('#file-card-title').textContent = title;
@@ -13007,7 +13024,7 @@ const fileCard = (() => {
         haptic('MEDIUM');
         setTimeout(() => el.querySelector('[data-file="done"]').focus({ preventScroll: true }), 400);
     };
-    const failed = () => { if (el) { el.classList.add('failed'); close(); } };
+    const failed = () => { clearInterval(stageTimer); if (el) { el.classList.add('failed'); close(); } };
     return { busy, done, close, failed, isOpen: () => !!(el && !el.hidden) };
 })();
 

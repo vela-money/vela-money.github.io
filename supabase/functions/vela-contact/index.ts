@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
   const ref = `V-${Date.now().toString(36).toUpperCase().slice(-6)}`;
   const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Re: " + subject)}`;
   const toTeam = {
-    subject: `[Vela ${topic}] ${subject}`,
+    subject: `New message from ${first}: ${subject}`,
     text: `${topic} from ${name} <${email}>\nReference: ${ref}\n\n${subject}\n\n${message}\n\nPress Reply to answer ${first}.`,
     html: layout({
       preheader: `${name}: ${subject}`,
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
     }),
   };
   const toPerson = {
-    subject: `We got your message: ${subject}`,
+    subject: `We got your message (Ref ${ref})`,
     text: `Hi ${first},\n\nThanks for writing to Vela. We got your message and we'll reply to this email address soon, usually within 1 to 2 days.\n\nYour reference: ${ref}\n\n${topic}: ${subject}\n${message}\n\nPlease don't send passwords, PINs, codes or card numbers by email. Vela will never ask for them.\n\nThe Vela team\n${SITE}`,
     html: layout({
       preheader: "Thanks for writing. We'll reply soon, usually within 1 to 2 days.",
