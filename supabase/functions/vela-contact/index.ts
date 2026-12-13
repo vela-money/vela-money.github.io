@@ -1,4 +1,4 @@
-// Vela Contact: the "Write to us" form on vela-money.github.io/website/contact.
+// Vela Contact: the "Write to us" form on vela-money.app/website/contact.
 // 1. Sends the message to the Vela team's inbox (Reply goes straight to the person who wrote).
 // 2. Sends that person an automatic "We got your message" email.
 // Mail goes out through a Gmail account with a Gmail app password (free, about 500 emails a day).
@@ -18,7 +18,7 @@ const TO = (Deno.env.get("CONTACT_TO") ?? "").trim() || GMAIL;
 const DAILY_LIMIT = 150; // all visitors together, so spam can't use up the Gmail allowance
 const PER_VISITOR = 4; // messages per visitor per hour
 
-const ALLOWED = ["https://vela-money.github.io", "http://localhost:5510"];
+const ALLOWED = ["https://vela-money.app", "https://vela-money.github.io", "http://localhost:5510"];
 const cors = (req: Request) => {
   const o = req.headers.get("Origin") ?? "";
   return {
@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
       body: rows([["From", esc(name)], ["Email", `<a href="${esc(mailto)}" style="color:#6d28d9;text-decoration:none;">${esc(email)}</a>`], ["Topic", esc(topic)], ["Reference", esc(ref)]]) +
         quote(subject, message),
       button: [`Reply to ${first}`, replyLink],
-      foot: "Sent from the Contact page on vela-money.github.io. Only the Vela team gets this email.",
+      foot: "Sent from the Contact page on vela-money.app. Only the Vela team gets this email.",
     }),
   };
   const toPerson = {

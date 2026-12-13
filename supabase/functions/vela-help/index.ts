@@ -1,4 +1,4 @@
-// Vela Help: the chat on the Contact page (vela-money.github.io/website/contact), powered by Google Gemini (free tier).
+// Vela Help: the chat on the Contact page (vela-money.app/website/contact), powered by Google Gemini (free tier).
 // Anyone can ask (no sign-in), so it only answers questions about Vela itself, never sees anyone's money data, and is
 // limited per visitor and per day so the free Gemini quota stays for Vela AI.
 //
@@ -11,7 +11,7 @@ const MODEL = Deno.env.get("GEMINI_HELP_MODEL") ?? "gemini-2.5-flash-lite";
 const DAILY_LIMIT = Math.max(1, Number(Deno.env.get("HELP_DAILY_LIMIT") ?? "300") || 300);
 const PER_VISITOR = 12; // questions per visitor per hour (while this server stays warm)
 
-const ALLOWED = ["https://vela-money.github.io", "http://localhost:5510"];
+const ALLOWED = ["https://vela-money.app", "https://vela-money.github.io", "http://localhost:5510"];
 const cors = (req: Request) => {
   const o = req.headers.get("Origin") ?? "";
   return {
@@ -43,13 +43,13 @@ const RULES = `You are Vela Help, the friendly helper on the Contact page of Vel
 
 About Vela (use only these facts; if something isn't covered, say you're not sure and suggest the contact form on this page):
 - Vela is a personal money tracker: income, expenses, transfers, several accounts and currencies, budgets, fixed bills, savings goals, debts, funds, trips, insights and reports.
-- It works on the web at vela-money.github.io/app and as an Android app. iPhone users can use the web app.
+- It works on the web at vela-money.app/app and as an Android app. iPhone users can use the web app.
 - Free to use. Vela Premium (Rs. 200 a month or Rs. 1,990 a year) adds automatic bank tracking, Vela AI, sync and daily backup, reports and export, and your own colours and fonts. Premium is a 7-day free demo for now: no money is taken.
 - Bank tracking (Android, optional): reads bank SMS and bank app notifications on the phone only, to record transactions. Nothing from them is sent to Vela's servers or to any AI. It ignores one-time codes and never asks for bank passwords or PINs.
 - Accounts: sign in with email (a 6-digit code is sent) or Google. Data is kept on the phone and, with an account, synced to the user's private cloud account. Two-step verification and approving new devices are available in Settings.
 - Vela AI (in the app) answers questions about your own spending. It uses Google Gemini.
 - Delete your account: Settings, your profile, "Delete my account and data". Back up: Settings, Back up, or Export to spreadsheet.
-- Privacy policy: vela-money.github.io/privacy. Made in Sri Lanka by Zyton Labs, for people everywhere.
+- Privacy policy: vela-money.app/privacy. Made in Sri Lanka by Zyton Labs, for people everywhere.
 
 How you write:
 - Reply in the visitor's language (English, Sinhala, Tamil, or Sinhala in English letters).

@@ -2,8 +2,8 @@
 // supabase/email-templates use the same look, without pictures or links (spam filters and mail scanners).
 // Tables and inline styles only, so Gmail, Outlook, Apple Mail and phone mail apps all show the same thing.
 
-export const SITE = "https://vela-money.github.io/";
-export const ICON = "https://vela-money.github.io/email-logo.png"; // the sail, transparent background
+export const SITE = "https://vela-money.app/";
+export const ICON = "https://vela-money.app/email-logo.png"; // the sail, transparent background
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const INK = "#17122b", TEXT = "#4a4560", MUTED = "#8a839e", LINE = "#ece8f5", VIOLET = "#6d28d9";
 

@@ -2,7 +2,7 @@
 
 A phone-first expense and savings tracker that works in USD and LKR. It is a static Progressive Web App (plain HTML, CSS and JavaScript), hosted on GitHub Pages:
 
-**https://vela-money.github.io/**
+**https://vela-money.app/**
 
 - **Income & balance:** log expenses and income, see what's left this month.
 - **Accounts:** cash, bank, card and mobile wallets with live balances, and transfers between them (even across currencies).

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.7';
+const APP_VERSION = '4.90.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -26,7 +26,7 @@ const NATIVE_AUTH_REDIRECT = 'io.github.dinsara0611.vela://auth-callback';
 // site. Google sends the person back to Vela's page with a one-time ID token; Supabase checks it (signInWithIdToken).
 // The return page must be listed under "Authorized redirect URIs" of this client in Google Cloud.
 const GOOGLE_CLIENT_ID = '993282465992-4lkv41qu4kvuolbkk5ogqfopq3qufegp.apps.googleusercontent.com';
-const GOOGLE_RETURN_URL = 'https://vela-money.github.io/app/';
+const GOOGLE_RETURN_URL = 'https://vela-money.app/app/';
 const GOOGLE_KEY = 'vela-google-pending';
 // Off until Google Cloud has the return pages above saved and the direct sign-in is tested; until then the
 // sign-in goes through Supabase as before.
@@ -12270,7 +12270,7 @@ const deleteMyAccount = () => {
 
 // Sign in or sign up with a phone number and a 6-digit SMS code (Supabase phone sign-in).
 // The code fills in by itself where the phone allows it: Chrome on Android reads it from the SMS (WebOTP, needs the
-// "@vela-money.github.io #123456" line at the end of the SMS template), and keyboards offer it from the message
+// "@vela-money.app #123456" line at the end of the SMS template), and keyboards offer it from the message
 // (autocomplete="one-time-code"). Vela never reads other messages for this and never keeps the code.
 const phone = { e164: '', step: 'number', resendAt: 0, timer: 0, otpAbort: null, busy: false };
 // Every country's calling code. Names come from the phone's own language (Intl.DisplayNames), sorted A to Z.
@@ -13442,7 +13442,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
         'This statement was made by the Vela app from the entries recorded in it. It is for personal records only. It is not a bank statement, tax document or proof of funds.',
         'Amounts in other currencies are converted with the exchange rate set in Vela on the date this statement was generated, so they can differ from your bank.',
         'Privacy: this file was created on your own device. Vela does not send it anywhere or keep a copy. It contains your financial information, so share it only with people you trust.',
-        'Read how Vela handles your data: vela-money.github.io/privacy'
+        'Read how Vela handles your data: vela-money.app/privacy'
     ];
     doc.setFontSize(7.8);
     const noteLines = notes.map((n) => doc.splitTextToSize(n, R - L - 12));
@@ -13476,7 +13476,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
         doc.line(L, 281, R, 281);
         doc.setFontSize(7);
         doc.setTextColor(...gray);
-        doc.text('Vela  |  Powered by Zyton Labs  |  vela-money.github.io', L, 286);
+        doc.text('Vela  |  Powered by Zyton Labs  |  vela-money.app', L, 286);
         doc.text(`Private and confidential  |  Page ${i} of ${pages}`, R, 286, { align: 'right' });
     }
 
@@ -13511,6 +13511,14 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
 /* =========================================================================
    30. Backup, import, wipe
    ========================================================================= */
+// Vela moved from vela-money.github.io to vela-money.app. Someone using it without an account has entries only in this
+// browser, which the new address can't see: offer a backup first (restore it there in Settings), then go.
+const showMovePrompt = () => showConfirm({
+    title: 'Vela has a new address: vela-money.app',
+    message: "Your entries are saved only in this browser, and the new address can't see them. Download a backup now, then restore it on vela-money.app (Settings › Restore). Or sign in first, and your entries move with your account.",
+    confirmLabel: 'Back up and go', cancelLabel: 'Later', danger: false,
+    onConfirm: async () => { try { await exportBackup(); } catch (e) { /* the card shows what went wrong */ } setTimeout(() => window.VELA_MOVE && window.VELA_MOVE(), 2500); }
+});
 const exportBackup = async () => {
     const { lock, reminderIds, ...config } = state.config;
     const payload = {
@@ -15691,6 +15699,7 @@ const init = () => {
     scheduleReminders();
     fetchLiveExchangeRate();
     setTimeout(showPaymentsPopup, 1200);
+    if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
 };
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

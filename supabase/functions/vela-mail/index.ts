@@ -22,7 +22,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const APP_URL = "https://vela-money.github.io/app/";
+const APP_URL = "https://vela-money.app/app/";
 function welcome(name: string) {
   const hi = name ? `Welcome to Vela, ${name}` : "Welcome to Vela";
   return {

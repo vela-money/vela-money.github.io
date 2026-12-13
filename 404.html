@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        // Vela moved to vela-money.app. The old address sends you there, except someone using Vela without an account
+        // whose entries are only in this browser: the app first offers a backup (window.VELA_MOVE) so nothing is lost.
+        (function () {
+            if (location.hostname !== 'vela-money.github.io') return;
+            var go = function () { location.replace('https://vela-money.app' + location.pathname + location.search + location.hash); };
+            try {
+                var s = localStorage.getItem('VELA_STATE') || '';
+                var signedIn = Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); });
+                if (!signedIn && /"transactions":\[\{/.test(s) && !/access_token=/.test(location.hash)) { window.VELA_MOVE = go; return; }
+            } catch (e) { /* storage blocked: just go */ }
+            go();
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Vela</title>

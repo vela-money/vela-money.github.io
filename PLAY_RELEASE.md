@@ -39,7 +39,7 @@ Play Console › **Create app** › name **Vela**, English, **App**, **Free**, a
 
 | Section | Answer |
 |---|---|
-| Privacy policy | `https://vela-money.github.io/privacy.html` |
+| Privacy policy | `https://vela-money.app/privacy.html` |
 | App access | All features available without special access. Sign-in is optional (email or Google). |
 | Ads | No ads |
 | Content rating | Category **Utility/Productivity**, answer No to everything |
@@ -47,7 +47,7 @@ Play Console › **Create app** › name **Vela**, English, **App**, **Free**, a
 | News / Government / Health app | No |
 | Financial features | **Personal finance / budgeting / expense tracking**. No loans, banking, payments, crypto or investments. |
 | Data safety | See below |
-| Account deletion | URL `https://vela-money.github.io/privacy.html#delete` · in-app: Settings › profile › **Delete my account and data** |
+| Account deletion | URL `https://vela-money.app/privacy.html#delete` · in-app: Settings › profile › **Delete my account and data** |
 
 ### Data safety answers
 
