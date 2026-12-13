@@ -1,5 +1,5 @@
 // Vela: the emails Vela sends itself (welcome, Premium). Sign-in codes are sent by Supabase Auth instead.
-// Called by a signed-in user from the app with {"kind":"welcome"} or {"kind":"premium","plan":"year"|"month"}.
+// Called by a signed-in user from the app with {"kind":"welcome"} or {"kind":"premium"} (after a real Premium payment).
 // It only ever writes to that user's own email address (taken from their access token, never from the request),
 // and each kind is sent once (welcome) or at most once a day (premium), recorded in the user's app_metadata.
 //
@@ -45,16 +45,18 @@ function welcome(name: string) {
   };
 }
 
-function premium(name: string, plan: string) {
+// Sent after a real Premium payment (website, PayHere). Plan and end date come from the account, not the request.
+function premium(name: string, plan: string, until: string, paid: string) {
   const yearly = plan === "year";
+  const price = `${paid} for ${yearly ? "1 year" : "1 month"}`;
   return {
-    subject: "Vela Premium is on (demo, no money taken)",
-    text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nYour ${yearly ? "yearly" : "monthly"} Premium demo is on. No money was taken.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Sync and daily backup on every phone\n\nOpen Vela: ${APP_URL}`,
+    subject: `Vela Premium is on until ${until}`,
+    text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nThank you for your payment: ${price}. Premium is on until ${until}. It doesn't renew by itself; Vela reminds you a few days before it ends.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Sync and daily backup on every phone\n\nOpen Vela: ${APP_URL}\n\nPayHere sends its own receipt for the card payment. Refunds: ${SITE}refund`,
     html: layout({
-      preheader: "Your Premium demo is on. No money was taken.",
-      badge: yearly ? "Premium · yearly" : "Premium · monthly",
+      preheader: `Thank you. Premium is on until ${until}.`,
+      badge: yearly ? "Premium · 1 year" : "Premium · 1 month",
       title: name ? `Premium is on, ${name}` : "Vela Premium is on",
-      subtitle: `Your Premium demo has started. <b>No money was taken.</b>`,
+      subtitle: `Thank you for your payment: <b>${price}</b>. Premium is on until <b>${until}</b>.`,
       body: para("Here's what you have now:") + ticks([
         "<b>Automatic bank tracking</b> from SMS and bank app alerts.",
         "<b>Vela AI</b>: ask about your money in plain words.",
@@ -62,7 +64,7 @@ function premium(name: string, plan: string) {
         "<b>Sync and daily backup</b>, the same money on every phone.",
       ]),
       button: ["Open Vela", APP_URL],
-      foot: "You can turn the demo off any time in Vela → Settings → Vela Premium.<br>Didn't turn this on? Open Vela and check Settings.",
+      foot: `Premium doesn't renew by itself. Vela reminds you a few days before it ends, and you can add more time in Settings → Vela Premium.<br>PayHere sends its own receipt for the card payment. <a href="${SITE}refund">Refund policy</a>.`,
     }),
   };
 }
@@ -102,7 +104,18 @@ Deno.serve(async (req) => {
 
   const meta = user.user_metadata || {};
   const name = String(meta.full_name || meta.name || "").trim().split(/\s+/)[0].slice(0, 40);
-  const mail = kind === "welcome" ? welcome(name) : premium(name, String(body.plan || "month"));
+  let mail;
+  if (kind === "premium") {
+    // Only when the account really has Premium (vela_premium, written by vela-pay-notify after PayHere confirms).
+    const { data: prem } = await admin.from("vela_premium").select("plan, paid_until").eq("user_id", user.id).maybeSingle();
+    if (!prem || Date.parse(prem.paid_until) <= Date.now()) return json({ sent: false, reason: "no_premium" });
+    const until = new Date(prem.paid_until).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Colombo" });
+    // What was paid: the latest confirmed payment (rupees in Sri Lanka, US dollars elsewhere).
+    const { data: pay } = await admin.from("vela_payments").select("amount, currency").eq("user_id", user.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(1).maybeSingle();
+    const amt = pay ? Number(pay.amount) : 0;
+    const paid = !pay ? "Your payment" : pay.currency === "LKR" ? `Rs. ${Math.round(amt).toLocaleString("en-US")}` : `US$${amt.toFixed(2)}`;
+    mail = premium(name, prem.plan, until, paid);
+  } else mail = welcome(name);
 
   if (resendKey) {
     const r = await fetch("https://api.resend.com/emails", {

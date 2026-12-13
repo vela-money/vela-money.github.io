@@ -1606,6 +1606,62 @@ export async function run() {
         g('closeSheet')('modal-premium'); await wait(300);
         return !on || 'Premium turned on without paying';
     });
+    await T('Premium on the website: sign in first, details form, signed checkout to PayHere, then Premium from the account', async () => {
+        window.__realPayClient = g('supabaseClient');
+        const auth = s().auth; const keep = { user: auth.user, isMock: auth.isMock };
+        let started = null, posted = null, mails = 0;
+        const row = { plan: 'year', paid_until: new Date(Date.now() + 365 * 86400000).toISOString(), updated_at: new Date().toISOString() };
+        let premiumRow = null;
+        const q = (single) => { const o = { select: () => o, eq: () => o, maybeSingle: async () => ({ data: single(), error: null }) }; return o; };
+        window.__payClient = {
+            functions: { invoke: async (n, o) => {
+                if (n === 'vela-mail') { mails++; return { data: {}, error: null }; }
+                if (o.body.action === 'config') return { data: { ready: true, sandbox: false }, error: null };
+                started = o.body;
+                return { data: { url: 'https://www.payhere.lk/pay/checkout', order_id: 'VTEST1234', fields: { merchant_id: 'M1', order_id: 'VTEST1234', amount: '2990.00', currency: 'LKR', hash: 'ABC' } }, error: null };
+            } },
+            from: (t) => ({ select: () => q(() => (t === 'vela_premium' ? premiumRow : t === 'vela_payments' ? { status: 'paid' } : null)), upsert: async () => ({ error: null }) }),
+            auth: { onAuthStateChange() {}, signOut: async () => {} }
+        };
+        (0, eval)('supabaseClient = window.__payClient; payCfgAsk = null; payCfg = null');
+        // As a guest: Get Premium asks to sign in first and keeps the plan.
+        g('openPremium')(); await wait(300);
+        let btn = document.querySelector('#premium-body [data-premium-start]');
+        const openLabel = btn && /Get Premium/.test(btn.textContent);
+        btn.click(); await wait(300);
+        const askedSignIn = $('auth-overlay-container').classList.contains('active') && sessionStorage.getItem('vela-pay-plan') === 'year';
+        g('hideAuth')(); sessionStorage.removeItem('vela-pay-plan');
+        // Signed in: the details form, then a POST to PayHere with the server's signed fields.
+        auth.user = { id: 'u-pay', email: 'buyer@example.com', full_name: 'Nimal Perera' }; auth.isMock = false;
+        const realSubmit = HTMLFormElement.prototype.submit;
+        HTMLFormElement.prototype.submit = function () { posted = { action: this.action, fields: Object.fromEntries(new FormData(this)) }; };
+        await g('startPremiumPay')('year'); await wait(300);
+        const form = $('premium-pay-form');
+        const prefilled = form && form.elements.first_name.value === 'Nimal' && form.elements.last_name.value === 'Perera';
+        form.elements.phone.value = '12'; form.requestSubmit(); await wait(200);
+        const phoneChecked = !$('pay-error').hidden && started === null;
+        form.elements.phone.value = '077 123 4567'; form.elements.address.value = 'No. 12, Main Street'; form.elements.city.value = 'Kandy';
+        form.requestSubmit(); await wait(400);
+        HTMLFormElement.prototype.submit = realSubmit;
+        const sent = started && started.plan === 'year' && started.buyer.phone === '0771234567' && started.buyer.city === 'Kandy';
+        const toPayHere = posted && posted.action === 'https://www.payhere.lk/pay/checkout' && posted.fields.hash === 'ABC' && posted.fields.amount === '2990.00';
+        // Back from PayHere: the server has marked the order paid, so Premium turns on from the account.
+        premiumRow = row;
+        (0, eval)("payReturn = 'VTEST1234'; payWatching = false");
+        await g('checkPayReturn')(); await wait(300);
+        const on = g('isPremium')() && g('premiumDemo')().paid === true && /On until/.test($('premium-desc').textContent);
+        const noEnd = !document.querySelector('#premium-body [data-premium-end]');
+        g('closeSheet')('modal-premium'); await wait(300);
+        // Another account on this device doesn't get it.
+        auth.user = { id: 'u-other' };
+        const notOther = !g('isPremium')();
+        auth.user = keep.user; auth.isMock = keep.isMock;
+        (0, eval)('paidPremium = null; payCfgAsk = null; payCfg = null; supabaseClient = window.__realPayClient');
+        localStorage.removeItem('vela-paid-premium'); localStorage.removeItem('vela-pay-buyer'); sessionStorage.removeItem('vela-pay-order');
+        g('updatePremiumDesc')();
+        return (openLabel && askedSignIn && prefilled && phoneChecked && sent && toPayHere && on && noEnd && notOther && mails === 1)
+            || `label ${openLabel}, sign in ${askedSignIn}, prefilled ${prefilled}, phone ${phoneChecked}, sent ${!!sent}, PayHere ${!!toPayHere}, on ${on}, no end ${noEnd}, other ${notOther}, mails ${mails}`;
+    });
     // The rest runs as a Premium user (a test-only switch; real Premium comes from a payment).
     s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
 

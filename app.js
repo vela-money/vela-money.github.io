@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.91.7';
+const APP_VERSION = '4.91.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2571,10 +2571,62 @@ const settleFx = (t) => {
    When Vela is on Google Play, the real purchase goes through Google Play Billing (the only way Play allows for app
    features), which takes the payment by card, mobile bill, Play balance or PayPal. Until then this shows how it will
    look and lets you try Premium as a demo. */
-const PREMIUM_PLANS = [
-    { id: 'month', name: 'Monthly', price: 300, per: 'a month', note: 'Cancel any time' },
-    { id: 'year', name: 'Yearly', price: 2990, per: 'a year', note: 'Rs. 249 a month', badge: 'Best value' }
-];
+// Prices by country. Sri Lanka pays in rupees; everyone else pays in US dollars (PayHere takes only LKR or USD) and
+// sees about how much that is in their own money. The server (vela-pay) has the same prices and decides the charge.
+const PRICE_ZONES = { LK: { cur: 'LKR', month: 249, year: 2690 }, WORLD: { cur: 'USD', month: 1.49, year: 14.99 } };
+const EURO_LANDS = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK';
+const MONEY_OF = { GB: 'GBP', US: 'USD', AU: 'AUD', CA: 'CAD', NZ: 'NZD', IN: 'INR', AE: 'AED', SA: 'SAR', QA: 'QAR', OM: 'OMR', KW: 'KWD', BH: 'BHD', MY: 'MYR', SG: 'SGD', JP: 'JPY', KR: 'KRW', CH: 'CHF', NO: 'NOK', SE: 'SEK', DK: 'DKK', MV: 'MVR', PK: 'PKR', BD: 'BDT', NP: 'NPR', TH: 'THB', HK: 'HKD', CN: 'CNY', ZA: 'ZAR', IL: 'ILS', PL: 'PLN', CZ: 'CZK', HU: 'HUF', TR: 'TRY', PH: 'PHP', ID: 'IDR', VN: 'VND', BR: 'BRL', MX: 'MXN', JO: 'JOD' };
+const REGION_KEY = 'vela-region';
+let priceCountry = (() => {
+    try {
+        const q = new URLSearchParams(location.search).get('region'); // for checking: app/?region=GB
+        if (q && /^[A-Za-z]{2}$/.test(q)) { sessionStorage.setItem(REGION_KEY, q.toUpperCase()); return q.toUpperCase(); }
+        return sessionStorage.getItem(REGION_KEY) || '';
+    } catch (e) { return ''; }
+})();
+// Until the country is known: the phone's time zone (a VPN doesn't change it, so the server's answer wins).
+const tzCountry = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Colombo' ? 'LK' : ''; } catch (e) { return ''; } };
+const priceZoneId = () => ((priceCountry || tzCountry()) === 'LK' ? 'LK' : 'WORLD');
+const zonePrice = () => PRICE_ZONES[priceZoneId()];
+const priceText = (v, cur = zonePrice().cur) => (cur === 'LKR' ? `Rs. ${Math.round(v).toLocaleString('en-US')}` : `US$${Number(v).toFixed(2)}`);
+let usdRates = null; // US dollar to other money, for "about £1.15"
+const localMoney = () => { const c = priceCountry; return c && c !== 'LK' ? (EURO_LANDS.includes(c) ? 'EUR' : MONEY_OF[c] || '') : ''; };
+const priceAbout = (usd) => {
+    const cur = localMoney();
+    if (priceZoneId() !== 'WORLD' || !cur || cur === 'USD' || !usdRates || !usdRates[cur]) return '';
+    try { return `about ${new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(usd * usdRates[cur])}`; } catch (e) { return ''; }
+};
+const premiumPlans = () => {
+    const z = zonePrice();
+    const perMonth = z.cur === 'LKR' ? Math.round(z.year / 12) : Math.round((z.year / 12) * 100) / 100;
+    return [
+        { id: 'month', name: 'Monthly', price: z.month, cur: z.cur, per: 'a month', note: 'One month at a time', about: priceAbout(z.month) },
+        { id: 'year', name: 'Yearly', price: z.year, cur: z.cur, per: 'a year', note: `${priceText(perMonth, z.cur)} a month`, badge: 'Best value', about: priceAbout(z.year) }
+    ];
+};
+// Asks vela-money.app which country this is (once per visit), then the exchange rates if prices show as "about".
+let priceAsk = null;
+const loadPriceZone = () => {
+    if (!priceAsk) {
+        priceAsk = (async () => {
+            if (!priceCountry) {
+                try {
+                    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                    const t = setTimeout(() => ctrl && ctrl.abort(), 5000);
+                    const r = await fetch('https://vela-money.app/api/geo', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+                    clearTimeout(t);
+                    const j = r.ok ? await r.json() : null;
+                    if (j && j.country) { priceCountry = j.country; try { sessionStorage.setItem(REGION_KEY, priceCountry); } catch (e) { /* ignore */ } }
+                } catch (e) { /* offline or blocked: the time zone guess stays */ }
+            }
+            if (priceZoneId() === 'WORLD' && localMoney() && localMoney() !== 'USD') {
+                try { const r = await fetch(RATE_URL, { cache: 'no-store' }); const j = r.ok ? await r.json() : null; if (j && j.rates) usdRates = j.rates; } catch (e) { /* no "about" price */ }
+            }
+            refreshPremiumViews();
+        })();
+    }
+    return priceAsk;
+};
 // Real logos (from logos/) for each way Google Play takes the payment in Sri Lanka.
 const PREMIUM_METHODS = [
     { id: 'card', name: 'Card', note: 'Visa, Mastercard or Amex, saved in Google Play', logos: ['mastercard', 'amex'] },
@@ -2614,14 +2666,228 @@ const premiumPick = { plan: 'year', method: 'card' };
 // Real payments (PayHere on the web, Google Play in the app) aren't switched on yet. Until they are, Premium can't be
 // started by anyone: there is no demo. (Tests switch it on with { test: true } to check the Premium features.)
 const PAYMENTS_OPEN = false;
+/* ---- Real Premium on the website: paid with PayHere, pay each time (1 month or 1 year, nothing renews by itself).
+   The server (vela-pay) signs the checkout and sets the price; PayHere's page takes the card; PayHere then tells
+   vela-pay-notify, which turns Premium on for the account (table vela_premium). This page only reads that row.
+   In the Android app Premium will come through Google Play Billing (Google's rule), so the app doesn't sell it. ---- */
+const PAID_KEY = 'vela-paid-premium';   // last Premium read from the account, so it works offline
+const BUYER_KEY = 'vela-pay-buyer';     // the payment details typed last time, kept on this device only
+const PAY_PLAN_KEY = 'vela-pay-plan';   // a plan picked before signing in: the payment goes on after sign-in
+const PAY_ORDER_KEY = 'vela-pay-order'; // back from PayHere: the order to check
+let paidPremium = (() => { try { return JSON.parse(localStorage.getItem(PAID_KEY) || 'null'); } catch (e) { return null; } })();
+let payCfg = null; // { ready, sandbox } from vela-pay; null until known (then Premium shows "Opening soon")
+let payCfgAsk = null;
+let premiumPayPlan = null; // the plan whose payment details form is showing
+// A PayHere test (sandbox) account takes no real money, so only testers see it: open app/?paytest=1 (and ?paytest=0 to stop).
+const payTester = () => { try { return localStorage.getItem('vela-paytest') === '1'; } catch (e) { return false; } };
+const payOpen = () => !isNative() && !!(payCfg && payCfg.ready && (!payCfg.sandbox || payTester()));
+const premiumPaidNow = () => {
+    const p = paidPremium;
+    const u = state.auth.user;
+    return p && u && !state.auth.isMock && p.uid === u.id && Number(p.until) > Date.now() ? p : null;
+};
 const premiumDemo = () => {
+    const paid = premiumPaidNow();
+    if (paid) return { plan: paid.plan, method: 'card', since: paid.since || Date.now(), until: paid.until, paid: true };
     const d = state.config.premiumDemo;
     if (!d) return null;
     if (d.test) return d;
     return PAYMENTS_OPEN && d.since && Date.now() - d.since < 7 * 86400000 ? d : null;
 };
 const SOON_NOTE = 'Premium can\'t be bought yet: payments open soon. Then you pay by card on the website, or with Google Play in the app, and Vela never sees your card. Until then, nothing is charged.';
-const premiumSoon = () => { haptic(); showToast('Premium opens soon. Payments aren\'t switched on yet, so nothing can be charged.', 'info'); };
+const premiumSoon = () => {
+    haptic();
+    showToast(isNative() ? 'Premium in the app comes soon with Google Play. Nothing can be charged yet.' : 'Premium opens soon. Payments aren\'t switched on yet, so nothing can be charged.', 'info');
+};
+const payDate = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const refreshPremiumViews = () => {
+    updatePremiumDesc();
+    if ($('modal-premium') && openSheets.includes('modal-premium')) renderPremium();
+    if (currentTab === 'premium') renderActive();
+};
+// Are payments set up on the server? Asked once per visit; until the answer comes, Premium says "Opening soon".
+const loadPayConfig = () => {
+    if (isNative() || !supabaseClient) return Promise.resolve(null);
+    if (!payCfgAsk) {
+        payCfgAsk = supabaseClient.functions.invoke('vela-pay', { body: { action: 'config' } })
+            .then(({ data, error }) => { if (!error && data) { payCfg = { ready: !!data.ready, sandbox: !!data.sandbox }; refreshPremiumViews(); } return payCfg; })
+            .catch(() => null);
+    }
+    return payCfgAsk;
+};
+// Premium bought on the website, read from the account (only your own row can be read).
+const loadPaidPremium = async () => {
+    if (!canSync()) return null;
+    try {
+        const { data, error } = await supabaseClient.from('vela_premium').select('plan, paid_until, updated_at').maybeSingle();
+        if (error) return premiumPaidNow();
+        const uid = state.auth.user.id;
+        paidPremium = data ? { uid, plan: data.plan === 'year' ? 'year' : 'month', until: Date.parse(data.paid_until), since: Date.parse(data.updated_at) } : null;
+        try { if (paidPremium) localStorage.setItem(PAID_KEY, JSON.stringify(paidPremium)); else localStorage.removeItem(PAID_KEY); } catch (e) { /* private mode */ }
+        refreshPremiumViews();
+        return premiumPaidNow();
+    } catch (e) { return premiumPaidNow(); }
+};
+// "Get Premium": the payment details form (after sign-in, so Premium stays with the account on every device).
+const startPremiumPay = async (plan) => {
+    premiumPick.plan = plan === 'month' ? 'month' : 'year';
+    prmPlan = premiumPick.plan;
+    if (isNative()) { premiumSoon(); return; }
+    await loadPayConfig();
+    if (!payOpen()) { premiumSoon(); return; }
+    if (!canSync()) {
+        try { sessionStorage.setItem(PAY_PLAN_KEY, premiumPick.plan); } catch (e) { /* ignore */ }
+        closeSheet('modal-premium', true);
+        showToast('Sign in or create an account first, so Premium stays with you on every device.', 'info');
+        showAuth(1);
+        return;
+    }
+    premiumPayPlan = premiumPick.plan;
+    premiumStep = -1;
+    renderPremium();
+    openOrSwap('modal-premium');
+    $('premium-body').scrollTop = 0;
+    haptic();
+};
+const premiumPayHtml = () => {
+    const plan = premiumPlans().find((p) => p.id === premiumPayPlan) || premiumPlans()[1];
+    let b = {};
+    try { b = JSON.parse(localStorage.getItem(BUYER_KEY) || '{}') || {}; } catch (e) { b = {}; }
+    const parts = String((state.auth.user && state.auth.user.full_name) || '').trim().split(/\s+/).filter(Boolean);
+    const val = (k, d = '') => escapeHtml(String(b[k] || d));
+    const f = (id, label, value, attrs) => `<div class="field"><label class="field-label" for="pay-${id}">${label}</label><input class="input" id="pay-${id}" name="${id}" value="${value}" ${attrs}></div>`;
+    const paid = premiumPaidNow();
+    return `<form id="premium-pay-form" class="pay-form" novalidate>
+        <div class="pay-sum">
+            <span class="premium-logo pay-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
+            <span class="pay-sum-text"><b>Vela Premium, ${plan.id === 'year' ? '1 year' : '1 month'}</b><span>${escapeHtml(priceText(plan.price, plan.cur))}${plan.id === 'year' ? ` (${escapeHtml(plan.note)})` : ''}${plan.about ? `, ${escapeHtml(plan.about)}` : ''} · nothing renews by itself</span></span>
+        </div>
+        ${paid ? `<p class="pay-note">${icon('i-check', 'ic ic-sm')}<span>Premium is on until <b>${escapeHtml(payDate(paid.until))}</b>. This adds ${plan.id === 'year' ? 'a year' : 'a month'} after that.</span></p>` : ''}
+        ${payCfg && payCfg.sandbox ? `<p class="pay-note pay-test">${icon('i-info', 'ic ic-sm')}<span><b>Test mode:</b> PayHere's test page, no real money. Use a PayHere test card.</span></p>` : ''}
+        <p class="pay-why">PayHere needs these for the card payment. They go only to PayHere and stay on this device for next time.</p>
+        <div class="pay-two">${f('first_name', 'First name', val('first_name', parts[0] || ''), 'autocomplete="given-name" maxlength="50" required')}${f('last_name', 'Last name', val('last_name', parts.slice(1).join(' ')), 'autocomplete="family-name" maxlength="50" required')}</div>
+        ${f('phone', 'Phone', val('phone'), 'type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="0771234567" required')}
+        ${f('address', 'Address', val('address'), 'autocomplete="street-address" maxlength="100" placeholder="No. 12, Main Street" required')}
+        <div class="pay-two">${f('city', 'City', val('city'), 'autocomplete="address-level2" maxlength="50" required')}${f('country', 'Country', val('country', 'Sri Lanka'), 'autocomplete="country-name" maxlength="50" required')}</div>
+        <div class="field"><span class="field-label">Email for the receipt</span><span class="pay-email">${escapeHtml((state.auth.user && state.auth.user.email) || '')}</span></div>
+        <p class="pay-error" id="pay-error" role="alert" hidden></p>
+        <div class="premium-cta">
+            <button type="submit" class="btn btn-primary btn-block" id="pay-go">${icon('i-lock', 'ic ic-sm')}Pay ${escapeHtml(priceText(plan.price, plan.cur))} on PayHere</button>
+            <p class="premium-cta-note">${plan.cur === 'LKR' ? 'Card, eZ Cash, mCash or bank' : 'Card, charged in US dollars: your bank changes it into your own money,'} on PayHere's secure page. Vela never sees your card.</p>
+            <button type="button" class="link-btn pay-back" data-premium-pay-back>Back</button>
+        </div>
+    </form>`;
+};
+const payError = (msg) => { const el = $('pay-error'); if (el) { el.textContent = msg; el.hidden = !msg; } };
+document.addEventListener('submit', async (e) => {
+    if (!e.target || e.target.id !== 'premium-pay-form') return;
+    e.preventDefault();
+    const form = e.target;
+    const buyer = {};
+    ['first_name', 'last_name', 'phone', 'address', 'city', 'country'].forEach((k) => { buyer[k] = String(form.elements[k].value || '').trim(); });
+    buyer.phone = buyer.phone.replace(/[\s()-]/g, '');
+    const missing = ['first_name', 'last_name', 'phone', 'address', 'city', 'country'].find((k) => !buyer[k]);
+    if (missing) { payError('Fill in every box: PayHere needs them for the payment.'); form.elements[missing].focus(); return; }
+    if (!/^\+?[0-9]{9,15}$/.test(buyer.phone)) { payError('Type a phone number, like 0771234567.'); form.elements.phone.focus(); return; }
+    payError('');
+    try { localStorage.setItem(BUYER_KEY, JSON.stringify(buyer)); } catch (err) { /* private mode */ }
+    const go = $('pay-go');
+    go.disabled = true;
+    go.textContent = 'Opening PayHere…';
+    try {
+        const { data, error } = await supabaseClient.functions.invoke('vela-pay', { body: { action: 'start', plan: premiumPayPlan, zone: priceZoneId(), buyer } });
+        let msg = data && data.error;
+        if (error && !msg) { try { msg = (await error.context.json()).error; } catch (err) { msg = ''; } }
+        if (error || !data || !data.url || !data.fields) throw new Error(msg || 'Couldn’t start the payment. Check the internet and try again.');
+        try { sessionStorage.setItem(PAY_ORDER_KEY, data.order_id); } catch (err) { /* ignore */ }
+        // PayHere's page is opened with a normal form post, the way PayHere asks for it.
+        const post = document.createElement('form');
+        post.method = 'POST';
+        post.action = data.url;
+        post.hidden = true;
+        Object.entries(data.fields).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = String(v); post.appendChild(i); });
+        document.body.appendChild(post);
+        post.submit();
+    } catch (err) {
+        payError(err.message);
+        go.disabled = false;
+        go.innerHTML = `${icon('i-lock', 'ic ic-sm')}Try again`;
+    }
+});
+// Back from PayHere (app/?paid=ORDER or ?paid=cancel). PayHere tells the server, not this page, so the page waits
+// for the account to show the payment (usually a few seconds).
+let payReturn = (() => {
+    const v = new URLSearchParams(location.search).get('paid');
+    if (!v) return null;
+    try { const q = new URLSearchParams(location.search); q.delete('paid'); history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash); } catch (e) { /* ignore */ }
+    return /^V[A-Z0-9]{6,20}$/.test(v) || v === 'cancel' ? v : null;
+})();
+let payWatching = false;
+const checkPayReturn = async () => {
+    if (!payReturn || payWatching) return;
+    if (payReturn === 'cancel') { payReturn = null; showToast('Payment cancelled. Nothing was taken.', 'info'); return; }
+    if (!canSync()) return; // after sign-in
+    payWatching = true;
+    const order = payReturn;
+    showToast('Checking your payment with PayHere…', 'info');
+    for (let i = 0; i < 24; i++) {
+        let status = '';
+        try { const { data } = await supabaseClient.from('vela_payments').select('status').eq('order_id', order).maybeSingle(); status = data ? data.status : ''; } catch (e) { status = ''; }
+        if (status === 'paid') {
+            const p = await loadPaidPremium();
+            payReturn = null; payWatching = false;
+            try { sessionStorage.removeItem(PAY_ORDER_KEY); } catch (e) { /* ignore */ }
+            haptic('MEDIUM');
+            showToast(p ? `Thank you! Premium is on until ${payDate(p.until)}.` : 'Thank you! Your payment went through.', 'success');
+            premiumPayPlan = null; premiumStep = 0; renderPremium(); openOrSwap('modal-premium');
+            sendVelaMail('premium', { plan: p ? p.plan : 'month' });
+            return;
+        }
+        if (status === 'cancelled' || status === 'failed') {
+            payReturn = null; payWatching = false;
+            showToast(status === 'failed' ? 'The payment didn’t go through, so nothing was taken. Try again or use another card.' : 'Payment cancelled. Nothing was taken.', 'warning');
+            return;
+        }
+        await new Promise((r) => setTimeout(r, i < 10 ? 2500 : 5000));
+    }
+    payReturn = null; payWatching = false;
+    showToast('PayHere hasn’t confirmed the payment yet. Premium turns on by itself when it does; look again in a few minutes.', 'warning');
+};
+// Signed in (or opened while signed in): read Premium, finish a return from PayHere, carry on a payment started before sign-in,
+// and say a few days before a paid Premium ends.
+const premiumAfterSignIn = async () => {
+    if (!canSync()) return;
+    await loadPaidPremium();
+    checkPayReturn();
+    let plan = null;
+    try { plan = sessionStorage.getItem(PAY_PLAN_KEY); sessionStorage.removeItem(PAY_PLAN_KEY); } catch (e) { plan = null; }
+    if (plan && !payReturn) setTimeout(() => startPremiumPay(plan), 600);
+    const p = premiumPaidNow();
+    if (p && p.until - Date.now() < 5 * 86400000) {
+        const k = `vela-paid-remind-${new Date().toDateString()}`;
+        try { if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); setTimeout(() => showToast(`Premium ends on ${payDate(p.until)}. Add more time in Settings > Vela Premium.`, 'info'), 2500); } } catch (e) { /* ignore */ }
+    }
+};
+// From the website's Pricing: app/?premium=month or ?premium=year opens Premium with that plan.
+const openPremiumFromLink = () => {
+    const q = new URLSearchParams(location.search);
+    const want = q.get('premium');
+    if (q.get('paytest') === '1' || q.get('paytest') === '0') {
+        try { localStorage.setItem('vela-paytest', q.get('paytest')); } catch (e) { /* ignore */ }
+        q.delete('paytest');
+    }
+    if (want) q.delete('premium');
+    q.delete('region'); // read already (priceCountry)
+    try { history.replaceState(history.state, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash); } catch (e) { /* ignore */ }
+    if (want !== 'month' && want !== 'year') return;
+    premiumPick.plan = want;
+    prmPlan = want;
+    loadPayConfig().then(() => {
+        if (canSync() && payOpen()) { startPremiumPay(want); return; }
+        if (!signedIn() && payOpen()) { try { sessionStorage.setItem(PAY_PLAN_KEY, want); } catch (e) { /* ignore */ } return; } // the sign-in screen is showing
+        premiumStep = -1; renderPremium(); openOrSwap('modal-premium');
+    });
+};
 // Premium features (the "Free or Premium" table): free users see the Premium sheet with why it opened.
 const isPremium = () => !!premiumDemo();
 let premiumWhy = '';
@@ -2637,25 +2903,37 @@ const needPremium = (what) => {
 const premiumLogo = (slug) => `<img class="premium-pay-logo" src="logos/${slug}.webp" alt="" loading="lazy" decoding="async">`;
 const premiumCell = (v) => (v === true ? `<span class="premium-yes" aria-label="Yes">${icon('i-check', 'ic ic-sm')}</span>` : v === false ? '<span class="premium-no" aria-label="No">–</span>' : escapeHtml(v));
 const renderPremium = () => {
+    if (premiumPayPlan && canSync() && payOpen()) { $('premium-body').innerHTML = premiumPayHtml(); return; }
     const d = premiumDemo();
     if (d && premiumStep >= 0) { $('premium-body').innerHTML = premiumStepsHtml(); return; }
-    const plan = PREMIUM_PLANS.find((p) => p.id === (d ? d.plan : premiumPick.plan)) || PREMIUM_PLANS[0];
+    const plan = premiumPlans().find((p) => p.id === (d ? d.plan : premiumPick.plan)) || premiumPlans()[0];
     const method = PREMIUM_METHODS.find((m) => m.id === (d ? d.method : premiumPick.method)) || PREMIUM_METHODS[0];
-    const lkr = (v) => formatCurrency(v, 'LKR').replace(/\.00$/, '');
     const hero = `<div class="premium-hero">
             <span class="premium-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
-            <p class="premium-kicker">${d ? 'Demo on' : 'Vela'}</p>
+            <p class="premium-kicker">${d ? (d.paid ? 'Vela' : 'Demo on') : 'Vela'}</p>
             <h3 class="premium-name">Premium</h3>
-            <p class="premium-tag">${d ? 'Everything in Vela, nothing charged' : 'Your money tracks itself'}</p>
+            <p class="premium-tag">${d ? (d.paid ? 'Everything in Vela is on' : 'Everything in Vela, nothing charged') : 'Your money tracks itself'}</p>
         </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium.</span></p>` : ''}`;
     const features = `<ul class="premium-grid">${PREMIUM_FEATURES.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span><strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
     const compare = `<table class="premium-compare"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>`;
+    if (d && d.paid) {
+        $('premium-body').innerHTML = `${hero}
+            <div class="premium-active">
+                <p class="premium-badge">${icon('i-check', 'ic ic-sm')} Premium is on until ${escapeHtml(payDate(d.until))}</p>
+                <p class="faint">Paid for ${d.plan === 'year' ? '1 year' : '1 month'}. It doesn't renew by itself: Vela reminds you a few days before it ends.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got, step by step</button>
+            <h3 class="section-label">Included</h3>${features}
+            ${payOpen() ? `<button type="button" class="btn btn-secondary btn-block" data-premium-more="year">Add a year (${escapeHtml(priceText(zonePrice().year))})</button>
+            <button type="button" class="link-btn pay-back" data-premium-more="month">Add a month (${escapeHtml(priceText(zonePrice().month))})</button>` : ''}`;
+        return;
+    }
     if (d) {
         const left = Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000));
         $('premium-body').innerHTML = `${hero}
             <div class="premium-active">
-                <p class="premium-badge">${icon('i-check', 'ic ic-sm')} ${escapeHtml(plan.name)} · ${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)}</p>
+                <p class="premium-badge">${icon('i-check', 'ic ic-sm')} ${escapeHtml(plan.name)} · ${escapeHtml(priceText(plan.price, plan.cur))} ${escapeHtml(plan.per)}</p>
                 <p class="premium-paid">Paid with <strong>${escapeHtml(method.name.toLowerCase())}</strong> <span class="premium-logos">${method.logos.map(premiumLogo).join('')}</span></p>
                 <p class="faint">Demo: <strong>no money was taken</strong> and nothing will be charged. It ends by itself in ${left} day${left === 1 ? '' : 's'}.</p>
             </div>
@@ -2665,21 +2943,26 @@ const renderPremium = () => {
         return;
     }
     $('premium-body').innerHTML = `${hero}
-        <div class="premium-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => `<button type="button" class="premium-plan" role="radio" aria-checked="${p.id === plan.id}" data-premium-plan="${p.id}">
+        <div class="premium-plans" role="radiogroup" aria-label="Plan">${premiumPlans().map((p) => `<button type="button" class="premium-plan" role="radio" aria-checked="${p.id === plan.id}" data-premium-plan="${p.id}">
             ${p.badge ? `<span class="premium-plan-badge">${escapeHtml(p.badge)}</span>` : ''}
             <span class="premium-plan-name">${escapeHtml(p.name)}</span>
-            <span class="premium-plan-price">${escapeHtml(lkr(p.price))}</span>
-            <span class="premium-plan-per">${escapeHtml(p.per)}</span>
+            <span class="premium-plan-price">${escapeHtml(priceText(p.price, p.cur))}</span>
+            <span class="premium-plan-per">${escapeHtml(p.per)}${p.about ? ` · ${escapeHtml(p.about)}` : ''}</span>
             <span class="premium-plan-note">${escapeHtml(p.note)}</span></button>`).join('')}</div>
         <h3 class="section-label">Everything in Premium</h3>${features}
         <h3 class="section-label">Free or Premium</h3>${compare}
-        <h3 class="section-label">Pay with</h3>
+        ${payOpen() ? `<h3 class="section-label">Pay with</h3>
+        <div class="premium-method pay-ways"><span class="premium-method-text"><strong>${plan.cur === 'LKR' ? 'Card, eZ Cash, mCash or bank' : 'Card from any country'}</strong><span>${plan.cur === 'LKR' ? 'On PayHere\'s secure page. Vela never sees your card.' : 'Charged in US dollars on PayHere\'s secure page; your bank changes it into your own money. Vela never sees your card.'}</span></span>
+            <span class="premium-logos">${['mastercard', 'amex', 'payhere'].map(premiumLogo).join('')}</span></div>
+        <p class="premium-demo-note">${icon('i-check', 'ic ic-sm')}<span><strong>Pay once, nothing renews by itself.</strong> ${plan.id === 'year' ? 'A year' : 'A month'} of Premium from the day you pay. Vela reminds you before it ends. <a href="../refund" target="_blank" rel="noopener">Refund policy</a></span></p>
+        <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start>Get Premium · ${escapeHtml(priceText(plan.price, plan.cur))}</button>
+        <p class="premium-cta-note">${escapeHtml(priceText(plan.price, plan.cur))} ${escapeHtml(plan.per)}${plan.id === 'year' ? ` (${escapeHtml(plan.note)})` : ''}${plan.about ? `, ${escapeHtml(plan.about)}` : ''} · ${canSync() ? 'pay on PayHere' : 'sign in first'}</p></div>` : `<h3 class="section-label">Pay with</h3>
         <div class="premium-methods" role="radiogroup" aria-label="Payment method">${PREMIUM_METHODS.map((m) => `<button type="button" class="premium-method" role="radio" aria-checked="${m.id === method.id}" data-premium-method="${m.id}">
             <span class="premium-method-text"><strong>${escapeHtml(m.name)}</strong><span>${escapeHtml(m.note)}</span></span>
             <span class="premium-logos">${m.logos.map(premiumLogo).join('')}</span></button>`).join('')}</div>
         <p class="premium-demo-note">${icon('i-lock', 'ic ic-sm')}<span><strong>Opening soon:</strong> ${escapeHtml(SOON_NOTE)}</span></p>
         <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start aria-disabled="true">Opening soon</button>
-        <p class="premium-cta-note">${escapeHtml(lkr(plan.price))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · not on sale yet</p></div>`;
+        <p class="premium-cta-note">${escapeHtml(priceText(plan.price, plan.cur))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · not on sale yet</p></div>`}`;
 };
 // After Premium is turned on: a short guide, one step at a time, each with a button that opens that feature.
 const PREMIUM_STEPS = [
@@ -2740,7 +3023,7 @@ const premiumTry = (i) => {
         else if (what === 'look') openLook();
     }, 280);
 };
-const openPremium = () => { premiumWhy = ''; premiumStep = -1; renderPremium(); openSheet('modal-premium'); };
+const openPremium = () => { premiumWhy = ''; premiumStep = -1; premiumPayPlan = null; renderPremium(); openSheet('modal-premium'); loadPayConfig(); if (canSync()) loadPaidPremium(); };
 
 /* Customize Vela (a Premium feature, open to everyone until Google Play payments are live).
    Accent colour, font and text size are kept on this phone (localStorage 'vela-look') so they apply before
@@ -3032,7 +3315,10 @@ const premiumClick = (e) => {
     const method = e.target.closest('[data-premium-method]');
     if (plan) { premiumPick.plan = plan.dataset.premiumPlan; renderPremium(); return; }
     if (method) { premiumPick.method = method.dataset.premiumMethod; renderPremium(); return; }
-    if (e.target.closest('[data-premium-start]') && !PAYMENTS_OPEN) { premiumSoon(); return; }
+    if (e.target.closest('[data-premium-pay-back]')) { premiumPayPlan = null; renderPremium(); return; }
+    const more = e.target.closest('[data-premium-more]');
+    if (more) { startPremiumPay(more.dataset.premiumMore); return; }
+    if (e.target.closest('[data-premium-start]') && !PAYMENTS_OPEN) { startPremiumPay(premiumPick.plan); return; }
     if (e.target.closest('[data-premium-start]')) {
         state.config.premiumDemo = { plan: premiumPick.plan, method: premiumPick.method, since: Date.now() };
         premiumStep = 0;
@@ -3070,7 +3356,7 @@ const updatePremiumDesc = () => {
     const el = $('premium-desc');
     if (!el) return;
     const d = premiumDemo();
-    el.textContent = d ? `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged` : 'Rs. 300 a month. Opening soon';
+    el.textContent = d ? (d.paid ? `On until ${payDate(d.until)}` : `Demo on: ${Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000))} days left, nothing charged`) : payOpen() ? `${priceText(zonePrice().month)} a month or ${priceText(zonePrice().year)} a year` : `${priceText(zonePrice().month)} a month. Opening soon`;
 };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#premium-body')) premiumClick(e); });
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#look-body')) lookClick(e); });
@@ -6646,7 +6932,7 @@ const PAGE_HEADS = {
         label: premiumDemo() ? 'Your Premium, all in one place' : 'Vela Premium, all in one place', // a different label redraws the buttons
         actions: premiumDemo()
             ? `<button type="button" class="dk-round" data-prm="look" aria-label="Change the look">${icon('i-palette', 'ic')}</button><button type="button" class="dk-new" data-prm="guide">${icon('i-check', 'ic')}What I got</button>`
-            : `<button type="button" class="dk-round" data-prm="look" aria-label="Try colors and fonts">${icon('i-palette', 'ic')}</button><button type="button" class="dk-new" data-prm="start">${icon('i-target', 'ic')}Try it free</button>`
+            : `<button type="button" class="dk-round" data-prm="look" aria-label="Try colors and fonts">${icon('i-palette', 'ic')}</button><button type="button" class="dk-new" data-prm="start">${icon('i-target', 'ic')}${payOpen() ? 'Get Premium' : 'Opening soon'}</button>`
     }),
     analytics: () => ({
         lines: [['Where', pgChip('i-wallet'), 'your'], ['money', pgChip('i-pie', true), 'goes']],
@@ -6699,10 +6985,15 @@ const renderPremiumPage = () => {
     let box = $('prm');
     if (!box) { box = document.createElement('div'); box.id = 'prm'; box.className = 'prm'; view.appendChild(box); }
     const d = premiumDemo();
-    const lkr = (v) => formatCurrency(v, 'LKR').replace(/\.00$/, '');
-    const plan = PREMIUM_PLANS.find((p) => p.id === (d ? d.plan : prmPlan)) || PREMIUM_PLANS[0];
+    const plan = premiumPlans().find((p) => p.id === (d ? d.plan : prmPlan)) || premiumPlans()[0];
     const left = d ? Math.max(1, 7 - Math.floor((Date.now() - d.since) / 86400000)) : 7;
-    const status = d
+    const status = d && d.paid
+        ? `<section class="dk-card dk-hl prm-status">
+            <div class="dk-card-head"><span class="dk-ico">${icon('i-check')}</span><h3>Premium is on</h3><span class="prm-pill">${d.plan === 'year' ? '1 year' : '1 month'}</span></div>
+            <div class="dk-big"><span class="prm-big">Until ${escapeHtml(payDate(d.until))}</span><span class="dk-tag">Paid · nothing renews by itself</span></div>
+            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="guide">Show me what I got</button>${payOpen() ? '<button type="button" class="prm-btn" data-prm="start">Add more time</button>' : ''}</div>
+        </section>`
+        : d
         ? `<section class="dk-card dk-hl prm-status">
             <div class="dk-card-head"><span class="dk-ico">${icon('i-check')}</span><h3>Premium is on</h3><span class="prm-pill">${escapeHtml(plan.name)}</span></div>
             <div class="dk-big"><span class="prm-big">${left} day${left === 1 ? '' : 's'} left</span><span class="dk-tag">Demo · no money taken</span></div>
@@ -6711,15 +7002,15 @@ const renderPremiumPage = () => {
         </section>`
         : `<section class="dk-card dk-hl prm-status">
             <div class="dk-card-head"><span class="dk-ico">${icon('i-target')}</span><h3>Your money tracks itself</h3></div>
-            <div class="dk-big"><span class="prm-big">${escapeHtml(lkr(plan.price))}</span><span class="dk-tag">${escapeHtml(plan.per)} · opening soon</span></div>
+            <div class="dk-big"><span class="prm-big">${escapeHtml(priceText(plan.price, plan.cur))}</span><span class="dk-tag">${escapeHtml(plan.per)} · ${payOpen() ? 'pay once, nothing renews by itself' : 'opening soon'}</span></div>
             <p class="prm-lead">Bank tracking, Vela AI, reports, sync and backup, receipt photos and more, all switched on.</p>
-            <div class="prm-actions"><button type="button" class="prm-btn is-white" data-prm="start" aria-disabled="true">Opening soon</button><button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
+            <div class="prm-actions">${payOpen() ? `<button type="button" class="prm-btn is-white" data-prm="start">Get Premium · ${escapeHtml(priceText(plan.price, plan.cur))}</button>` : '<button type="button" class="prm-btn is-white" data-prm="start" aria-disabled="true">Opening soon</button>'}<button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
         </section>`;
-    const plans = `<div class="prm-plans" role="radiogroup" aria-label="Plan">${PREMIUM_PLANS.map((p) => {
+    const plans = `<div class="prm-plans" role="radiogroup" aria-label="Plan">${premiumPlans().map((p) => {
         const on = p.id === plan.id;
-        return `<button type="button" class="dk-card prm-plan${on ? ' is-on' : ''}" role="radio" aria-checked="${on}" data-prm-plan="${p.id}" ${d ? 'disabled' : ''}>
+        return `<button type="button" class="dk-card prm-plan${on ? ' is-on' : ''}" role="radio" aria-checked="${on}" data-prm-plan="${p.id}" ${d && !d.paid ? 'disabled' : ''}>
             <span class="prm-plan-top"><b>${escapeHtml(p.name)}</b>${p.badge ? `<span class="prm-badge">${escapeHtml(p.badge)}</span>` : ''}</span>
-            <span class="prm-price">${escapeHtml(lkr(p.price))}</span><span class="prm-per">${escapeHtml(p.per)}</span>
+            <span class="prm-price">${escapeHtml(priceText(p.price, p.cur))}</span><span class="prm-per">${escapeHtml(p.per)}${p.about ? ` · ${escapeHtml(p.about)}` : ''}</span>
             <span class="prm-note">${escapeHtml(p.note)}</span>
             <span class="prm-radio" aria-hidden="true">${icon('i-check', 'ic')}</span>
         </button>`;
@@ -6737,7 +7028,7 @@ const renderPremiumPage = () => {
         <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3>Free or Premium</h3></div>
         <table><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>
-        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} Opening soon: ${escapeHtml(SOON_NOTE)}</p>
+        <p class="prm-small">${icon('i-lock', 'ic ic-sm')} ${payOpen() ? 'Pay on PayHere\u2019s secure page by card, eZ Cash, mCash or bank. Vela never sees your card, and nothing renews by itself.' : `Opening soon: ${escapeHtml(SOON_NOTE)}`}</p>
     </section>`;
     box.innerHTML = `<div class="prm-top">${status}${plans}</div>${feats}${compare}`;
 };
@@ -6758,7 +7049,7 @@ document.addEventListener('click', (e) => {
     const a = t.dataset.prm;
     if (a === 'look') openLook();
     else if (a === 'guide') { premiumStep = 0; renderPremium(); openSheet('modal-premium'); }
-    else if (a === 'start' && !PAYMENTS_OPEN) premiumSoon();
+    else if (a === 'start' && !PAYMENTS_OPEN) startPremiumPay(prmPlan);
     else if (a === 'start') {
         premiumPick.plan = prmPlan;
         state.config.premiumDemo = { plan: prmPlan, method: premiumPick.method, since: Date.now() };
@@ -11638,6 +11929,7 @@ const showGetApp = (force = false) => {
     const box = $('get-app');
     if (!box || isNative() || !window.matchMedia('(max-width: 767px)').matches) return;
     if (!force && window.matchMedia('(display-mode: standalone)').matches) return;
+    if (!force && (payReturn || /[?&]premium=/.test(location.search))) return; // paying on the website: don't cover it
     if (!force) { try { if (localStorage.getItem(GET_APP_KEY) === '1') return; } catch (e) { return; } }
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     $('get-app-ios').hidden = !ios;
@@ -12115,6 +12407,7 @@ const finishSession = async (user) => {
     }
     updateUserProfileUI();
     renderActive();
+    premiumAfterSignIn();
 };
 
 const LOOK_USER_KEY = (uid) => `${LOOK_KEY}@${uid}`;
@@ -15919,6 +16212,7 @@ const init = () => {
     if (fromGoogle) history.replaceState(null, '', location.pathname + location.search);
     initSupabase();
     initNative();
+    openPremiumFromLink(); // after Supabase is ready: it asks the server whether payments are on
     if (supabaseClient) {
         // Defer work out of the callback: awaiting Supabase calls inside it can deadlock the client.
         supabaseClient.auth.onAuthStateChange((event, session) => { setTimeout(() => onAuthEvent(event, session), 0); });
@@ -15930,6 +16224,9 @@ const init = () => {
     fetchLiveExchangeRate();
     setTimeout(showPaymentsPopup, 1200);
     if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
+    loadPayConfig();
+    loadPriceZone();
+    if (signedIn()) setTimeout(premiumAfterSignIn, 1500);
     // From the website's "Get the app" button (app/?get=app): show the Android app screen, then tidy the address.
     if (/[?&]get=app\b/.test(location.search)) {
         showGetApp(true);

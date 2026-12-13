@@ -435,6 +435,9 @@
         .plan-main .plan-btn:hover { background: #f1eaff; }
         .plan-tag { position: absolute; top: 22px; right: 22px; padding: 5px 12px; border-radius: 999px; background: #fff; color: var(--violet); font-size: .8rem; font-weight: 700; }
         .plan-tag.soft { background: rgba(15, 157, 99, .12); color: var(--mint); }
+        .plan-about { flex-basis: 100%; font-style: normal; font-size: .9rem; color: var(--ink-3); }
+        .plan-about:empty { display: none; }
+        .plan-main .plan-about { color: rgba(255, 255, 255, .8); }
         .plan-note { margin: 22px 0 0; color: var(--ink-3); font-size: .95rem; max-width: 46em; }
         .plan-note a { color: var(--violet); }
         @media (max-width: 960px) { .plans { grid-template-columns: 1fr; max-width: 520px; } .pricing { padding: 20px var(--gut) 80px; } }
@@ -858,30 +861,30 @@
                 <div class="more-h">
                     <span class="small">Pricing</span>
                     <h2>Free to use. <em class="s">Premium if you want more.</em></h2>
-                    <p class="lede">Prices are in Sri Lankan rupees. Cards from any country work; your bank changes the amount into your own money.</p>
+                    <p class="lede" data-price-lede>Prices are in Sri Lankan rupees. Cards from any country work; your bank changes the amount into your own money.</p>
                 </div>
                 <div class="plans">
                     <article class="plan">
                         <h3>Free</h3>
-                        <p class="plan-price"><b>Rs. 0</b><span>forever</span></p>
+                        <p class="plan-price"><b data-price="free">Rs. 0</b><span>forever</span></p>
                         <ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Income, expenses and transfers</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Accounts, budgets and bills</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Charts and monthly summaries</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Sync between phone and computer</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Backups you can download</span></li></ul>
                         <a class="plan-btn" href="app/?auth=signup">Create a free account</a>
                     </article>
                     <article class="plan plan-main">
                         <h3>Premium monthly</h3>
-                        <p class="plan-price"><b>Rs. 300</b><span>a month</span></p>
+                        <p class="plan-price"><b data-price="month">Rs. 249</b><span>a month</span><em class="plan-about" data-about="month"></em></p>
                         <ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Everything in Free</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Vela AI</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>PDF reports and spreadsheet export</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Automatic bank recording</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Receipt photos, unlimited goals and funds</span></li></ul>
-                        <a class="plan-btn" href="app/?auth=signup">Get Premium</a>
+                        <a class="plan-btn" href="app/?premium=month">Get Premium</a>
                     </article>
                     <article class="plan">
                         <span class="plan-tag soft">Best value</span>
                         <h3>Premium yearly</h3>
-                        <p class="plan-price"><b>Rs. 2,990</b><span>a year (Rs. 249 a month)</span></p>
+                        <p class="plan-price"><b data-price="year">Rs. 2,690</b><span data-per-year>a year (Rs. 224 a month)</span><em class="plan-about" data-about="year"></em></p>
                         <ul><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Everything in Premium monthly</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>One payment a year</span></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Full refund within 7 days of paying</span></li></ul>
-                        <a class="plan-btn" href="app/?auth=signup">Get Premium yearly</a>
+                        <a class="plan-btn" href="app/?premium=year">Get Premium yearly</a>
                     </article>
                 </div>
-                <p class="plan-note">Cancel any time and Premium stays on until the paid time ends. Read the <a href="terms">Terms and Conditions</a> and the <a href="refund">Refund Policy</a>.</p>
+                <p class="plan-note">On the website you pay once for a month or a year. Nothing renews by itself, so there is nothing to cancel. Read the <a href="terms">Terms and Conditions</a> and the <a href="refund">Refund Policy</a>.</p>
             </div>
         </section>
 
@@ -1405,6 +1408,56 @@
     if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (apps) {
         if (apps.some(function (x) { return x.id === PKG; })) say('Open app');
     }).catch(function () { /* unknown: stays Install app (the tap still opens Vela if it's there) */ });
+})();
+</script>
+<script>
+/* Premium prices by country. Sri Lanka: rupees (Rs. 249 a month, Rs. 2,690 a year). Everywhere else: US dollars
+   (US$1.49, US$14.99; PayHere charges only LKR or USD) with about how much that is in the visitor's own money.
+   The country comes from vela-money.app/api/geo (Vercel knows it from the internet address, so a VPN counts).
+   The same prices are in app.js (PRICE_ZONES) and on the server (vela-pay), which decides the real charge. */
+(function () {
+    var Z = { LK: { cur: 'LKR', month: 249, year: 2690 }, WORLD: { cur: 'USD', month: 1.49, year: 14.99 } };
+    var EURO = 'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK';
+    var MONEY = { GB: 'GBP', US: 'USD', AU: 'AUD', CA: 'CAD', NZ: 'NZD', IN: 'INR', AE: 'AED', SA: 'SAR', QA: 'QAR', OM: 'OMR', KW: 'KWD', BH: 'BHD', MY: 'MYR', SG: 'SGD', JP: 'JPY', KR: 'KRW', CH: 'CHF', NO: 'NOK', SE: 'SEK', DK: 'DKK', MV: 'MVR', PK: 'PKR', BD: 'BDT', NP: 'NPR', TH: 'THB', HK: 'HKD', CN: 'CNY', ZA: 'ZAR', IL: 'ILS', PL: 'PLN', CZ: 'CZK', HU: 'HUF', TR: 'TRY', PH: 'PHP', ID: 'IDR', VN: 'VND', BR: 'BRL', MX: 'MXN', JO: 'JOD' };
+    var txt = function (v, cur) { return cur === 'LKR' ? 'Rs. ' + Math.round(v).toLocaleString('en-US') : 'US$' + Number(v).toFixed(2); };
+    var set = function (sel, v) { var el = document.querySelector(sel); if (el) el.textContent = v; };
+    var show = function (country, rates) {
+        var z = Z[country === 'LK' ? 'LK' : 'WORLD'];
+        var perMonth = z.cur === 'LKR' ? Math.round(z.year / 12) : Math.round(z.year / 12 * 100) / 100;
+        set('[data-price="free"]', z.cur === 'LKR' ? 'Rs. 0' : 'US$0');
+        set('[data-price="month"]', txt(z.month, z.cur));
+        set('[data-price="year"]', txt(z.year, z.cur));
+        set('[data-per-year]', 'a year (' + txt(perMonth, z.cur) + ' a month)');
+        set('[data-price-lede]', z.cur === 'LKR' ? 'Prices are in Sri Lankan rupees. Cards from any country work; your bank changes the amount into your own money.' : 'Prices are in US dollars, and cards from any country work. Your bank changes the amount into your own money.');
+        var cur = country && country !== 'LK' ? (EURO.indexOf(country) >= 0 ? 'EUR' : MONEY[country]) : '';
+        ['month', 'year'].forEach(function (k) {
+            var about = '';
+            if (z.cur === 'USD' && cur && cur !== 'USD' && rates && rates[cur]) {
+                try { about = 'about ' + new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(z[k] * rates[cur]) + ' in your money'; } catch (e) { about = ''; }
+            }
+            set('[data-about="' + k + '"]', about);
+        });
+    };
+    var country = '';
+    try {
+        var q = new URLSearchParams(location.search).get('region'); // for checking: ?region=GB
+        if (q && /^[A-Za-z]{2}$/.test(q)) sessionStorage.setItem('vela-region', q.toUpperCase());
+        country = sessionStorage.getItem('vela-region') || '';
+    } catch (e) { country = ''; }
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Colombo' ? 'LK' : ''; } catch (e) { tz = ''; }
+    show(country || tz, null);
+    var rates = function (c) {
+        if (c === 'LK' || !c) return;
+        fetch('https://open.er-api.com/v6/latest/USD').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.rates) show(c, j.rates); }).catch(function () {});
+    };
+    if (country) { rates(country); return; }
+    fetch('/api/geo', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || !j.country) return;
+        try { sessionStorage.setItem('vela-region', j.country); } catch (e) { /* ignore */ }
+        show(j.country, null);
+        rates(j.country);
+    }).catch(function () {});
 })();
 </script>
 </body>
