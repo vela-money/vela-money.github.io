@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.90.5';
+const APP_VERSION = '4.90.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -8780,6 +8780,32 @@ const aiError = async (error) => {
     return code && code.length < 320 ? code : 'Vela AI had a problem. Try again.';
 };
 
+// Questions about spending, saving or budgets get a picture under the answer, like Home: the money bar (how much
+// of what came in is spent) and the biggest categories with their share. Numbers come from the app, not the AI.
+const aiVisual = (q) => {
+    if (!/spen|spent|save|saving|budget|categor|money go|left|month|cost|afford|expens/i.test(String(q || ''))) return '';
+    const st = monthStats();
+    if (!(st.spent > 0) && !(st.income > 0)) return '';
+    const cur = dcur();
+    const short = (v) => escapeHtml(formatCompact(v, cur));
+    const over = st.income > 0 && st.spent > st.income;
+    const pct = st.income > 0 ? Math.min(100, (st.spent / st.income) * 100) : 100;
+    const on = Math.max(st.spent > 0 ? 1 : 0, Math.round(pct / 10));
+    const segs = Array.from({ length: 10 }, (_, i) => `<i class="${i < on ? (over ? 'on over' : 'on') : ''}" style="--i:${i}"></i>`).join('');
+    const cats = Object.entries(st.byCat || {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const top = cats.length ? cats[0][1] : 0;
+    const rows = cats.map(([id, v], i) => {
+        const c = catById(id, 'expense');
+        const share = st.spent > 0 ? Math.round((v / st.spent) * 100) : 0;
+        return `<li style="--c:${catColor(c)};--w:${top > 0 ? Math.max(6, (v / top) * 100) : 0}%;--i:${i}"><span class="ai-viz-name">${escapeHtml(c.name)}</span><span class="ai-viz-bar"><i></i></span><span class="ai-viz-amt">${short(v)} <small>${share}%</small></span></li>`;
+    }).join('');
+    const budgetLine = state.config.budgetOn !== false && st.budget > 0 ? `<p class="ai-viz-note">Budget: ${short(st.spent)} of ${short(st.budget)} used (${Math.round(st.budgetPct || 0)}%)</p>` : '';
+    return `<div class="ai-viz" role="img" aria-label="Spent ${short(st.spent)} of ${short(st.income)} income this month">
+        <div class="ai-viz-head"><span>This month</span><b>${short(st.spent)}</b><small>${st.income > 0 ? (over ? `spent ${short(st.spent - st.income)} more than came in` : `${Math.round(pct)}% of ${short(st.income)} income`) : 'no income yet'}</small></div>
+        <div class="ai-viz-segs" aria-hidden="true">${segs}</div>
+        ${rows ? `<ul class="ai-viz-cats">${rows}</ul>` : ''}${budgetLine}
+    </div>`;
+};
 const aiAsk = async (text) => {
     aiBusy = true;
     $('bot-send').disabled = true;
@@ -8792,7 +8818,7 @@ const aiAsk = async (text) => {
         const reply = String((data && data.text) || '').trim();
         typing.remove();
         botSay((reply ? aiText(reply) : (drafts.length ? (drafts.length > 1 ? 'Here they are. Tap Add on each one to save.' : 'Here it is. Tap Add to save.') : "Sorry, I don't have an answer for that."))
-            + drafts.map((d) => draftCard(d)).join(''));
+            + drafts.map((d) => draftCard(d)).join('') + (drafts.length ? '' : aiVisual(text)));
         const note = drafts.length ? ` [Prepared for the user to add: ${drafts.map((d) => `${d.desc} ${formatCurrency(d.amount, d.currency)} (${d.type}, ${d.date})`).join('; ')}]` : '';
         aiHistory.push({ role: 'user', text }, { role: 'model', text: (reply || 'Prepared entries.') + note });
     } catch (err) {
