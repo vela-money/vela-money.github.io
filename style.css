@@ -7752,3 +7752,27 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
     #tab-settings .profile-card .sync-row .sync-detail { overflow-wrap: anywhere; }
     #tab-settings .profile-card .sync-row .btn { width: 100%; justify-content: center; min-height: 42px; white-space: nowrap; }
 }
+
+/* 4.90.1 — the menu bar as it was before the glass changes (owner asked for the old one back).
+   Dark: see-through round tabs, the open one a lighter pill with a soft glow. Light: soft grey tabs, a dark open pill. */
+@media (max-width: 959px) {
+    html .tabbar.tabbar, html[data-theme] .tabbar.tabbar {
+        background: rgba(14, 15, 16, 0.55) !important; border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 40px -14px rgba(0, 0, 0, 0.8) !important;
+        -webkit-backdrop-filter: blur(22px) saturate(160%) !important; backdrop-filter: blur(22px) saturate(160%) !important;
+    }
+    html .tabbar.tabbar::before { display: none !important; }
+    html .tabbar .tab, html[data-theme] .tabbar .tab {
+        background: rgba(255, 255, 255, 0.06) !important; border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important; color: rgba(255, 255, 255, 0.72) !important;
+    }
+    html .tabbar .tab::after, html[data-theme] .tabbar .tab::after { display: none !important; }
+    html .tabbar .tab.active, html[data-theme] .tabbar .tab.active, html:not([data-theme="light"]) .tabbar .tab.active {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14)) !important; border-color: rgba(255, 255, 255, 0.22) !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 24px -8px rgba(var(--primary-hi-rgb), 0.8) !important; color: #fff !important;
+    }
+    html:not([data-theme="light"]) .tabbar .tab.active .ic { color: currentColor !important; }
+    html[data-theme="light"] .tabbar.tabbar { background: rgba(255, 255, 255, 0.72) !important; border-color: rgba(20, 18, 30, 0.08) !important; box-shadow: inset 0 1px 0 #fff, 0 16px 34px -14px rgba(30, 20, 60, 0.35) !important; }
+    html[data-theme="light"] .tabbar .tab { background: rgba(19, 18, 24, 0.05) !important; border-color: rgba(19, 18, 24, 0.06) !important; box-shadow: none !important; color: rgba(19, 18, 24, 0.6) !important; }
+    html[data-theme="light"] .tabbar .tab.active { background: #131218 !important; border-color: #131218 !important; box-shadow: none !important; color: #fff !important; }
+}
