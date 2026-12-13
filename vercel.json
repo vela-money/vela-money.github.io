@@ -10,5 +10,18 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "velamoney.vercel.app"
+        }
+      ],
+      "destination": "https://vela-money.app/:path*",
+      "permanent": true
+    }
   ]
 }
