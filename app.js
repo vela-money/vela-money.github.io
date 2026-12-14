@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.95.1';
+const APP_VERSION = '4.96.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -354,10 +354,36 @@ const CURRENCIES = {
     MYR: { symbol: 'RM ', name: 'Malaysian ringgit' },
     JPY: { symbol: '¥', name: 'Japanese yen' },
     CNY: { symbol: 'CN¥', name: 'Chinese yuan' },
-    MVR: { symbol: 'Rf ', name: 'Maldivian rufiyaa' }
+    MVR: { symbol: 'Rf ', name: 'Maldivian rufiyaa' },
+    // More money from around the world (Dec 2026): people abroad and banks in other countries.
+    HKD: { symbol: 'HK$', name: 'Hong Kong dollar' },
+    NZD: { symbol: 'NZ$', name: 'New Zealand dollar' },
+    PKR: { symbol: 'PKR ', name: 'Pakistani rupee' },
+    BDT: { symbol: '৳', name: 'Bangladeshi taka' },
+    NPR: { symbol: 'NPR ', name: 'Nepalese rupee' },
+    PHP: { symbol: '₱', name: 'Philippine peso' },
+    THB: { symbol: '฿', name: 'Thai baht' },
+    IDR: { symbol: 'Rp ', name: 'Indonesian rupiah' },
+    VND: { symbol: '₫', name: 'Vietnamese dong' },
+    KRW: { symbol: '₩', name: 'South Korean won' },
+    TWD: { symbol: 'NT$', name: 'New Taiwan dollar' },
+    BHD: { symbol: 'BHD ', name: 'Bahraini dinar' },
+    JOD: { symbol: 'JOD ', name: 'Jordanian dinar' },
+    EGP: { symbol: 'E£', name: 'Egyptian pound' },
+    TRY: { symbol: '₺', name: 'Turkish lira' },
+    ZAR: { symbol: 'R ', name: 'South African rand' },
+    NGN: { symbol: '₦', name: 'Nigerian naira' },
+    KES: { symbol: 'KSh ', name: 'Kenyan shilling' },
+    BRL: { symbol: 'R$', name: 'Brazilian real' },
+    MXN: { symbol: 'MX$', name: 'Mexican peso' },
+    CHF: { symbol: 'CHF ', name: 'Swiss franc' },
+    SEK: { symbol: 'SEK ', name: 'Swedish krona' },
+    NOK: { symbol: 'NOK ', name: 'Norwegian krone' },
+    DKK: { symbol: 'DKK ', name: 'Danish krone' },
+    PLN: { symbol: 'zł ', name: 'Polish złoty' }
 };
 // Used until the first live update; approximate.
-const FALLBACK_RATES = { USD: 1, LKR: 300, EUR: 0.92, GBP: 0.79, INR: 84, AED: 3.6725, SAR: 3.75, QAR: 3.64, KWD: 0.307, OMR: 0.385, AUD: 1.52, CAD: 1.38, SGD: 1.34, MYR: 4.6, JPY: 150, CNY: 7.2, MVR: 15.4 };
+const FALLBACK_RATES = { USD: 1, LKR: 300, EUR: 0.92, GBP: 0.79, INR: 84, AED: 3.6725, SAR: 3.75, QAR: 3.64, KWD: 0.307, OMR: 0.385, AUD: 1.52, CAD: 1.38, SGD: 1.34, MYR: 4.6, JPY: 150, CNY: 7.2, MVR: 15.4, HKD: 7.8, NZD: 1.7, PKR: 280, BDT: 120, NPR: 134, PHP: 57, THB: 34, IDR: 16000, VND: 25400, KRW: 1380, TWD: 32, BHD: 0.376, JOD: 0.709, EGP: 49, TRY: 34, ZAR: 18, NGN: 1550, KES: 129, BRL: 5.5, MXN: 18.5, CHF: 0.88, SEK: 10.5, NOK: 10.8, DKK: 6.9, PLN: 3.9 };
 const isCurrency = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(CURRENCIES, c);
 const normCur = (c) => (isCurrency(c) ? c : 'USD');
 const fmtCache = {};
@@ -1277,12 +1303,19 @@ const commitState = (what = 'That change') => {
 const TZ_CURRENCY = {
     'Asia/Colombo': 'LKR', 'Asia/Kolkata': 'INR', 'Asia/Calcutta': 'INR', 'Asia/Dubai': 'AED', 'Asia/Riyadh': 'SAR', 'Asia/Qatar': 'QAR',
     'Asia/Kuwait': 'KWD', 'Asia/Muscat': 'OMR', 'Asia/Singapore': 'SGD', 'Asia/Kuala_Lumpur': 'MYR', 'Asia/Tokyo': 'JPY',
-    'Asia/Shanghai': 'CNY', 'Asia/Chongqing': 'CNY', 'Indian/Maldives': 'MVR', 'Europe/London': 'GBP'
+    'Asia/Shanghai': 'CNY', 'Asia/Chongqing': 'CNY', 'Indian/Maldives': 'MVR', 'Europe/London': 'GBP',
+    'Asia/Hong_Kong': 'HKD', 'Pacific/Auckland': 'NZD', 'Asia/Karachi': 'PKR', 'Asia/Dhaka': 'BDT', 'Asia/Kathmandu': 'NPR',
+    'Asia/Manila': 'PHP', 'Asia/Bangkok': 'THB', 'Asia/Jakarta': 'IDR', 'Asia/Ho_Chi_Minh': 'VND', 'Asia/Seoul': 'KRW', 'Asia/Taipei': 'TWD',
+    'Asia/Bahrain': 'BHD', 'Asia/Amman': 'JOD', 'Africa/Cairo': 'EGP', 'Europe/Istanbul': 'TRY', 'Africa/Johannesburg': 'ZAR',
+    'Africa/Lagos': 'NGN', 'Africa/Nairobi': 'KES', 'America/Sao_Paulo': 'BRL', 'America/Mexico_City': 'MXN', 'Europe/Zurich': 'CHF',
+    'Europe/Stockholm': 'SEK', 'Europe/Oslo': 'NOK', 'Europe/Copenhagen': 'DKK', 'Europe/Warsaw': 'PLN'
 };
 const COUNTRY_CURRENCY = {
     LK: 'LKR', IN: 'INR', AE: 'AED', SA: 'SAR', QA: 'QAR', KW: 'KWD', OM: 'OMR', SG: 'SGD', MY: 'MYR', JP: 'JPY', CN: 'CNY', MV: 'MVR',
     GB: 'GBP', AU: 'AUD', CA: 'CAD', US: 'USD', DE: 'EUR', FR: 'EUR', IT: 'EUR', ES: 'EUR', NL: 'EUR', IE: 'EUR', PT: 'EUR', BE: 'EUR',
-    AT: 'EUR', FI: 'EUR', GR: 'EUR'
+    AT: 'EUR', FI: 'EUR', GR: 'EUR', HK: 'HKD', NZ: 'NZD', PK: 'PKR', BD: 'BDT', NP: 'NPR', PH: 'PHP', TH: 'THB', ID: 'IDR', VN: 'VND',
+    KR: 'KRW', TW: 'TWD', BH: 'BHD', JO: 'JOD', EG: 'EGP', TR: 'TRY', ZA: 'ZAR', NG: 'NGN', KE: 'KES', BR: 'BRL', MX: 'MXN', CH: 'CHF',
+    SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN'
 };
 const regionCurrency = () => {
     try {
@@ -3754,6 +3787,18 @@ const SMS_BANKS = [
     { name: 'eZ Cash', short: 'eZ Cash', logo: 'ezcash', sender: /^ezcash/i, body: /\bez ?cash\b/i },
     { name: 'mCash', short: 'mCash', logo: 'mcash', sender: /^mcash/i, body: /\bmcash\b/i }
 ];
+// A bank or wallet app from another country (Chase, Barclays, HDFC, GCash ...): Android matched the app to the bank,
+// so its alerts are read like any bank's, and checked with the person the first times (it isn't "verified").
+const worldBanks = new Map();
+const worldBankFor = (name) => {
+    const n = String(name || '').trim().slice(0, 40);
+    if (!n) return null;
+    if (!worldBanks.has(n)) {
+        const br = brandFor(n);
+        worldBanks.set(n, { name: n, short: n, logo: br ? br.slug : '', sender: /^\b$/, body: /^\b$/, world: true });
+    }
+    return worldBanks.get(n);
+};
 // Named senders that are never bank alerts, even when they talk about money (telecoms, utilities, shops, apps).
 const SMS_NOT_BANKS = /^(dialog|mobitel|sltmobitel|slt$|hutch|airtel|etisalat|lankabell|ceb|leco|nwsdb|waterboard|litro|laugfs|pickme|uber|daraz|kapruka|keells|cargills$|cargillsfood|glomark|arpico|spar|pizzahut|kfc|dominos|mcdonalds|burgerking|koko|mintpay|netflix|spotify|google|facebook|whatsapp|instagram|tiktok|youtube|amazon|temu|aliexpress|govlk|health|police|election)/i;
 
@@ -3787,9 +3832,25 @@ const SMS_ACCOUNT_WORDING = /\b(a\/c|acc?|account|acct|card|crd|savings|current)
 const SMS_CODES = Object.keys(CURRENCIES).join('|');
 // Lakh grouping (30,00,000.00 is three million) is tried before the usual 3-digit grouping.
 const SMS_NUM = '([0-9]{1,3}(?:,[0-9]{2})+,[0-9]{3}(?:\\.[0-9]{1,2})?|[0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]+(?:\\.[0-9]{1,2})?)';
-const SMS_AMOUNT_A = new RegExp(`(${SMS_CODES}|SLR|Rs\\.?|US\\$)\\s*[:.]?\\s*${SMS_NUM}`, 'gi');
+// Money signs banks around the world write before the amount ("$25.00", "£12", "₹500", "RM 30", "S$ 9.90").
+const SMS_SIGNS = 'US\\$|HK\\$|NZ\\$|S\\$|A\\$|CA\\$|C\\$|R\\$|NT\\$|MX\\$|\\$|£|€|₹|¥|₩|₱|฿|₦|₫|৳|₺|zł|Rp\\.?|RM|KSh|Dhs?|Tk\\.?';
+const SMS_AMOUNT_A = new RegExp(`(${SMS_CODES}|SLR|Rs\\.?|${SMS_SIGNS})\\s*[:.]?\\s*${SMS_NUM}`, 'gi');
 const SMS_AMOUNT_B = new RegExp(`${SMS_NUM}\\s*(${SMS_CODES}|SLR)\\b`, 'gi');
-const smsCurrency = (c) => { const u = String(c).toUpperCase().replace(/\./g, ''); return u === 'RS' || u === 'SLR' ? 'LKR' : u === 'US$' ? 'USD' : u; };
+// "Rs" is rupees where the person lives (Sri Lanka, India, Pakistan, Nepal); "$" and "¥" follow the person's own money too.
+const SMS_SIGN_CUR = { US$: 'USD', HK$: 'HKD', NZ$: 'NZD', S$: 'SGD', A$: 'AUD', CA$: 'CAD', C$: 'CAD', R$: 'BRL', NT$: 'TWD', MX$: 'MXN', '£': 'GBP', '€': 'EUR', '₹': 'INR', '₩': 'KRW', '₱': 'PHP', '฿': 'THB', '₦': 'NGN', '₫': 'VND', '৳': 'BDT', TK: 'BDT', '₺': 'TRY', ZŁ: 'PLN', RP: 'IDR', RM: 'MYR', KSH: 'KES', DH: 'AED', DHS: 'AED' };
+// Rupees of a bank app from India, Pakistan or Nepal are that country's (set while one message is read).
+const BANK_RUPEES = { INR: ['HDFC', 'HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank', 'Kotak Mahindra Bank', 'Punjab National Bank', 'Bank of Baroda', 'YES Bank', 'IndusInd Bank', 'Canara Bank', 'IDFC FIRST Bank', 'PhonePe', 'Paytm', 'Google Pay'],
+    PKR: ['HBL', 'UBL', 'Meezan Bank', 'Easypaisa', 'JazzCash'], NPR: ['eSewa', 'Khalti'] };
+let smsRupees = null;
+const smsCurrency = (c) => {
+    const u = String(c).toUpperCase().replace(/\./g, '');
+    const home = (() => { try { return homeCurrency(); } catch (e) { return 'LKR'; } })();
+    if (u === 'RS' && smsRupees) return smsRupees;
+    if (u === 'RS' || u === 'SLR') return u === 'RS' && ['INR', 'PKR', 'NPR'].includes(home) ? home : 'LKR';
+    if (u === '$') return ['USD', 'AUD', 'CAD', 'SGD', 'NZD', 'HKD', 'TWD', 'MXN'].includes(home) ? home : 'USD';
+    if (u === '¥') return home === 'CNY' ? 'CNY' : 'JPY';
+    return SMS_SIGN_CUR[u] || u;
+};
 // A number is a balance or a limit (not what moved) when one of these labels sits right before it.
 // Whole words only: "HERBAL CARE for LKR 950" is a shop, not a balance.
 const SMS_BALANCE_BEFORE = /\b(?:(?:avl|av|avail|available|curr?|current|ledger|closing|a\/c|acc?|account)?\.?\s?bal(?:ance)?|avl|avail(?:able)?(?:\s+(?:credit|limit))?|(?:credit\s+|cr\.?\s*)?limit|outstanding|o\/s|ledger)\b[\s.:\-]*(?:is|of|now|amt|amount)?[\s.:\-]*$/i;
@@ -3853,8 +3914,9 @@ const smsKindOf = (t) => {
     }
     if (/\bthank you for (your |the )?payment\b|\bpayment\b.{0,60}\b(to|towards|for) (your )?(cc-card|card)\b|\bcard (re)?payment\b|\bcc-card (bill )?(payment|settlement)\b/.test(t)) return SMS_KIND.card_payment;
     // "Transfer Credit Rs 5000.00 To A/C …" (BOC) is money coming in; "CEFT Transfer Debit Rs …" money going out.
-    const cr = t.search(/\b(credited|credit (for|of)|(transfer|ceft|slips|fund|funds|inward|direct|online|ib) credit|credit (rs|lkr|usd|inr)\b)/);
-    const dr = t.search(/\b(debited|debit (for|of)|deducted|charged|withdrawn|(transfer|ceft|slips|fund|funds|outward|direct|online|ib) debit|debit (rs|lkr|usd|inr)\b)/);
+    // Also the plain wording of banks and wallets abroad: "You received $20 from Sam", "You sent £12 to ...", "You made a purchase".
+    const cr = t.search(/\b(credited|credit (for|of)|(transfer|ceft|slips|fund|funds|inward|direct|online|ib) credit|credit (rs|lkr|usd|inr)\b|you('ve| have)? received|money received|received (a )?(payment|transfer|deposit)|deposit(ed)? (of|into|to your))/);
+    const dr = t.search(/\b(debited|debit (for|of)|deducted|charged|withdrawn|(transfer|ceft|slips|fund|funds|outward|direct|online|ib) debit|debit (rs|lkr|usd|inr)\b|you('ve| have)? (sent|paid|spent)|you made a (purchase|payment)|purchase (of|at)|card (was )?used)/);
     const dir = cr >= 0 && (dr < 0 || cr < dr) ? 'in' : dr >= 0 ? 'out' : null;
     // Advance income tax (AIT, 10% since April 2025) or withholding tax the bank takes from interest.
     if (dir !== 'in' && /\b(ait|wht|advance income tax|adv\.? ?inc(ome)?\.? ?tax|with ?holding tax|w\/h ?tax|tax on interest)\b/.test(t)) return SMS_KIND.tax;
@@ -4932,7 +4994,7 @@ const parseBankSms = (msg) => {
     const phoneSender = !shared && !notif && !senderLetters && /\d{4,}/.test(address);
     // A bank named only in the text counts for shared or pasted messages and for plain phone numbers (flagged below).
     // A named sender that isn't a bank doesn't become one by mentioning a bank.
-    const bank = (notif && msg.bank ? SMS_BANKS.find((b) => b.name === msg.bank) : null)
+    const bank = (notif && msg.bank ? SMS_BANKS.find((b) => b.name === msg.bank) || worldBankFor(msg.bank) : null)
         || (senderLetters ? SMS_BANKS.find((b) => b.sender.test(senderLetters)) : SMS_BANKS.find((b) => b.body.test(body))) || null;
     let otherSender = '';
     if (!bank && !shared) {
@@ -4946,7 +5008,9 @@ const parseBankSms = (msg) => {
         }
     }
 
+    smsRupees = bank ? (Object.keys(BANK_RUPEES).find((c) => BANK_RUPEES[c].includes(bank.name)) || null) : null;
     const all = smsAmounts(body);
+    smsRupees = null;
     const moved = all.filter((a) => !a.balance);
     if (!moved.length) {
         if (bank && !all.length && smsKindOf(t) === SMS_KIND.reversal) {
@@ -6348,10 +6412,13 @@ const renderBankConnections = () => {
     $('bank-notif-warn').hidden = !warnNotif;
     $('bank-sub').textContent = warnNotif ? 'Vela’s notifications are off: you’ll see new transactions when you open Vela.' : 'All banks: bank SMS and bank / Passbook app alerts';
     // Every bank Vela knows by name, with its logo; other named banks and cards are read too, with a review.
-    $('bank-chips').innerHTML = SMS_BANKS.map((b) => {
-        const br = BRANDS.find((x) => x.slug === b.logo);
-        return `<span class="bank-chip" title="${escapeHtml(b.name)}">${br ? brandBadge(br, ' is-mini') : ''}<span>${escapeHtml(b.short)}</span></span>`;
-    }).join('') + '<span class="bank-chip is-more">+ other banks and cards</span>';
+    // A tick on the banks whose app is on this phone; banks from other countries found on the phone come first.
+    const onPhone = new Set(((s && s.apps) || []).map((a) => a.bank));
+    const chip = (name, short, br) => `<span class="bank-chip${onPhone.has(name) ? ' is-installed' : ''}" title="${escapeHtml(name)}${onPhone.has(name) ? ': app on this phone' : ''}">${br ? brandBadge(br, ' is-mini') : ''}<span>${escapeHtml(short)}</span>${onPhone.has(name) ? icon('i-check', 'ic ic-sm bank-chip-tick') : ''}</span>`;
+    const world = [...onPhone].filter((n) => !SMS_BANKS.some((b) => b.name === n));
+    $('bank-chips').innerHTML = world.map((n) => chip(n, n, brandFor(n))).join('')
+        + SMS_BANKS.map((b) => chip(b.name, b.short, BRANDS.find((x) => x.slug === b.logo))).join('')
+        + '<span class="bank-chip is-more">+ banks and wallets around the world</span>';
 };
 const enableNotifTracking = async (on) => {
     const plugin = smsPlugin();
@@ -6399,12 +6466,33 @@ const toggleBankApp = async (pkg) => {
     await plugin.setNotifTracking({ enabled: true, apps });
     refreshBankStatus();
 };
+// A bank app installed while bank app tracking is on is ticked by itself, once (any bank in the world Vela knows).
+// One the person unticks stays off: Vela remembers every bank app it has already seen on this phone.
+const BANK_APPS_SEEN_KEY = 'VELA_BANK_APPS_SEEN';
+const tickNewBankApps = async (plugin) => {
+    const s = bankStatus;
+    if (!plugin || !s || !s.notifEnabled || !Array.isArray(s.apps) || !s.apps.length) return;
+    let seen = null;
+    try { seen = JSON.parse(localStorage.getItem(BANK_APPS_SEEN_KEY) || 'null'); } catch (e) { seen = null; }
+    const first = !Array.isArray(seen);
+    const known = new Set(first ? s.apps.filter((a) => a.selected).map((a) => a.pkg) : seen);
+    const fresh = s.apps.filter((a) => !known.has(a.pkg) && !a.selected);
+    try { localStorage.setItem(BANK_APPS_SEEN_KEY, JSON.stringify([...new Set([...known, ...s.apps.map((a) => a.pkg)])])); } catch (e) { /* storage blocked */ }
+    if (!fresh.length || first) return;
+    const apps = s.apps.filter((a) => a.selected).map((a) => a.pkg).concat(fresh.map((a) => a.pkg));
+    try {
+        await plugin.setNotifTracking({ enabled: true, apps });
+        fresh.forEach((a) => { a.selected = true; });
+        showToast(`${fresh.map((a) => a.name).slice(0, 2).join(' and ')}${fresh.length > 2 ? ` and ${fresh.length - 2} more` : ''}: Vela reads ${fresh.length === 1 ? 'its' : 'their'} transaction alerts now. Untick in Settings › Bank connections.`, 'info');
+    } catch (e) { /* keep as it was */ }
+};
 // Asks the phone for the real state (SMS permission, restricted setting) and redraws.
 const refreshBankStatus = async () => {
     const plugin = smsPlugin();
     if (plugin && plugin.status) {
         try { bankStatus = await plugin.status(); } catch (e) { bankStatus = null; }
     } else bankStatus = null;
+    await tickNewBankApps(plugin);
     if ($('bank-card')) renderBankConnections();
     bankStatusKnown = true;
     renderBankNudge();
@@ -13087,7 +13175,8 @@ const phone = { e164: '', step: 'number', resendAt: 0, timer: 0, otpAbort: null,
 const DIAL_CODES = (() => { const o = {}; 'AF:93,AL:355,DZ:213,AS:1684,AD:376,AO:244,AI:1264,AG:1268,AR:54,AM:374,AW:297,AU:61,AT:43,AZ:994,BS:1242,BH:973,BD:880,BB:1246,BY:375,BE:32,BZ:501,BJ:229,BM:1441,BT:975,BO:591,BA:387,BW:267,BR:55,VG:1284,BN:673,BG:359,BF:226,BI:257,KH:855,CM:237,CA:1,CV:238,KY:1345,CF:236,TD:235,CL:56,CN:86,CO:57,KM:269,CG:242,CD:243,CK:682,CR:506,CI:225,HR:385,CU:53,CW:599,CY:357,CZ:420,DK:45,DJ:253,DM:1767,DO:1809,EC:593,EG:20,SV:503,GQ:240,ER:291,EE:372,SZ:268,ET:251,FK:500,FO:298,FJ:679,FI:358,FR:33,GF:594,PF:689,GA:241,GM:220,GE:995,DE:49,GH:233,GI:350,GR:30,GL:299,GD:1473,GP:590,GU:1671,GT:502,GG:44,GN:224,GW:245,GY:592,HT:509,HN:504,HK:852,HU:36,IS:354,IN:91,ID:62,IR:98,IQ:964,IE:353,IM:44,IL:972,IT:39,JM:1876,JP:81,JE:44,JO:962,KZ:7,KE:254,KI:686,XK:383,KW:965,KG:996,LA:856,LV:371,LB:961,LS:266,LR:231,LY:218,LI:423,LT:370,LU:352,MO:853,MG:261,MW:265,MY:60,MV:960,ML:223,MT:356,MH:692,MQ:596,MR:222,MU:230,YT:262,MX:52,FM:691,MD:373,MC:377,MN:976,ME:382,MS:1664,MA:212,MZ:258,MM:95,NA:264,NR:674,NP:977,NL:31,NC:687,NZ:64,NI:505,NE:227,NG:234,NU:683,KP:850,MK:389,MP:1670,NO:47,OM:968,PK:92,PW:680,PS:970,PA:507,PG:675,PY:595,PE:51,PH:63,PL:48,PT:351,PR:1787,QA:974,RE:262,RO:40,RU:7,RW:250,KN:1869,LC:1758,VC:1784,WS:685,SM:378,ST:239,SA:966,SN:221,RS:381,SC:248,SL:232,SG:65,SX:1721,SK:421,SI:386,SB:677,SO:252,ZA:27,KR:82,SS:211,ES:34,LK:94,SD:249,SR:597,SE:46,CH:41,SY:963,TW:886,TJ:992,TZ:255,TH:66,TL:670,TG:228,TO:676,TT:1868,TN:216,TR:90,TM:993,TC:1649,TV:688,UG:256,UA:380,AE:971,GB:44,US:1,UY:598,UZ:998,VU:678,VA:39,VE:58,VN:84,VI:1340,YE:967,ZM:260,ZW:263'.split(',').forEach((p) => { const [c, d] = p.split(':'); o[c] = d; }); return o; })();
 // The person's own country to start with: the phone's region, then its time zone, then the money currency they use.
 const TZ_COUNTRY = { 'Asia/Colombo': 'LK', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Dubai': 'AE', 'Asia/Qatar': 'QA', 'Asia/Riyadh': 'SA', 'Asia/Kuwait': 'KW', 'Asia/Bahrain': 'BH', 'Asia/Muscat': 'OM', 'Asia/Karachi': 'PK', 'Asia/Dhaka': 'BD', 'Asia/Kathmandu': 'NP', 'Indian/Maldives': 'MV', 'Asia/Singapore': 'SG', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Bangkok': 'TH', 'Asia/Jakarta': 'ID', 'Asia/Manila': 'PH', 'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR', 'Asia/Shanghai': 'CN', 'Asia/Hong_Kong': 'HK', 'Asia/Taipei': 'TW', 'Asia/Ho_Chi_Minh': 'VN', 'Asia/Jerusalem': 'IL', 'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Paris': 'FR', 'Europe/Berlin': 'DE', 'Europe/Rome': 'IT', 'Europe/Madrid': 'ES', 'Europe/Amsterdam': 'NL', 'Europe/Brussels': 'BE', 'Europe/Zurich': 'CH', 'Europe/Vienna': 'AT', 'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Copenhagen': 'DK', 'Europe/Helsinki': 'FI', 'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ', 'Europe/Athens': 'GR', 'Europe/Lisbon': 'PT', 'Europe/Istanbul': 'TR', 'Europe/Moscow': 'RU', 'Europe/Kiev': 'UA', 'Europe/Kyiv': 'UA', 'Europe/Bucharest': 'RO', 'Africa/Cairo': 'EG', 'Africa/Lagos': 'NG', 'Africa/Nairobi': 'KE', 'Africa/Johannesburg': 'ZA', 'Africa/Casablanca': 'MA', 'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Perth': 'AU', 'Australia/Brisbane': 'AU', 'Pacific/Auckland': 'NZ', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR', 'America/Argentina/Buenos_Aires': 'AR', 'America/Bogota': 'CO', 'America/Lima': 'PE', 'America/Santiago': 'CL' };
-const CUR_COUNTRY = { LKR: 'LK', INR: 'IN', AED: 'AE', QAR: 'QA', SAR: 'SA', KWD: 'KW', GBP: 'GB', AUD: 'AU', SGD: 'SG', MYR: 'MY', JPY: 'JP', KRW: 'KR', CAD: 'CA', NZD: 'NZ', PKR: 'PK', BDT: 'BD', USD: 'US' };
+const CUR_COUNTRY = { LKR: 'LK', INR: 'IN', AED: 'AE', QAR: 'QA', SAR: 'SA', KWD: 'KW', GBP: 'GB', AUD: 'AU', SGD: 'SG', MYR: 'MY', JPY: 'JP', KRW: 'KR', CAD: 'CA', NZD: 'NZ', PKR: 'PK', BDT: 'BD', USD: 'US',
+    OMR: 'OM', BHD: 'BH', HKD: 'HK', NPR: 'NP', PHP: 'PH', THB: 'TH', IDR: 'ID', VND: 'VN', TWD: 'TW', EGP: 'EG', TRY: 'TR', ZAR: 'ZA', NGN: 'NG', KES: 'KE', BRL: 'BR', MXN: 'MX', CHF: 'CH', SEK: 'SE', NOK: 'NO', DKK: 'DK', PLN: 'PL', JOD: 'JO', CNY: 'CN', MVR: 'MV' };
 const guessCountry = () => {
     if (state.config && state.config.currency && CUR_COUNTRY[state.config.currency] && state.config.currency !== 'USD') return CUR_COUNTRY[state.config.currency];
     // Time zone first: many phones say "English (US)" wherever they are, but the clock is set to where you live.

@@ -112,10 +112,12 @@ final class BankSms {
         + "|\\b(purchase|payment|withdrawal|transaction|txn)\\b[\\s\\S]{0,160}\\b(dc-card|cc-card|card|a/c|account)\\s+(ending|no\\.?|number)\\b");
 
     // ---- Amounts (app.js smsAmounts): "LKR 1,500.00", "Rs.1,500", "USD 12.99" and (HNB) "670.59 LKR" ----
-    private static final String CODES = "USD|LKR|EUR|GBP|INR|AED|SAR|QAR|KWD|OMR|AUD|CAD|SGD|MYR|JPY|CNY|MVR";
+    private static final String CODES = "USD|LKR|EUR|GBP|INR|AED|SAR|QAR|KWD|OMR|AUD|CAD|SGD|MYR|JPY|CNY|MVR|HKD|NZD|PKR|BDT|NPR|PHP|THB|IDR|VND|KRW|ZAR|NGN|KES|BRL|MXN|CHF|SEK|NOK|DKK|PLN|TRY|EGP|BHD|JOD|TWD";
+    // Money signs banks around the world write before the amount ("$25.00", "£12", "₹500", "RM 30", "S$ 9.90").
+    private static final String SIGNS = "US\\$|HK\\$|NZ\\$|S\\$|A\\$|CA\\$|C\\$|R\\$|NT\\$|MX\\$|\\$|£|€|₹|¥|₩|₱|฿|₦|₫|৳|₺|zł|Rp\\.?|RM|KSh|Dhs?|Tk\\.?";
     // Lakh grouping (30,00,000.00 is three million) is tried before the usual 3-digit grouping.
     private static final String NUM = "([0-9]{1,3}(?:,[0-9]{2})+,[0-9]{3}(?:\\.[0-9]{1,2})?|[0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]+(?:\\.[0-9]{1,2})?)";
-    private static final Pattern AMOUNT_A = ci("(" + CODES + "|SLR|Rs\\.?|US\\$)\\s*[:.]?\\s*" + NUM);
+    private static final Pattern AMOUNT_A = ci("(" + CODES + "|SLR|Rs\\.?|" + SIGNS + ")\\s*[:.]?\\s*" + NUM);
     private static final Pattern AMOUNT_B = ci(NUM + "\\s*(" + CODES + "|SLR)\\b");
     // A number is a balance or a limit (not what moved) when one of these labels sits right before it. Whole words only.
     private static final Pattern BALANCE_BEFORE = ci("\\b(?:(?:avl|av|avail|available|curr?|current|ledger|closing|a/c|acc?|account)?\\.?\\s?bal(?:ance)?|avl|avail(?:able)?(?:\\s+(?:credit|limit))?"
@@ -139,7 +141,17 @@ final class BankSms {
 
     private static String currency(String written) {
         String u = written.toUpperCase(Locale.ROOT).replace(".", "");
-        return u.equals("RS") || u.equals("SLR") ? "LKR" : u.equals("US$") ? "USD" : u;
+        switch (u) {
+            case "RS": case "SLR": return "LKR"; // the app decides between rupees (India, Pakistan, Nepal) from the person's money
+            case "US$": case "$": return "USD";
+            case "HK$": return "HKD"; case "NZ$": return "NZD"; case "S$": return "SGD"; case "A$": return "AUD";
+            case "CA$": case "C$": return "CAD"; case "R$": return "BRL"; case "NT$": return "TWD"; case "MX$": return "MXN";
+            case "£": return "GBP"; case "€": return "EUR"; case "₹": return "INR"; case "¥": return "JPY"; case "₩": return "KRW";
+            case "₱": return "PHP"; case "฿": return "THB"; case "₦": return "NGN"; case "₫": return "VND"; case "৳": case "TK": return "BDT";
+            case "₺": return "TRY"; case "ZŁ": return "PLN"; case "RP": return "IDR"; case "RM": return "MYR"; case "KSH": return "KES";
+            case "DH": case "DHS": return "AED";
+            default: return u;
+        }
     }
 
     /** Every amount that moved (balances and limits left out), in the order written. */
@@ -181,8 +193,8 @@ final class BankSms {
     private static final Pattern TRANSFER_OUT_WORDS = lc("\\btransfer(red)? to\\b|\\bto other banks?\\b|\\bthird party\\b");
     private static final Pattern REFUND = lc("\\brefund(ed)?\\b");
     private static final Pattern CARD_PAYMENT = lc("\\bthank you for (your |the )?payment\\b|\\bpayment\\b.{0,60}\\b(to|towards|for) (your )?(cc-card|card)\\b|\\bcard (re)?payment\\b|\\bcc-card (bill )?(payment|settlement)\\b");
-    private static final Pattern CREDITED = lc("\\b(credited|credit (for|of))\\b");
-    private static final Pattern DEBITED = lc("\\b(debited|debit (for|of)|deducted|charged|withdrawn)\\b");
+    private static final Pattern CREDITED = lc("\\b(credited|credit (for|of)|you('ve| have)? received|money received|received (a )?(payment|transfer|deposit)|deposit(ed)? (of|into|to your))\\b");
+    private static final Pattern DEBITED = lc("\\b(debited|debit (for|of)|deducted|charged|withdrawn|you('ve| have)? (sent|paid|spent)|you made a (purchase|payment)|purchase (of|at)|card (was )?used)\\b");
     private static final Pattern FEE = lc("\\b((service|annual|sms|alert|ledger|maintenance|card|stamp|commission|bank|atm)[ -]?(fee|fees|charge|charges)|charges? (of|debited|levied)|fee (of|debited))\\b");
     private static final Pattern INTEREST = lc("\\b(int\\.? ?pd|interest (paid|credited|credit|payment))\\b");
     private static final Pattern SALARY = lc("\\bsalary\\b");
@@ -290,7 +302,14 @@ final class BankSms {
                 if ("LKR".equals(x.cur) && x.at > amt.at && x.at - amt.end <= 6) { amt = x; break; }
             }
         }
-        return new Info(dir, amt.text, amt.cur, bank);
+        // Rupees from a bank in India, Pakistan or Nepal are that country's rupees, not Sri Lankan ones.
+        String cur = amt.cur;
+        if ("LKR".equals(cur) && bank != null) {
+            if (bank.matches("HDFC|HDFC Bank|ICICI Bank|State Bank of India|Axis Bank|Kotak Mahindra Bank|Punjab National Bank|Bank of Baroda|YES Bank|IndusInd Bank|Canara Bank|IDFC FIRST Bank|PhonePe|Paytm|Google Pay")) cur = "INR";
+            else if (bank.matches("HBL|UBL|Meezan Bank|Easypaisa|JazzCash")) cur = "PKR";
+            else if (bank.matches("eSewa|Khalti")) cur = "NPR";
+        }
+        return new Info(dir, amt.text, cur, bank);
     }
 
     // ---- Bank and Passbook apps (notification tracking, alongside SMS) ----
@@ -316,7 +335,41 @@ final class BankSms {
         { "cargillsbank", "Cargills Bank" },
         { "hsbc", "HSBC" },
         { "standardchartered|\\.sc\\.mobile|scmobile", "Standard Chartered" },
-        { "frimi", "FriMi" }
+        { "frimi", "FriMi" },
+        // Banks and wallets around the world (the person still ticks which apps Vela may read)
+        { "chinamworld|bankofchina|(^|\\.)bochk(\\.|$)", "Bank of China" },
+        { "icbc", "ICBC" }, { "(^|\\.)ccb(\\.|$)|chinaconstruction", "China Construction Bank" }, { "bankabc|abchina", "Agricultural Bank of China" },
+        { "cmbchina|(^|\\.)cmb(\\.|$)", "China Merchants Bank" }, { "bankcomm", "Bank of Communications" }, { "hangseng", "Hang Seng Bank" },
+        { "mufg", "MUFG Bank" }, { "(^|\\.)smbc(\\.|$)", "SMBC" }, { "mizuho", "Mizuho Bank" }, { "kbstar|kookmin", "KB Kookmin Bank" }, { "shinhan", "Shinhan Bank" },
+        { "hdfc", "HDFC" }, { "icici|imobile", "ICICI Bank" }, { "(^|\\.)sbi(\\.|$)|yono|lotusintouch", "State Bank of India" }, { "axis\\.mobile|axisbank", "Axis Bank" },
+        { "kotak|kbank\\.mobile", "Kotak Mahindra Bank" }, { "(^|\\.)pnb(\\.|$)|pnbindia", "Punjab National Bank" }, { "bankofbaroda|(^|\\.)bob(\\.|$)|bobworld", "Bank of Baroda" },
+        { "yesbank|(^|\\.)yes(\\.|$)iris", "YES Bank" }, { "indusind", "IndusInd Bank" }, { "canara", "Canara Bank" }, { "idfc", "IDFC FIRST Bank" },
+        { "phonepe", "PhonePe" }, { "paytm|one97", "Paytm" }, { "nbu\\.paisa", "Google Pay" },
+        { "(^|\\.)hbl(\\.|$)|hblmobile", "HBL" }, { "(^|\\.)ubl(\\.|$)|ubldigital", "UBL" }, { "meezan", "Meezan Bank" }, { "(^|\\.)mcb(\\.|$)|mcbbank", "MCB" },
+        { "easypaisa|telenor\\.money", "Easypaisa" }, { "jazzcash|mobilink", "JazzCash" },
+        { "bkash", "bKash" }, { "nagad", "Nagad" }, { "bracbank|astha", "BRAC Bank" }, { "dbbl|dutchbangla", "Dutch-Bangla Bank" },
+        { "esewa", "eSewa" }, { "khalti", "Khalti" }, { "bankofmaldives|(^|\\.)bml(\\.|$)", "Bank of Maldives" },
+        { "emiratesnbd|(^|\\.)enbd", "Emirates NBD" }, { "bankfab|(^|\\.)fab(\\.|$)", "First Abu Dhabi Bank" }, { "adcb", "ADCB" }, { "mashreq", "Mashreq" },
+        { "(^|\\.)dib(\\.|$)|dubaiislamic", "Dubai Islamic Bank" }, { "rakbank", "RAKBANK" }, { "alrajhi", "Al Rajhi Bank" }, { "alahli|(^|\\.)snb(\\.|$)", "Saudi National Bank" },
+        { "riyadbank", "Riyad Bank" }, { "(^|\\.)qnb(\\.|$)", "QNB" }, { "(^|\\.)nbk(\\.|$)|nbkmobile", "National Bank of Kuwait" }, { "(^|\\.)kfh(\\.|$)", "Kuwait Finance House" },
+        { "bankmuscat", "Bank Muscat" },
+        { "(^|\\.)dbs(\\.|$)|dbs\\.|posb|digibank", "DBS Bank" }, { "ocbc", "OCBC" }, { "(^|\\.)uob(\\.|$)", "UOB" }, { "maybank|m2u", "Maybank" }, { "cimb", "CIMB" },
+        { "(^|\\.)pbb(\\.|$)|publicbank|mypb", "Public Bank" }, { "kasikorn|kplus", "Kasikornbank" }, { "(^|\\.)scb(easy)?(\\.|$)|scbeasy", "SCB (Siam Commercial)" },
+        { "(^|\\.)bbl(\\.|$)|bangkokbank", "Bangkok Bank" }, { "(^|\\.)bca(\\.|$)|klikbca", "BCA" }, { "bankmandiri|livinbymandiri", "Bank Mandiri" }, { "(^|\\.)bri(\\.|$)|brimo", "BRI" },
+        { "(^|\\.)bdo(\\.|$)", "BDO" }, { "(^|\\.)bpi(\\.|$)|bpi\\.", "BPI" }, { "gcash|mynt", "GCash" }, { "vietcombank|vcb", "Vietcombank" },
+        { "commbank|(^|\\.)cba(\\.|$)", "CommBank" }, { "westpac", "Westpac" }, { "(^|\\.)anz(\\.|$)", "ANZ" }, { "(^|\\.)nab(\\.|$)|nab\\.", "NAB" }, { "(^|\\.)asb(\\.|$)", "ASB" }, { "kiwibank", "Kiwibank" },
+        { "(^|\\.)rbc(\\.|$)|rbcroyal", "RBC Royal Bank" }, { "(^|\\.)td(\\.|$)|tdbank|tdcanada", "TD Bank" }, { "scotiabank|scotia", "Scotiabank" }, { "(^|\\.)bmo(\\.|$)", "BMO" }, { "cibc", "CIBC" },
+        { "chase", "Chase" }, { "bofa|bankofamerica", "Bank of America" }, { "wellsfargo|(^|\\.)wf(\\.|$)", "Wells Fargo" }, { "capitalone|konylabs", "Capital One" },
+        { "usbank", "U.S. Bank" }, { "(^|\\.)pnc(\\.|$)", "PNC Bank" }, { "(^|\\.)ally(\\.|$)", "Ally Bank" }, { "discover\\.mobile|discoverfinancial|discoverbank", "Discover" }, { "chime|onedebit", "Chime" },
+        { "venmo", "Venmo" }, { "squareup\\.cash|cashapp", "Cash App" }, { "zelle", "Zelle" }, { "paypal", "PayPal" },
+        { "barclays", "Barclays" }, { "lloyds|grppl", "Lloyds Bank" }, { "natwest|(^|\\.)rbs(\\.|$)", "NatWest" }, { "santander", "Santander" }, { "halifax", "Halifax" },
+        { "nationwide", "Nationwide" }, { "monzo", "Monzo" }, { "starling", "Starling Bank" }, { "revolut", "Revolut" }, { "transferwise|(^|\\.)wise(\\.|$)", "Wise" },
+        { "deutschebank|(^|\\.)db\\.mobile", "Deutsche Bank" }, { "commerzbank", "Commerzbank" }, { "(^|\\.)ing(\\.|$)|ingdiba", "ING" }, { "bnpparibas|mabanque", "BNP Paribas" },
+        { "societegenerale", "Société Générale" }, { "creditagricole|(^|\\.)ca\\.mobile", "Crédit Agricole" }, { "unicredit", "UniCredit" }, { "intesa|latuabanca", "Intesa Sanpaolo" },
+        { "bbva", "BBVA" }, { "caixa|lacaixa", "CaixaBank" }, { "(^|\\.)n26(\\.|$)|number26", "N26" }, { "(^|\\.)ubs(\\.|$)", "UBS" }, { "rabobank", "Rabobank" }, { "abnamro", "ABN AMRO" }, { "nordea", "Nordea" },
+        { "standardbank", "Standard Bank" }, { "(^|\\.)fnb(\\.|$)|firstrand", "FNB" }, { "absa", "Absa" }, { "capitec", "Capitec" }, { "equitybank|equity\\.", "Equity Bank" }, { "(^|\\.)kcb(\\.|$)", "KCB Bank" },
+        { "mpesa|safaricom", "M-PESA" }, { "accessbank", "Access Bank" }, { "gtbank|gtco|gtworld", "GTBank" }, { "zenithbank", "Zenith Bank" }, { "ecobank", "Ecobank" },
+        { "nubank|(^|\\.)nu\\.production", "Nubank" }, { "itau", "Itaú" }, { "bradesco", "Bradesco" }, { "mercadopago", "Mercado Pago" }
     };
 
     /** The bank an app belongs to, or null for any app that isn't a bank's (those are never read). */

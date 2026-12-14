@@ -8185,3 +8185,7 @@ body.is-premium .prm-tag { display: none; }
 .protect-points li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); font-size: 0.9rem; color: #fff; }
 .protect-points .ic { flex: none; width: 18px; height: 18px; color: #6bffb6; }
 @media (prefers-reduced-motion: reduce) { .protect-ring { animation: none; } }
+
+/* Bank connections: a tick on the banks whose app is on this phone */
+.bank-chip.is-installed { border-color: color-mix(in srgb, var(--income) 55%, transparent); background: color-mix(in srgb, var(--income) 12%, var(--surface)); }
+.bank-chip .bank-chip-tick { width: 14px; height: 14px; margin-left: 2px; color: var(--income); }

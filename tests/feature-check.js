@@ -4403,6 +4403,20 @@ export async function run() {
         return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
+    await T('Bank apps around the world: Chase, Barclays, HDFC, Emirates NBD, GCash and Maybank alerts are read in their own money', async () => {
+        const n = (bank, body) => { const i = g('parseBankSms')({ source: 'notification', bank, address: 'app', body, date: Date.now() }); return i ? `${i.type} ${i.amount} ${i.currency}` : 'none'; };
+        const r = [
+            n('Chase', 'You made a $25.40 purchase at STARBUCKS with your card ending in 1234.'),
+            n('Barclays', 'You paid £12.50 to TESCO STORES from your current account.'),
+            n('HDFC Bank', 'Rs.500.00 debited from a/c **1234 on 14-12-26 to VPA swiggy@icici. Avl Bal Rs 10,000'),
+            n('Emirates NBD', 'AED 120.00 has been debited from your account at CARREFOUR. Available balance AED 3,400.00'),
+            n('GCash', 'You have received ₱1,500.00 from JUAN DELA CRUZ.'),
+            n('Maybank', 'RM 45.90 spent at GRAB with Maybank Debit Card ending 5678')
+        ];
+        const want = ['expense 25.4 USD', 'expense 12.5 GBP', 'expense 500 INR', 'expense 120 AED', 'income 1500 PHP', 'expense 45.9 MYR'];
+        return r.every((x, i) => x === want[i]) || r.join(' | ');
+    });
+
     await T('New account: lock with a PIN step (website can wait), forgot PIN offers a code or password, Home has no Add account', async () => {
         const st = s();
         const keep = { lock: st.config.lock, auth: st.auth };
