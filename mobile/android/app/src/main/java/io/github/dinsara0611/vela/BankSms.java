@@ -395,6 +395,8 @@ final class BankSms {
     static boolean likelySame(Info a, String sourceA, long timeA, Info b, String sourceB, long timeB, long windowMs) {
         if (a == null || b == null || sourceA == null || sourceA.equals(sourceB)) return false;
         return a.bank.equals(b.bank) && a.direction.equals(b.direction) && a.currency.equals(b.currency)
-            && Math.abs(a.value() - b.value()) < 0.005 && Math.abs(timeA - timeB) <= windowMs;
+            // A card payment in another currency: the SMS and the bank app can give rupee figures a rupee or two apart.
+            && Math.abs(a.value() - b.value()) <= Math.max(0.005, Math.min(Math.max(1.0, Math.max(a.value(), b.value()) * 0.005), 50.0))
+            && Math.abs(timeA - timeB) <= windowMs;
     }
 }

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.96.0';
+const APP_VERSION = '4.96.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -5271,7 +5271,11 @@ const sameDetection = (a, b) => {
     const near = (ms) => !!a.arrivedAt && !!b.arrivedAt && Math.abs(a.arrivedAt - b.arrivedAt) <= ms;
     // Some banks announce one reversal twice (an alert and an account credit): one event.
     if (a.type === 'reversal' && b.type === 'reversal' && a.currency === b.currency && Math.abs(a.amount - b.amount) <= 0.005 && near(10 * 60000)) return 'same';
-    if (a.type !== b.type || a.currency !== b.currency || Math.abs(a.amount - b.amount) > 0.005) return null;
+    // A payment in another currency ($10.29 at Steam): the SMS and the bank app often give rupee figures a few rupees
+    // apart (the rate when the card was used and when the bank posted it). Within 1.5% that's the same payment.
+    const fxSide = !!(a.fx || b.fx);
+    const tol = fxSide ? Math.max(1, Math.max(a.amount, b.amount) * 0.015) : 0.005;
+    if (a.type !== b.type || a.currency !== b.currency || Math.abs(a.amount - b.amount) > tol) return null;
     const sa = sourceList(a);
     const sb = sourceList(b);
     // Two SMS for the same amount are two purchases... unless they arrive together and are worded differently
@@ -5302,7 +5306,7 @@ const sameDetection = (a, b) => {
 };
 // A saved transaction seen as a detection, for matching.
 const recordedAsDetection = (t) => ({
-    bank: t.bank.bank, ref: t.bank.ref, last4: t.bank.last4, last4Card: !!t.bank.last4Card, merchant: t.bank.merchant, amount: t.amount, currency: t.currency,
+    bank: t.bank.bank, ref: t.bank.ref, last4: t.bank.last4, last4Card: !!t.bank.last4Card, merchant: t.bank.merchant, amount: t.amount, currency: t.currency, fx: t.fx || null,
     type: t.bank.kind === 'atm' || t.type === 'transfer' ? 'atm' : t.bank.kind === 'reversal' ? 'reversal' : t.type,
     sources: t.bank.sources || ['sms'], bodyKeys: t.bank.bodyKeys || [], shape: t.bank.shape || null, arrivedAt: t.bank.arrivedAt, time: t.bank.time || null,
     sourceIds: (t.bank.sourceIds && t.bank.sourceIds.length ? t.bank.sourceIds : [t.bank.smsId]).filter(Boolean)
@@ -5342,6 +5346,8 @@ const settleRecordedFx = (i) => {
     return t;
 };
 const mergeDetection = (into, i) => {
+    // The one that names the dollar (or other) amount is the bank's full record of a foreign payment: its rupees stay.
+    if (i.fx && !into.fx && i.currency === into.currency) { into.amount = i.amount; into.fx = i.fx; }
     into.sources = [...new Set(sourceList(into).concat(sourceList(i)))];
     into.sourceIds = [...new Set((into.sourceIds || [into.id]).concat(i.sourceIds || [i.id]))];
     into.bodyKeys = [...new Set((into.bodyKeys || []).concat(i.bodyKeys || []))];
@@ -5941,17 +5947,29 @@ const MOVE_OUT = new Set(['transfer_out', 'debit']);
 const MOVE_IN = new Set(['transfer_in', 'credit', 'deposit']);
 const moveSide = (x) => (!x ? null : x.type === 'expense' && MOVE_OUT.has(x.kind) ? 'out' : x.type === 'income' && MOVE_IN.has(x.kind) ? 'in' : null);
 const MOVE_WINDOW_MS = 3 * 3600000;
+// Money that left one account and arrived in another: the same amount, or the sending side a little more because the
+// bank added its transfer charge (Sampath took Rs. 3,535, ComBank got Rs. 3,500: Rs. 35 was the charge).
+const moveFee = (outAmt, inAmt, cur) => {
+    const diff = round2(outAmt - inAmt);
+    if (Math.abs(diff) < 0.005) return 0;
+    const cap = Math.max(convertAmount(150, 'LKR', normCur(cur)), inAmt * 0.01);
+    return diff > 0 && diff <= cap ? diff : null;
+};
 const closeForMove = (a, b) => (a.arrivedAt && b.arrivedAt ? Math.abs(a.arrivedAt - b.arrivedAt) <= MOVE_WINDOW_MS : a.date === b.date);
 const movePartner = (i, list) => {
     const side = moveSide(i);
     const acc = side && smsAccountFor(i);
     if (!acc) return null;
     return list.find((w) => w !== i && moveSide(w) && moveSide(w) !== side && normCur(w.currency) === normCur(i.currency)
-        && Math.abs(w.amount - i.amount) < 0.005 && closeForMove(w, i) && smsAccountFor(w) && smsAccountFor(w) !== acc) || null;
+        && (side === 'out' ? moveFee(i.amount, w.amount, i.currency) : moveFee(w.amount, i.amount, i.currency)) !== null
+        && closeForMove(w, i) && smsAccountFor(w) && smsAccountFor(w) !== acc) || null;
 };
 // Both sides as one card: the money leaves the "out" account and arrives in the other. Between two banks the
 // sending bank's transfer charge (CEFT, Rs. 25 at most) is added unless its SMS shows the real one.
 const makeMove = (out, inn) => {
+    // What arrived is what moved; the rest of what left was the bank's charge (added as a bank charge, exact).
+    const fee = moveFee(out.amount, inn.amount, out.currency);
+    if (fee > 0) { out.amount = round2(inn.amount); out.feeInSms = fee; }
     const from = smsAccountFor(out);
     const to = smsAccountFor(inn);
     const fromName = (accountById(from) || {}).name || out.bank;
@@ -5964,8 +5982,8 @@ const makeMove = (out, inn) => {
         sourceIds: [...new Set((out.sourceIds || [out.id]).concat(inn.sourceIds || [inn.id]))],
         bodyKeys: [...new Set((out.bodyKeys || []).concat(inn.bodyKeys || []))],
         checks: (out.checks || []).filter((c) => !/own accounts|no shop name/.test(c)),
-        feeKind: out.bank !== inn.bank ? 'transfer' : null,
-        feeWhere: out.bank !== inn.bank ? 'other' : null
+        feeKind: out.bank !== inn.bank || fee > 0 ? 'transfer' : null,
+        feeWhere: out.bank !== inn.bank || fee > 0 ? 'other' : null
     });
     out.confidence = out.checks.length ? 'medium' : 'high';
     return out;
@@ -5977,7 +5995,9 @@ const recordedMovePartner = (i) => {
     if (!acc) return null;
     const near = (t) => Math.abs(daysBetween(parseDate(t.date), parseDate(i.date))) <= (i.arrivedAt && t.bank && t.bank.arrivedAt ? 0 : 1)
         && (!(i.arrivedAt && t.bank && t.bank.arrivedAt) || Math.abs(i.arrivedAt - t.bank.arrivedAt) <= MOVE_WINDOW_MS);
-    const money = (t) => normCur(t.currency) === normCur(i.currency) && Math.abs(t.amount - i.amount) < 0.005;
+    // i is the side that came now; t the side already in Vela. The "out" side may include the bank's charge.
+    const money = (t) => normCur(t.currency) === normCur(i.currency)
+        && (side === 'out' ? moveFee(i.amount, t.amount, i.currency) : moveFee(t.amount, i.amount, i.currency)) !== null;
     // Already a transfer between these two accounts (typed by hand, or both sides seen before): nothing new.
     const tr = state.transactions.find((t) => t.type === 'transfer' && money(t) && near(t)
         && (side === 'out' ? t.accountId === acc : t.toAccountId === acc) && !(t.bank && (t.bank.sourceIds || []).includes(i.id)));
@@ -5994,6 +6014,9 @@ const entryToMove = (t, i) => {
     if (!from || !to || from.id === to.id) return null;
     const fromBank = out ? t.bank.bank : i.bank;
     const toBank = out ? i.bank : t.bank.bank;
+    // The sending side included the bank's charge: the transfer is what arrived, the charge is added on its own.
+    const fee = out ? moveFee(t.amount, i.amount, t.currency) : moveFee(i.amount, t.amount, t.currency);
+    if (out && fee > 0) t.amount = round2(i.amount);
     Object.assign(t, { type: 'transfer', desc: 'Transfer', category: 'Transfer', accountId: from.id, toAccountId: to.id,
         toAmount: round2(convertAmount(t.amount, t.currency, to.currency)), toCurrency: to.currency,
         note: `From ${fromBank} to ${toBank} (bank messages)` });
@@ -6001,7 +6024,17 @@ const entryToMove = (t, i) => {
     t.bank.sources = [...new Set((t.bank.sources || []).concat(i.sources || []))];
     t.bank.sourceIds = [...new Set((t.bank.sourceIds || [t.bank.smsId]).concat(i.sourceIds || [i.id]))];
     t.bank.kind = 'move';
-    if (fromBank !== toBank) addBankFee({ id: t.id, bank: fromBank, date: t.date, time: t.time, feeKind: 'transfer', feeWhere: 'other' }, from, t.id);
+    if (fee > 0) {
+        // Vela had guessed a charge when this side came alone: the real one (what didn't arrive) replaces the guess.
+        const guess = state.transactions.find((x) => x.feeFor === t.id && x.feeEstimated);
+        if (guess) {
+            guess.amount = fee;
+            delete guess.feeEstimated;
+            guess.note = `Charge for transfer to another bank (${formatCurrency(fee, t.currency)} more left ${fromBank} than arrived)`;
+            queueSync('transaction', guess.id, 'upsert');
+        } else addBankFee({ id: t.id, bank: fromBank, date: t.date, time: t.time, feeKind: 'transfer', feeWhere: 'other', feeInSms: fee }, from, t.id);
+    }
+    else if (fromBank !== toBank) addBankFee({ id: t.id, bank: fromBank, date: t.date, time: t.time, feeKind: 'transfer', feeWhere: 'other' }, from, t.id);
     queueSync('transaction', t.id, 'upsert');
     return t;
 };

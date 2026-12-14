@@ -4403,6 +4403,30 @@ export async function run() {
         return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
+    await T('A foreign card payment from SMS and bank app is one entry; own transfer with the bank charge is one transfer plus the charge', async () => {
+        const st = s();
+        const keep = { acc: JSON.stringify(st.accounts), tx: JSON.stringify(st.transactions), q: JSON.stringify(g('smsQueue')), seen: JSON.stringify(g('smsPrefs')().seen) };
+        st.accounts.push({ id: 't-samp', name: 'Sampath Bank', kind: 'bank', currency: 'LKR', opening: 50000, createdAt: 0 }, { id: 't-com', name: 'Commercial Bank', kind: 'bank', currency: 'LKR', opening: 10000, createdAt: 0 });
+        g('smsQueue').length = 0;
+        const now = Date.now();
+        g('smsTake')([
+            { id: 't-sms-o', address: 'SAMPATH', body: 'Transfer Debit Rs 3,535.00 from A/C ***1111 on 15/12/26. CEFT transfer to other bank. Avl Bal Rs 20,000.00', date: now },
+            { id: 't-sms-i', address: 'COMBANK', body: 'Transfer Credit LKR 3,500.00 to A/C ***5174 on 15/12/26 via CEFT. Avl bal LKR 9,962.16', date: now + 60000 },
+            { id: 't-sms-fx', address: 'COMBANK', body: 'Purchase at STEAM GAMES for USD 10.29 (LKR 3,560.96) on 15/12/26 04:39 from card ending 5174. Avl bal LKR 6,462.16', date: now + 120000 },
+            { id: 't-ntf-fx', source: 'notification', bank: 'Commercial Bank', address: 'net.combank.passbook', body: 'Your A/C ••5174 has been debited with LKR 3,562.02 for STEAM GAMES', date: now + 240000 }
+        ]);
+        const q = g('smsQueue');
+        const steam = q.filter((i) => /steam/i.test(i.desc));
+        const move = q.filter((i) => i.type === 'move');
+        const okSteam = steam.length === 1 && steam[0].amount === 3560.96 && steam[0].fx && steam[0].fx.amount === 10.29;
+        const okMove = move.length === 1 && move[0].amount === 3500 && move[0].feeInSms === 35 && q.length === 2;
+        // put the test phone back
+        st.accounts = JSON.parse(keep.acc); st.transactions = JSON.parse(keep.tx);
+        q.length = 0; JSON.parse(keep.q).forEach((x) => q.push(x));
+        const pr = g('smsPrefs')(); pr.seen = JSON.parse(keep.seen); g('saveSmsPrefs')(pr); g('saveState')();
+        return (okSteam && okMove) || `steam ${JSON.stringify(steam.map((i) => [i.amount, i.sources]))}, move ${JSON.stringify(move.map((i) => [i.amount, i.feeInSms]))}, queue ${q.length}`;
+    });
+
     await T('Bank apps around the world: Chase, Barclays, HDFC, Emirates NBD, GCash and Maybank alerts are read in their own money', async () => {
         const n = (bank, body) => { const i = g('parseBankSms')({ source: 'notification', bank, address: 'app', body, date: Date.now() }); return i ? `${i.type} ${i.amount} ${i.currency}` : 'none'; };
         const r = [
