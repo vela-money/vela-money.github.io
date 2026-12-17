@@ -46,6 +46,7 @@ public class QuickAddWidget extends AppWidgetProvider {
     }
 
     private static RemoteViews build(Context c, boolean small) {
+        if (BalanceWidget.locked(c)) return BalanceWidget.lockedView(c, "Quick add", 707);
         RemoteViews v = new RemoteViews(c.getPackageName(), small ? R.layout.widget_quick_small : R.layout.widget_quick_add);
         BalanceWidget.addSnow(c, v, small ? 4441 : 9127);
         v.setOnClickPendingIntent(R.id.wq_expense, tap(c, "add-expense", 701));

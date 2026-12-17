@@ -89,7 +89,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.96.1">
+    <link rel="stylesheet" href="style.css?v=4.97.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -973,6 +973,10 @@
                         </div>
                         <div class="cat-picker" id="tx-category-picker"></div>
                         <span class="field-hint cat-hold-hint">Hold one of your own categories to edit or delete it.</span>
+                        <div class="sub-pick" id="tx-sub-row" hidden>
+                            <span class="field-label">What kind?</span>
+                            <div class="parts-pick" role="group" aria-label="What kind" id="tx-sub-pick"></div>
+                        </div>
                     </fieldset>
                     <div class="field" id="tx-kind-field">
                         <span class="field-label" id="tx-kind-label">Kind of expense</span>
@@ -999,6 +1003,10 @@
                     <div class="setting-row tx-before-row" id="tx-before-row" hidden>
                         <div class="setting-text"><span class="setting-title">Already in my balance</span><span class="setting-desc" id="tx-before-desc"></span></div>
                         <button class="switch" type="button" role="switch" aria-checked="false" id="tx-before" aria-label="Already in my balance"></button>
+                    </div>
+                    <div class="setting-row tx-credit-row" id="tx-credit-row" hidden>
+                        <div class="setting-text"><span class="setting-title">Bought on credit</span><span class="setting-desc">A credit card or pay later. It still counts as spending, marked so you remember it's still to pay.</span></div>
+                        <button class="switch" type="button" role="switch" aria-checked="false" id="tx-credit" aria-label="Bought on credit"></button>
                     </div>
                     <div class="setting-row tx-parts-row" id="tx-parts-row" hidden>
                         <div class="setting-text"><span class="setting-title">Paid in parts</span><span class="setting-desc" id="tx-parts-desc">Koko, Mintpay or a card plan: this amount is the first part.</span></div>
@@ -2476,7 +2484,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.96.1"></script>
+    <script src="app.js?v=4.97.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

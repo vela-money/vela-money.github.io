@@ -500,3 +500,24 @@ nubank | nubank | Nubank | - | nubank.com.br
 itau | ita[uú]\b | Itaú | - | itau.com.br
 bradesco | bradesco | Bradesco | - | banco.bradesco
 mercadopago | mercado ?pago | Mercado Pago | - | mercadopago.com
+# Game stores and game top-up shops (4.97)
+googleplay | google ?play(?! ?services) | Google Play | Entertainment | play.google.com
+gog | gog(?:\.com)?\b | GOG | Entertainment | gog.com
+itchio | itch\.?io | itch.io | Entertainment | itch.io
+humble | humble ?bundle|humble ?store | Humble Bundle | Entertainment | humblebundle.com
+rockstar | rockstar ?games|social ?club | Rockstar Games | Entertainment | rockstargames.com
+@ea | ea.com
+@ubisoft | ubisoft.com
+@callofduty | callofduty.com
+unipin | uni ?pin | UniPin | Entertainment | unipin.com
+midasbuy | midas ?buy | Midasbuy | Entertainment | midasbuy.com
+seagm | seagm | SEAGM | Entertainment | seagm.com
+eneba | eneba | Eneba | Entertainment | eneba.com
+g2a | g2a | G2A | Entertainment | g2a.com
+kinguin | kinguin | Kinguin | Entertainment | kinguin.net
+greenmangaming | green ?man ?gaming|gmg\b | Green Man Gaming | Entertainment | greenmangaming.com
+fanatical | fanatical | Fanatical | Entertainment | fanatical.com
+xsolla | xsolla | Xsolla | Entertainment | xsolla.com
+razergold | razer ?gold | Razer Gold | Entertainment | gold.razer.com
+nexon | nexon | Nexon | Entertainment | nexon.com
+battlenet | battle\.?net | Battle.net | Entertainment | battle.net

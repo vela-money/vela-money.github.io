@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Premium widget on a free account: a lock, the widget's name and a tap that opens Premium in Vela. No figures. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:clipToOutline="true">
+    <FrameLayout android:id="@+id/w_snow" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <LinearLayout
+        android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="12dp"
+        android:paddingTop="6dp" android:paddingBottom="6dp">
+        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:padding="8dp"
+            android:background="@drawable/widget_eye_bg" android:src="@drawable/ic_widget_lock" android:contentDescription="Locked" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Premium widget"
+                android:textColor="#B17AFF" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" />
+            <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Free accounts have the balance widget. Tap to see Premium."
+                android:textColor="#A8A8AA" android:textSize="10sp" android:maxLines="2" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

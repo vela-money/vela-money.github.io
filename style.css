@@ -8189,3 +8189,6 @@ body.is-premium .prm-tag { display: none; }
 /* Bank connections: a tick on the banks whose app is on this phone */
 .bank-chip.is-installed { border-color: color-mix(in srgb, var(--income) 55%, transparent); background: color-mix(in srgb, var(--income) 12%, var(--surface)); }
 .bank-chip .bank-chip-tick { width: 14px; height: 14px; margin-left: 2px; color: var(--income); }
+/* Kind inside a category (Fun: Games, Movies ...) and the "bought on credit" mark (4.97) */
+.sub-pick { margin-top: 14px; }
+.sub-pick .parts-pick { flex-wrap: wrap; margin-top: 6px; }

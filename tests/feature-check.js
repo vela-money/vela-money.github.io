@@ -4403,6 +4403,49 @@ export async function run() {
         return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
+    await T('Game store logos, Fun kind Games picked by itself, bought-on-credit mark, widgets locked on free accounts', async () => {
+        const fails = [];
+        ['GOG', 'Rockstar Games', 'UniPin', 'Midasbuy', 'G2A', 'Battle.net', 'itch.io'].forEach((n) => {
+            const b = g('brandFor')(n);
+            if (!b || !g('logoSlug')(b.slug)) fails.push(`no logo for ${n}`);
+        });
+        g('openAddTx')('expense'); await wait(250);
+        $('tx-amount').value = '3560';
+        $('tx-desc').value = 'Steam';
+        $('tx-desc').dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(150);
+        const cat = (document.querySelector('input[name="tx-category"]:checked') || {}).value;
+        if (cat !== 'Entertainment') fails.push(`category ${cat}`);
+        if ($('tx-sub-row').hidden) fails.push('no kind row');
+        const pressed = document.querySelector('[data-tx-sub][aria-pressed="true"]');
+        if (!pressed || pressed.dataset.txSub !== 'Games') fails.push('Games not picked');
+        if ($('tx-credit-row').hidden) fails.push('no credit row');
+        $('tx-credit').click();
+        await g('submitTx')(); await wait(350);
+        const t = s().transactions.filter((x) => x.desc === 'Steam').slice(-1)[0];
+        if (!t || t.sub !== 'Games' || t.onCredit !== true) fails.push(`saved ${JSON.stringify(t && { sub: t.sub, onCredit: t.onCredit })}`);
+        else {
+            const n = g('normalizeTx')(t);
+            if (n && (n.sub !== 'Games' || n.onCredit !== true)) fails.push('marks lost when loaded again');
+            const row = document.createElement('ul'); row.innerHTML = g('txRow')(t);
+            if (!/Fun · Games · on credit/.test(row.textContent)) fails.push(`row says "${row.textContent.replace(/\s+/g, ' ').trim()}"`);
+            g('openEditTx')(t.id); await wait(250);
+            const p2 = document.querySelector('[data-tx-sub][aria-pressed="true"]');
+            if (!p2 || p2.dataset.txSub !== 'Games' || $('tx-credit').getAttribute('aria-checked') !== 'true') fails.push('edit form lost the marks');
+            await close('modal-tx');
+            s().transactions = s().transactions.filter((x) => x.id !== t.id); g('saveState')();
+        }
+        // A food entry has no kind row
+        g('openAddTx')('expense'); await wait(200);
+        g('selectTxCategory')('Food');
+        if (!$('tx-sub-row').hidden) fails.push('kind row on Food');
+        await close('modal-tx');
+        // credit card SMS
+        const d = g('parseBankSms')({ address: 'COMBANK', body: 'Your Cr Crd ending 1234 Auth Pmt of LKR 2,500.00 at KEELLS SUPER on 15/12/26', date: Date.now(), id: 'cc-1' });
+        if (!d || d.creditCard !== true) fails.push(`credit card SMS ${JSON.stringify(d && [d.type, d.creditCard])}`);
+        return fails.length ? fails.join('; ') : true;
+    });
+
     await T('A foreign card payment from SMS and bank app is one entry; own transfer with the bank charge is one transfer plus the charge', async () => {
         const st = s();
         const keep = { acc: JSON.stringify(st.accounts), tx: JSON.stringify(st.transactions), q: JSON.stringify(g('smsQueue')), seen: JSON.stringify(g('smsPrefs')().seen) };

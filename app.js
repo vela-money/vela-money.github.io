@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.96.1';
+const APP_VERSION = '4.97.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -857,6 +857,8 @@ const normalizeTx = (t, forcedType) => {
         ...(type === 'expense' && t.feeFor ? { feeFor: String(t.feeFor).slice(0, 64) } : {}),
         ...(type === 'expense' && typeof t.billRef === 'string' && t.billRef.trim() ? { billRef: t.billRef.trim().slice(0, 40) } : {}),
         ...(type === 'expense' && t.feeEstimated === true ? { feeEstimated: true } : {}),
+        ...(type === 'expense' && typeof t.sub === 'string' && t.sub.trim() ? { sub: t.sub.trim().slice(0, 30) } : {}),
+        ...(type === 'expense' && t.onCredit === true ? { onCredit: true } : {}),
         ...(type === 'income' && typeof t.inBudget === 'boolean' ? { inBudget: t.inBudget } : {}),
         ...(type === 'income' && t.shareOf ? { shareOf: String(t.shareOf).slice(0, 64) } : {}),
         ...(typeof t.paidAt === 'string' && !isNaN(Date.parse(t.paidAt)) ? { paidAt: t.paidAt } : {}),
@@ -1975,7 +1977,11 @@ const pushWidget = () => {
     widgetTimer = setTimeout(() => {
         try {
             if (state.auth.isMock && !state.auth.completedOnboarding) { w.clear().catch(() => {}); return; }
-            w.update({ data: JSON.stringify(widgetData()) }).catch(() => {});
+            // Free accounts have one widget (balances); the others show a lock and get no figures.
+            const d = widgetData();
+            d.premium = isPremium();
+            if (!d.premium) ['budget', 'bills', 'goals', 'recent'].forEach((k) => { delete d[k]; });
+            w.update({ data: JSON.stringify(d) }).catch(() => {});
         } catch (e) { /* the widgets are extra: never break the app */ }
     }, 800);
 };
@@ -1991,6 +1997,7 @@ const runWidgetAction = (what) => {
     else if (what === 'add-transfer') openTransfer();
     else if (what === 'activity') openAllEntries();
     else if (what === 'budget' || what === 'bills' || what === 'goals') goToPlan(what === 'budget' ? 'budgets' : what);
+    else if (what === 'premium') { if (!needPremium('All six home screen widgets')) switchTab('dashboard'); }
     else switchTab('dashboard');
 };
 const handleWidgetUrl = (url) => {
@@ -3723,7 +3730,7 @@ const txRow = (t, { showDate = true, withAccount = viewId() === 'all' && state.a
     const signed = `${t.fx && t.fx.estimated ? '≈ ' : ''}${formatSigned(t.type === 'income' ? value : -value, dcur())}`;
     const orig = t.fx ? `<span class="tx-orig-inline">${escapeHtml(fxNote(t))}</span>` : t.currency !== dcur() ? `<span class="tx-orig-inline">${escapeHtml(formatCurrency(t.amount, t.currency))}</span>` : '';
     const sec = t.sectionId ? secById(t.sectionId) : null;
-    const label = `${accName ? `${t.type === 'income' ? 'Into' : 'From'} ${accName} · ` : ''}${showDate ? cat.name : (t.note || cat.name)}${sec ? ` · ${sec.name}` : ''}${(() => { const b = t.recurringId && state.recurring.find((x) => x.id === t.recurringId); return b && b.ref ? ` · ${refLabel(b.ref)}` : t.billRef ? ` · ${refLabel(t.billRef)}` : ''; })()}${t.beforeBalance ? ' · before balance date' : ''}`;
+    const label = `${accName ? `${t.type === 'income' ? 'Into' : 'From'} ${accName} · ` : ''}${showDate ? cat.name : (t.note || cat.name)}${t.sub && showDate ? ` · ${t.sub}` : ''}${t.onCredit ? ' · on credit' : ''}${sec ? ` · ${sec.name}` : ''}${(() => { const b = t.recurringId && state.recurring.find((x) => x.id === t.recurringId); return b && b.ref ? ` · ${refLabel(b.ref)}` : t.billRef ? ` · ${refLabel(t.billRef)}` : ''; })()}${t.beforeBalance ? ' · before balance date' : ''}`;
     const st = t.pending ? payStatus(t.date) : null;
     const waitingStrip = t.pending ? `<div class="tx-confirm" data-status="${st}"><span>${st === 'overdue' ? `${t.type === 'income' ? 'Expected' : 'Was due'} ${escapeHtml(shortDate(t.date))}` : st === 'due' ? (t.type === 'income' ? 'Expected today' : 'Due today') : `Due ${escapeHtml(shortDate(t.date))}`}</span><button type="button" class="btn btn-xs ${t.type === 'income' ? 'btn-income' : 'btn-primary'}" data-pay="tx:${escapeHtml(t.id)}">${icon('i-check', 'ic ic-sm')} ${t.type === 'income' ? 'Mark as received' : 'Mark as paid'}</button></div>` : '';
     return `<li class="${t.pending ? 'tx-li-pending' : ''}"><button type="button" class="tx" data-edit-tx="${escapeHtml(t.id)}" data-upcoming="${isUpcoming(t)}">
@@ -4533,7 +4540,25 @@ const BRANDS = [
     ['hoyoverse', 'hoyoverse|mihoyo|cognosphere', 'HoYoverse', 'Entertainment', '#080808', '#ffffff', 'H'],
     ['king', 'candy crush|king\\.com', 'Candy Crush', 'Entertainment', '#080808', '#ffffff', 'CC'],
     ['ubisoft', 'ubisoft', 'Ubisoft', 'Entertainment', '#5B5B66', '#ffffff', 'U'],
-    ['blizzard', 'blizzard|battle\\.net', 'Blizzard', 'Entertainment', '#181818', '#ffffff', 'B'],
+    ['blizzard', 'blizzard', 'Blizzard', 'Entertainment', '#181818', '#ffffff', 'B'],
+    // Game stores and top-up shops (4.97)
+    ['battlenet', 'battle\\.?net', 'Battle.net', 'Entertainment', '#080808', '#ffffff', 'B'],
+    ['googleplay', 'google ?play(?! ?services)', 'Google Play', 'Entertainment', '#ffffff', '#01875F', 'GP'],
+    ['gog', 'gog(?:\\.com)?\\b', 'GOG', 'Entertainment', '#5C2B8A', '#ffffff', 'GOG'],
+    ['itchio', 'itch\\.?io', 'itch.io', 'Entertainment', '#FA5C5C', '#ffffff', 'i'],
+    ['humble', 'humble ?(?:bundle|store)', 'Humble Bundle', 'Entertainment', '#CB272C', '#ffffff', 'HB'],
+    ['rockstar', 'rockstar ?games|social ?club', 'Rockstar Games', 'Entertainment', '#FCAF17', '#111111', 'R'],
+    ['unipin', 'uni ?pin', 'UniPin', 'Entertainment', '#181828', '#ffffff', 'UP'],
+    ['midasbuy', 'midas ?buy', 'Midasbuy', 'Entertainment', '#181828', '#ffffff', 'M'],
+    ['seagm', 'seagm', 'SEAGM', 'Entertainment', '#F8B808', '#111111', 'S'],
+    ['eneba', 'eneba', 'Eneba', 'Entertainment', '#080808', '#ffffff', 'E'],
+    ['g2a', 'g2a', 'G2A', 'Entertainment', '#F05F00', '#ffffff', 'G2A'],
+    ['kinguin', 'kinguin', 'Kinguin', 'Entertainment', '#F89858', '#111111', 'K'],
+    ['greenmangaming', 'green ?man ?gaming|gmg\\b', 'Green Man Gaming', 'Entertainment', '#08E808', '#111111', 'GMG'],
+    ['fanatical', 'fanatical', 'Fanatical', 'Entertainment', '#F89808', '#ffffff', 'F'],
+    ['xsolla', 'xsolla', 'Xsolla', 'Entertainment', '#080808', '#ffffff', 'X'],
+    ['razergold', 'razer ?gold', 'Razer Gold', 'Entertainment', '#080808', '#44D62C', 'RG'],
+    ['nexon', 'nexon', 'Nexon', 'Entertainment', '#0A3A6B', '#ffffff', 'N'],
     ['codashop', 'coda ?shop', 'Codashop', 'Entertainment', '#6848F8', '#ffffff', 'C'],
     ['bookmyshow', 'book ?my ?show', 'BookMyShow', 'Entertainment', '#F8F8F8', '#111111', 'B'],
     ['ticketmaster', 'ticketmaster', 'Ticketmaster', 'Entertainment', '#5B5B66', '#ffffff', 'T'],
@@ -4791,8 +4816,8 @@ const tidyBankEntryNames = () => {
 // Real logos bundled with the app in logos/: each brand's official Google Play app icon (or its site icon when it has
 // no app), fetched once by scripts/fetch-logos.mjs and checked by eye, so showing them never contacts anyone.
 // Brands without a verified logo get a badge in their colours.
-const LOGO_SLUGS = new Set(['mizuho', 'pnb', 'abnamro', 'absa', 'accessbank', 'ally', 'alrajhi', 'anz', 'asb', 'axisbank', 'bangkokbank', 'bankofbaroda', 'barclays', 'bbva', 'bca', 'bdo', 'bml', 'bmo', 'bnpparibas', 'bofa', 'bpi', 'bracbank', 'bradesco', 'bri', 'caixabank', 'canarabank', 'capitalone', 'cashapp', 'chase', 'chime', 'cibc', 'cimb', 'cmbchina', 'commbank', 'commerzbank', 'creditagricole', 'dbs', 'deutschebank', 'discover', 'ecobank', 'emiratesnbd', 'fab', 'fnb', 'gcash', 'gtbank', 'halifax', 'hangseng', 'hbl', 'icbc', 'idfcfirst', 'indusind', 'ing', 'intesa', 'itau', 'kasikorn', 'kcb', 'kfh', 'kookmin', 'lloyds', 'mandiri', 'mashreq', 'maybank', 'meezan', 'mercadopago', 'monzo', 'mpesa', 'n26', 'nab', 'nationwide', 'natwest', 'nubank', 'ocbc', 'pnc', 'publicbank', 'rabobank', 'rakbank', 'rbc', 'santander', 'scotiabank', 'siamcommercial', 'standardbank', 'starling', 'tdbank', 'ubl', 'ubs', 'unicredit', 'uob', 'venmo', 'vietcombank', 'wellsfargo', 'westpac', 'zelle', 'zenithbank', 'alightmotion', 'amongus', 'babbel', 'bigolive', 'brainly', 'bumble', 'candycrushsoda', 'characterai', 'chesscom', 'codmobile', 'coinmaster', 'efootball', 'eightballpool', 'faceapp', 'fcmobile', 'gardenscapes', 'genshin', 'googleplaygames', 'hinge', 'homescapes', 'honkaisr', 'honorofkings', 'inshot', 'kinemaster', 'lastwar', 'lightroom', 'likee', 'lordsmobile', 'medium', 'monopolygo', 'myfitnesspal', 'peacock', 'photomath', 'poe', 'quora', 'remini', 'riseofkingdoms', 'royalmatch', 'shazam', 'stumbleguys', 'subwaysurfers', 'threads', 'tumblr', 'vsco', 'wattpad', 'webtoon', 'whiteoutsurvival', 'wutheringwaves', 'youtubemusic', 'zepeto', 'abans', 'acca', 'accor', 'acer', 'adidas', 'adobe', 'agoda', 'aia', 'airasia', 'airbnb', 'airindia', 'airtel', 'alibaba', 'aliexpress', 'alliancefinance', 'allianz', 'amana', 'amanatakaful', 'amazon', 'amex', 'anghami', 'anker', 'apple', 'arpico', 'arpicoinsurance', 'asiri', 'asos', 'asus', 'atlassian', 'att', 'audi', 'audible', 'autodesk', 'avast', 'aws', 'barista', 'baskinrobbins', 'bata', 'bestbuy', 'binance', 'bitwarden', 'blizzard', 'bmw', 'boc', 'bolt', 'booking', 'bookmyshow', 'britishairways', 'britishcouncil', 'burgerking', 'busseat', 'bybit', 'cadbury', 'calmapp', 'calvinklein', 'canon', 'canva', 'capcut', 'caravanfresh', 'careem', 'cargills', 'cargillsbank', 'carlsjr', 'carnage', 'carrefour', 'casio', 'cathay', 'cdb', 'ceb', 'celltronics', 'centralfinance', 'ceylinco', 'ceypetco', 'chanel', 'chegg', 'chickfila', 'chipotle', 'cima', 'cinnabon', 'cinnamon', 'citibank', 'claude', 'cloudflare', 'codashop', 'coffeebean', 'coinbase', 'combank', 'commercialcredit', 'costa', 'costco', 'coursera', 'creperunner', 'crocs', 'crunchyroll', 'cryptocom', 'cursor', 'dairyqueen', 'damro', 'daraz', 'deepseek', 'deezer', 'delifrance', 'deliveroo', 'dell', 'dfcc', 'dhl', 'dialog', 'dialogpay', 'digitalocean', 'dilmah', 'dinemore', 'discord', 'disney', 'dominos', 'doordash', 'dropbox', 'dsi', 'dunkin', 'duolingo', 'durdans', 'ebay', 'edx', 'emirates', 'envato', 'epicgames', 'etihad', 'etisalat', 'etsy', 'evernote', 'expedia', 'expressvpn', 'facebook', 'fashionbug', 'fedex', 'figma', 'finagle', 'apiit', 'bcas', 'ccc', 'colombouni', 'domex', 'esoft', 'fabbakery', 'heritance', 'horizon', 'iit', 'ipay', 'janashakthi', 'jetwing', 'justpay', 'kdu', 'kiu', 'koombiyo', 'laptoplk', 'lolclife', 'metrobus', 'nanotek', 'nibm', 'ninewells', 'onegalleface', 'popeyes', 'promptxpress', 'pvr', 'railway', 'redline', 'saegis', 'slinsurance', 'thilakawardhana', 'unionchemists', 'wepay', 'yogo', 'elephanthouse', 'fairfirst', 'springsummer', 'fitsair', 'fiveguys', 'fiverr', 'flipkart', 'flydubai', 'foodpanda', 'ford', 'fossil', 'freefire', 'freepik', 'frimi', 'gallefacehotel', 'garena', 'gemini', 'github', 'gitlab', 'glomark', 'gloriajeans', 'godaddy', 'google', 'grab', 'grammarly', 'greencabin', 'gucci', 'gulfair', 'gymshark', 'hameedia', 'hardees', 'hbomax', 'hdfc', 'headspace', 'healthguard', 'helakuru', 'hemas', 'heroku', 'highland', 'hilton', 'hm', 'hnb', 'hnbassurance', 'hnbfinance', 'honda', 'hostinger', 'hotelscom', 'hotstar', 'houseoffashions', 'hoyoverse', 'hp', 'hsbc', 'huawei', 'hutch', 'hyundai', 'icbt', 'icici', 'ielts', 'ihg', 'ikea', 'ikman', 'imo', 'indigo', 'indrive', 'instagram', 'isso', 'javalounge', 'jbl', 'jetbrains', 'jio', 'jollibee', 'kangaroocabs', 'kapruka', 'keells', 'kellyfelder', 'kfc', 'kia', 'king', 'kingshospital', 'klook', 'koko', 'krispykreme', 'lacoste', 'lankahospitals', 'lankaioc', 'lassana', 'laugfs', 'laugfsgas', 'lazada', 'lbfinance', 'leco', 'lego', 'levis', 'lg', 'lidl', 'linkedin', 'litro', 'littlecaesars', 'lolc', 'louisvuitton', 'lufthansa', 'lyft', 'mailchimp', 'malaysiaairlines', 'maliban', 'marriott', 'mastercard', 'mazda', 'mcafee', 'mcash', 'mcb', 'mcdonalds', 'medihelp', 'mercantileinv', 'mercedes', 'meta', 'microsoft', 'midjourney', 'minecraft', 'miniso', 'ministryofcrab', 'mintpay', 'mobilelegends', 'mobitel', 'moneygram', 'muji', 'myntra', 'namecheap', 'nandos', 'nawaloka', 'ndb', 'nestle', 'netflix', 'netlify', 'newbalance', 'nike', 'nintendo', 'nissan', 'nokia', 'nolimit', 'noon', 'nordvpn', 'norton', 'notion', 'nsb', 'nsbm', 'ntb', 'nykaa', 'okx', 'ola', 'omanair', 'onepassword', 'ooredoo', 'openai', 'oppo', 'pabc', 'pandaexpress', 'papajohns', 'paramount', 'parisbaguette', 'patreon', 'payhere', 'payoneer', 'paypal', 'pelwatte', 'peoples', 'peoplesinsurance', 'peoplesleasing', 'peotv', 'pepsi', 'pereraandsons', 'perplexity', 'philips', 'pickme', 'pickmefood', 'picsart', 'pinterest', 'pizzahut', 'playstation', 'pret', 'prima', 'primevideo', 'proton', 'pubg', 'puma', 'qatarairways', 'quizlet', 'razer', 'rdb', 'realme', 'redbull', 'reddit', 'remitly', 'replit', 'revolut', 'riot', 'roblox', 'sampath', 'scb', 'scope', 'scribd', 'sdb', 'senkadagala', 'sephora', 'seylan', 'shakeshack', 'shangrila', 'shein', 'shell', 'shopee', 'shopify', 'shutterstock', 'singaporeair', 'singer', 'singerfinance', 'singhagiri', 'siyapatha', 'skechers', 'skillshare', 'skrill', 'skyscanner', 'slack', 'sliit', 'slt', 'snapchat', 'softlogic', 'softlogicfinance', 'softlogiclife', 'sonyliv', 'soundcloud', 'spaceylon', 'spar', 'spotify', 'squarespace', 'srilankan', 'standardchartered', 'starbucks', 'starlink', 'stc', 'steam', 'strava', 'stripe', 'subway', 'supercell', 'surfshark', 'swiggy', 'tacobell', 'taj', 'takas', 'talabat', 'tecno', 'telegram', 'temu', 'tesco', 'tesla', 'texaschicken', 'tidal', 'tiktok', 'tinder', 'tommy', 'toyota', 'trello', 'tripadvisor', 'tripcom', 'trivago', 'truecaller', 'turkish', 'tvs', 'twitch', 'twitter', 'uber', 'ubereats', 'udemy', 'unionassurance', 'unionbank', 'uniqlo', 'unityengine', 'upalis', 'upay', 'ups', 'upwork', 'vallibelfinance', 'vercel', 'verizon', 'viber', 'victoriassecret', 'vijithayapa', 'viu', 'volkswagen', 'vox', 'walmart', 'wasi', 'waterboard', 'wendys', 'westernunion', 'whatsapp', 'wise', 'wix', 'wordpress', 'xbox', 'xiaomi', 'yamaha', 'youtube', 'zara', 'zee5', 'zoho', 'zomato', 'zoom']);
-const LOGO_ALIAS = { pickmefood: 'pickme', callofduty: 'codmobile' };
+const LOGO_SLUGS = new Set(['battlenet', 'gog', 'itchio', 'rockstar', 'unipin', 'midasbuy', 'seagm', 'eneba', 'g2a', 'kinguin', 'greenmangaming', 'fanatical', 'xsolla', 'nexon', 'mizuho', 'pnb', 'abnamro', 'absa', 'accessbank', 'ally', 'alrajhi', 'anz', 'asb', 'axisbank', 'bangkokbank', 'bankofbaroda', 'barclays', 'bbva', 'bca', 'bdo', 'bml', 'bmo', 'bnpparibas', 'bofa', 'bpi', 'bracbank', 'bradesco', 'bri', 'caixabank', 'canarabank', 'capitalone', 'cashapp', 'chase', 'chime', 'cibc', 'cimb', 'cmbchina', 'commbank', 'commerzbank', 'creditagricole', 'dbs', 'deutschebank', 'discover', 'ecobank', 'emiratesnbd', 'fab', 'fnb', 'gcash', 'gtbank', 'halifax', 'hangseng', 'hbl', 'icbc', 'idfcfirst', 'indusind', 'ing', 'intesa', 'itau', 'kasikorn', 'kcb', 'kfh', 'kookmin', 'lloyds', 'mandiri', 'mashreq', 'maybank', 'meezan', 'mercadopago', 'monzo', 'mpesa', 'n26', 'nab', 'nationwide', 'natwest', 'nubank', 'ocbc', 'pnc', 'publicbank', 'rabobank', 'rakbank', 'rbc', 'santander', 'scotiabank', 'siamcommercial', 'standardbank', 'starling', 'tdbank', 'ubl', 'ubs', 'unicredit', 'uob', 'venmo', 'vietcombank', 'wellsfargo', 'westpac', 'zelle', 'zenithbank', 'alightmotion', 'amongus', 'babbel', 'bigolive', 'brainly', 'bumble', 'candycrushsoda', 'characterai', 'chesscom', 'codmobile', 'coinmaster', 'efootball', 'eightballpool', 'faceapp', 'fcmobile', 'gardenscapes', 'genshin', 'googleplaygames', 'hinge', 'homescapes', 'honkaisr', 'honorofkings', 'inshot', 'kinemaster', 'lastwar', 'lightroom', 'likee', 'lordsmobile', 'medium', 'monopolygo', 'myfitnesspal', 'peacock', 'photomath', 'poe', 'quora', 'remini', 'riseofkingdoms', 'royalmatch', 'shazam', 'stumbleguys', 'subwaysurfers', 'threads', 'tumblr', 'vsco', 'wattpad', 'webtoon', 'whiteoutsurvival', 'wutheringwaves', 'youtubemusic', 'zepeto', 'abans', 'acca', 'accor', 'acer', 'adidas', 'adobe', 'agoda', 'aia', 'airasia', 'airbnb', 'airindia', 'airtel', 'alibaba', 'aliexpress', 'alliancefinance', 'allianz', 'amana', 'amanatakaful', 'amazon', 'amex', 'anghami', 'anker', 'apple', 'arpico', 'arpicoinsurance', 'asiri', 'asos', 'asus', 'atlassian', 'att', 'audi', 'audible', 'autodesk', 'avast', 'aws', 'barista', 'baskinrobbins', 'bata', 'bestbuy', 'binance', 'bitwarden', 'blizzard', 'bmw', 'boc', 'bolt', 'booking', 'bookmyshow', 'britishairways', 'britishcouncil', 'burgerking', 'busseat', 'bybit', 'cadbury', 'calmapp', 'calvinklein', 'canon', 'canva', 'capcut', 'caravanfresh', 'careem', 'cargills', 'cargillsbank', 'carlsjr', 'carnage', 'carrefour', 'casio', 'cathay', 'cdb', 'ceb', 'celltronics', 'centralfinance', 'ceylinco', 'ceypetco', 'chanel', 'chegg', 'chickfila', 'chipotle', 'cima', 'cinnabon', 'cinnamon', 'citibank', 'claude', 'cloudflare', 'codashop', 'coffeebean', 'coinbase', 'combank', 'commercialcredit', 'costa', 'costco', 'coursera', 'creperunner', 'crocs', 'crunchyroll', 'cryptocom', 'cursor', 'dairyqueen', 'damro', 'daraz', 'deepseek', 'deezer', 'delifrance', 'deliveroo', 'dell', 'dfcc', 'dhl', 'dialog', 'dialogpay', 'digitalocean', 'dilmah', 'dinemore', 'discord', 'disney', 'dominos', 'doordash', 'dropbox', 'dsi', 'dunkin', 'duolingo', 'durdans', 'ebay', 'edx', 'emirates', 'envato', 'epicgames', 'etihad', 'etisalat', 'etsy', 'evernote', 'expedia', 'expressvpn', 'facebook', 'fashionbug', 'fedex', 'figma', 'finagle', 'apiit', 'bcas', 'ccc', 'colombouni', 'domex', 'esoft', 'fabbakery', 'heritance', 'horizon', 'iit', 'ipay', 'janashakthi', 'jetwing', 'justpay', 'kdu', 'kiu', 'koombiyo', 'laptoplk', 'lolclife', 'metrobus', 'nanotek', 'nibm', 'ninewells', 'onegalleface', 'popeyes', 'promptxpress', 'pvr', 'railway', 'redline', 'saegis', 'slinsurance', 'thilakawardhana', 'unionchemists', 'wepay', 'yogo', 'elephanthouse', 'fairfirst', 'springsummer', 'fitsair', 'fiveguys', 'fiverr', 'flipkart', 'flydubai', 'foodpanda', 'ford', 'fossil', 'freefire', 'freepik', 'frimi', 'gallefacehotel', 'garena', 'gemini', 'github', 'gitlab', 'glomark', 'gloriajeans', 'godaddy', 'google', 'grab', 'grammarly', 'greencabin', 'gucci', 'gulfair', 'gymshark', 'hameedia', 'hardees', 'hbomax', 'hdfc', 'headspace', 'healthguard', 'helakuru', 'hemas', 'heroku', 'highland', 'hilton', 'hm', 'hnb', 'hnbassurance', 'hnbfinance', 'honda', 'hostinger', 'hotelscom', 'hotstar', 'houseoffashions', 'hoyoverse', 'hp', 'hsbc', 'huawei', 'hutch', 'hyundai', 'icbt', 'icici', 'ielts', 'ihg', 'ikea', 'ikman', 'imo', 'indigo', 'indrive', 'instagram', 'isso', 'javalounge', 'jbl', 'jetbrains', 'jio', 'jollibee', 'kangaroocabs', 'kapruka', 'keells', 'kellyfelder', 'kfc', 'kia', 'king', 'kingshospital', 'klook', 'koko', 'krispykreme', 'lacoste', 'lankahospitals', 'lankaioc', 'lassana', 'laugfs', 'laugfsgas', 'lazada', 'lbfinance', 'leco', 'lego', 'levis', 'lg', 'lidl', 'linkedin', 'litro', 'littlecaesars', 'lolc', 'louisvuitton', 'lufthansa', 'lyft', 'mailchimp', 'malaysiaairlines', 'maliban', 'marriott', 'mastercard', 'mazda', 'mcafee', 'mcash', 'mcb', 'mcdonalds', 'medihelp', 'mercantileinv', 'mercedes', 'meta', 'microsoft', 'midjourney', 'minecraft', 'miniso', 'ministryofcrab', 'mintpay', 'mobilelegends', 'mobitel', 'moneygram', 'muji', 'myntra', 'namecheap', 'nandos', 'nawaloka', 'ndb', 'nestle', 'netflix', 'netlify', 'newbalance', 'nike', 'nintendo', 'nissan', 'nokia', 'nolimit', 'noon', 'nordvpn', 'norton', 'notion', 'nsb', 'nsbm', 'ntb', 'nykaa', 'okx', 'ola', 'omanair', 'onepassword', 'ooredoo', 'openai', 'oppo', 'pabc', 'pandaexpress', 'papajohns', 'paramount', 'parisbaguette', 'patreon', 'payhere', 'payoneer', 'paypal', 'pelwatte', 'peoples', 'peoplesinsurance', 'peoplesleasing', 'peotv', 'pepsi', 'pereraandsons', 'perplexity', 'philips', 'pickme', 'pickmefood', 'picsart', 'pinterest', 'pizzahut', 'playstation', 'pret', 'prima', 'primevideo', 'proton', 'pubg', 'puma', 'qatarairways', 'quizlet', 'razer', 'rdb', 'realme', 'redbull', 'reddit', 'remitly', 'replit', 'revolut', 'riot', 'roblox', 'sampath', 'scb', 'scope', 'scribd', 'sdb', 'senkadagala', 'sephora', 'seylan', 'shakeshack', 'shangrila', 'shein', 'shell', 'shopee', 'shopify', 'shutterstock', 'singaporeair', 'singer', 'singerfinance', 'singhagiri', 'siyapatha', 'skechers', 'skillshare', 'skrill', 'skyscanner', 'slack', 'sliit', 'slt', 'snapchat', 'softlogic', 'softlogicfinance', 'softlogiclife', 'sonyliv', 'soundcloud', 'spaceylon', 'spar', 'spotify', 'squarespace', 'srilankan', 'standardchartered', 'starbucks', 'starlink', 'stc', 'steam', 'strava', 'stripe', 'subway', 'supercell', 'surfshark', 'swiggy', 'tacobell', 'taj', 'takas', 'talabat', 'tecno', 'telegram', 'temu', 'tesco', 'tesla', 'texaschicken', 'tidal', 'tiktok', 'tinder', 'tommy', 'toyota', 'trello', 'tripadvisor', 'tripcom', 'trivago', 'truecaller', 'turkish', 'tvs', 'twitch', 'twitter', 'uber', 'ubereats', 'udemy', 'unionassurance', 'unionbank', 'uniqlo', 'unityengine', 'upalis', 'upay', 'ups', 'upwork', 'vallibelfinance', 'vercel', 'verizon', 'viber', 'victoriassecret', 'vijithayapa', 'viu', 'volkswagen', 'vox', 'walmart', 'wasi', 'waterboard', 'wendys', 'westernunion', 'whatsapp', 'wise', 'wix', 'wordpress', 'xbox', 'xiaomi', 'yamaha', 'youtube', 'zara', 'zee5', 'zoho', 'zomato', 'zoom']);
+const LOGO_ALIAS = { pickmefood: 'pickme', callofduty: 'codmobile', googleplay: 'google', razergold: 'razer' };
 const logoSlug = (slug) => { const k = LOGO_SLUGS.has(slug) ? slug : LOGO_ALIAS[slug]; return k && LOGO_SLUGS.has(k) ? k : null; };
 const logoImg = (slug, alt = '') => `<img src="logos/${slug}.webp" alt="${escapeHtml(alt)}" decoding="async" draggable="false" onerror="this.parentNode.classList.remove('has-logo');this.remove()">`;
 const brandBadge = (b, extra = '') => {
@@ -5097,6 +5122,7 @@ const parseBankSms = (msg) => {
         bank: bankName, desc: desc.slice(0, 80), merchant, ...(billed ? { via: billed.via } : {}), category, date: when.date, time: when.time, ref, last4, last4Card,
         confidence: checks.length ? 'medium' : 'high', checks, dedupe, masked: maskSms(body).slice(0, 400),
         cardSide: /\bdebited\b/.test(t) ? 'from' : 'to',
+        ...(type === 'expense' && /\bcc-card\b/.test(t) ? { creditCard: true } : {}),
         source, sources: [source], sourceIds: [String(msg.id)], bodyKeys: [hashToInt(body.toLowerCase())],
         shape: hashToInt(body.toLowerCase().replace(/\d+/g, '#')), // the wording without its numbers
         arrivedAt: Number(msg.date) || Date.now(), fromMessage: when.fromMessage || !shared,
@@ -5709,7 +5735,10 @@ const smsApply = (i, accountId) => {
             currency = acc.currency;
         }
     }
-    const rec = quickSaveTx({ type: i.type, desc: i.desc, amount, currency, category: i.category, date: i.date, time: i.time || (i.arrivedAt ? new Date(i.arrivedAt).toTimeString().slice(0, 5) : null), accountId, note });
+    const sub = i.type === 'expense' && subsOf(i.category) ? subFor(i.desc) : null;
+    // A credit-card alert ("Cr Crd ... Auth Pmt"): the spending is marked as bought on credit.
+    const onCredit = i.type === 'expense' && i.creditCard === true;
+    const rec = quickSaveTx({ type: i.type, desc: i.desc, amount, currency, category: i.category, date: i.date, time: i.time || (i.arrivedAt ? new Date(i.arrivedAt).toTimeString().slice(0, 5) : null), accountId, note, ...(sub ? { sub } : {}), ...(onCredit ? { onCredit: true } : {}) });
     if (fx) rec.fx = fx;
     rec.pending = false; // it already happened: the bank says so
     rec.bank = bankMeta(i);
@@ -8155,7 +8184,7 @@ const setTxType = (type, keepCategory) => {
     // Each row on its own: one that fails with odd saved data must not hide the rows after it.
     const safe = (f) => { try { f(); } catch (err) { console.warn('Vela form row:', f.name || 'row', err && err.message); } };
     $('tx-billref-field').hidden = type !== 'expense';
-    [() => setTxKind(txKind), updateTripRow, renderTxSections, updateBeforeRow, updateInBudgetRow, updatePartsRow, updateChargedRow, updateShareRow, updateFundsRow].forEach(safe);
+    [() => setTxKind(txKind), updateTripRow, renderTxSections, updateBeforeRow, updateInBudgetRow, updatePartsRow, updateChargedRow, updateShareRow, updateFundsRow, renderTxSub, updateCreditRow].forEach(safe);
 };
 let txChargedTouched = false;
 // The bill's own number on an entry: CEB / water account number, or the phone number of a phone bill or reload.
@@ -8348,6 +8377,7 @@ const openAddTx = (type = 'expense', opts = {}) => {
     txCatTouched = false;
     txKind = 'variable';
     txKindTouched = false;
+    txSub = null; txSubTouched = false; txCredit = false;
     setSwitch($('tx-repeat'), true);
     $('tx-id').value = '';
     $('btn-delete-tx').hidden = true;
@@ -8420,6 +8450,7 @@ const openEditTx = (id) => {
     txHistory = historyStats();
     resetTxSession();
     txCatTouched = true;
+    txSub = t.sub || null; txSubTouched = true; txCredit = t.onCredit === true;
     txKind = t.fixed ? 'fixed' : 'variable';
     txKindTouched = true;
     fillAccountSelect($('tx-account'), t.accountId);
@@ -8562,6 +8593,7 @@ const submitTx = async () => {
         if (txType === 'expense' && txBillRef()) record.billRef = txBillRef(); else delete record.billRef;
         if (txType === 'expense' && txSectionId && secById(txSectionId)) record.sectionId = txSectionId; else delete record.sectionId;
         if (!$('tx-before-row').hidden && txBefore) record.beforeBalance = true; else delete record.beforeBalance;
+        applyTxMarks(record);
         // Marked done here: same as tapping Received / Paid. Marked not done: it waits again, with reminders.
         if (prev.pending && !waiting) { record.paidAt = new Date().toISOString(); record.dueDate = prev.dueDate || prev.date; cancelPaymentReminders(`tx:${id}`); }
         if (!prev.pending && waiting) delete record.paidAt;
@@ -8589,6 +8621,7 @@ const submitTx = async () => {
         if (txType === 'expense' && txTripId) record.tripId = txTripId;
         if (txType === 'expense' && txSectionId && secById(txSectionId) && (txSectionTouched || (sectionBalances()[txSectionId] || 0) + 0.004 >= toDisplay(saveAmount, saveCurrency))) record.sectionId = txSectionId;
         if (!$('tx-before-row').hidden && txBefore) record.beforeBalance = true;
+        applyTxMarks(record);
         if (record.pending) setTimeout(scheduleReminders, 0);
         // A new fixed entry that repeats becomes a monthly fixed payment; this entry is its first one.
         // Fixed income is only expected each month: it counts when you tap Received (never on its own, never twice).
@@ -8844,6 +8877,7 @@ const selectTxCategory = (id) => {
     const input = document.querySelector(`input[name="tx-category"][value="${CSS.escape(id)}"]`);
     if (input) input.checked = true;
     if (txType === 'income' && typeof updateFundsRow === 'function') { txFundsOn = null; updateFundsRow(); }
+    renderTxSub();
 };
 
 // ---- Name suggestions while typing (entries, bills and regular income, goals, people, accounts) ----
@@ -9080,11 +9114,42 @@ const applyPick = (p) => {
     updatePriceHint();
 };
 
+// Game stores, top-up shops and games: their entries are Fun, kind "Games".
+const GAME_SLUGS = 'steam playstation xbox nintendo roblox pubg freefire epicgames ea riot minecraft mobilelegends supercell callofduty codmobile hoyoverse genshin king ubisoft blizzard battlenet codashop garena gog itchio humble rockstar unipin midasbuy seagm eneba g2a kinguin greenmangaming fanatical xsolla razergold nexon';
+const GAME_SET = new Set(GAME_SLUGS.split(' '));
+// Kinds inside a category (Fun: games, movies ...), shown on the entry ("Fun · Games") and chosen in the form.
+const SUBCATS = { Entertainment: ['Games', 'Movies', 'Music', 'Events', 'Sports'] };
+const subsOf = (catId) => SUBCATS[catId] || null;
+const subFor = (desc) => { const b = brandOfName(desc); return b && GAME_SET.has(b.slug) ? 'Games' : null; };
+let txSub = null;
+let txSubTouched = false;
+let txCredit = false;
+const renderTxSub = () => {
+    const row = $('tx-sub-row');
+    if (!row) return;
+    const cat = (document.querySelector('input[name="tx-category"]:checked') || {}).value;
+    const list = txType === 'expense' ? subsOf(cat) : null;
+    if (!list) { row.hidden = true; return; }
+    if (txSub && !list.includes(txSub)) txSub = null;
+    row.hidden = false;
+    $('tx-sub-pick').innerHTML = list.map((n) => `<button type="button" class="chip-btn" data-tx-sub="${escapeHtml(n)}" aria-pressed="${txSub === n}">${escapeHtml(n)}</button>`).join('');
+};
+const updateCreditRow = () => {
+    const row = $('tx-credit-row');
+    if (!row) return;
+    row.hidden = txType !== 'expense';
+    setSwitch($('tx-credit'), txCredit);
+};
+const applyTxMarks = (record) => {
+    const list = record.type === 'expense' ? subsOf(record.category) : null;
+    if (list && txSub && list.includes(txSub)) record.sub = txSub; else delete record.sub;
+    if (record.type === 'expense' && txCredit) record.onCredit = true; else delete record.onCredit;
+};
 const BRAND_KINDS = [
     [/insur|assur|policy/i, 'aia ceylinco unionassurance allianz softlogiclife slinsurance hnbassurance janashakthi fairfirst'],
     [/educat|school|class|tuition|course|campus|stud|exam/i, 'udemy coursera duolingo edx skillshare quizlet chegg icbt nsbm sliit iit apiit esoft britishcouncil cima acca ielts'],
     [/fuel|petrol|diesel|gas station/i, 'ceypetco lankaioc sinopec shell'],
-    [/game|gaming|play ?store|g ?play/i, 'steam playstation xbox nintendo roblox pubg freefire epicgames ea riot minecraft mobilelegends supercell callofduty hoyoverse king ubisoft blizzard codashop'],
+    [/game|gaming|play ?store|g ?play/i, GAME_SLUGS],
     [/subscri|stream/i, 'netflix spotify disney primevideo hbomax youtube crunchyroll deezer soundcloud twitch audible hulu paramount tidal scribd viu zee5 hotstar sonyliv anghami patreon openai claude gemini perplexity canva notion dropbox grammarly slt peotv microsoft adobe linkedin capcut zoom tinder midjourney cursor github figma nordvpn expressvpn surfshark proton onepassword bitwarden headspace calmapp starlink'],
     [/hospital|medical|doctor|pharm|health/i, 'asiri nawaloka lankahospitals hemas durdans ninewells kingshospital osusala healthguard']
 ].map(([re, slugs]) => [re, new Set(slugs.split(' '))]);
@@ -9147,6 +9212,7 @@ const onTxDescInput = () => {
         const cat = guessCategory($('tx-desc').value);
         if (cat) selectTxCategory(cat);
     }
+    if (txType === 'expense' && !txSubTouched) { const sub = subFor($('tx-desc').value); if (sub !== txSub) { txSub = sub; renderTxSub(); } }
     renderTxSuggest();
     updatePriceHint();
 };
@@ -9369,6 +9435,8 @@ const quickSaveTx = (d) => {
     if (tm) record.time = tm;
     if (d.type === 'expense' && tripIdFor(d.date)) record.tripId = tripIdFor(d.date);
     if (beforeBalanceFor(acc.id, d.date, record.time)) record.beforeBalance = true;
+    if (d.type === 'expense' && d.sub) record.sub = d.sub;
+    if (d.type === 'expense' && d.onCredit) record.onCredit = true;
     if (d.type === 'expense' && autoFundFor(d.category, d.amount, d.currency)) record.sectionId = autoFundFor(d.category, d.amount, d.currency);
     state.transactions.push(record);
     state.config.lastCategory[d.type] = d.category;
@@ -15497,7 +15565,9 @@ const initEvents = () => {
     $('budget-category').addEventListener('change', syncBudgetModeUi);
     $('tx-date').addEventListener('change', updateDateHint);
     $('tx-amount').addEventListener('input', () => { updatePriceHint(); updateChargedRow(); });
-    $('tx-category-picker').addEventListener('change', () => { txCatTouched = true; syncTxSectionToCategory(); });
+    $('tx-category-picker').addEventListener('change', () => { txCatTouched = true; syncTxSectionToCategory(); renderTxSub(); });
+    $('tx-sub-pick').addEventListener('click', (e) => { const b = e.target.closest('[data-tx-sub]'); if (!b) return; txSub = txSub === b.dataset.txSub ? null : b.dataset.txSub; txSubTouched = true; renderTxSub(); haptic(); });
+    $('tx-credit').addEventListener('click', () => { txCredit = !txCredit; updateCreditRow(); haptic(); });
     $('bot-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const v = $('bot-input').value;

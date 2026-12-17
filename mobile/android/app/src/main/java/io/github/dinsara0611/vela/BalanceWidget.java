@@ -101,6 +101,27 @@ public class BalanceWidget extends AppWidgetProvider {
         v.addView(R.id.w_snow, s);
     }
 
+    /**
+     * Free accounts get one widget (balances). The others show a lock and open Premium when tapped, and get no
+     * figures. Locked only when Vela said so: before Vela has sent anything (or after signing out) they wait as before.
+     */
+    static boolean locked(Context c) {
+        try {
+            String raw = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DATA, null);
+            return raw != null && !new JSONObject(raw).optBoolean("premium", true);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static RemoteViews lockedView(Context c, String title, int code) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_locked);
+        addSnow(c, v, code);
+        v.setTextViewText(R.id.w_title, title);
+        v.setOnClickPendingIntent(R.id.w_body, openApp(c, "premium", code));
+        return v;
+    }
+
     /** Redraws every Vela widget on the home screen. */
     static void refreshAll(Context c) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
@@ -264,6 +285,7 @@ public class BalanceWidget extends AppWidgetProvider {
 
     /** size: 0 short, 1 small, 2 big, 3 tall (same figures as big). */
     private RemoteViews build(Context c, int size) {
+        if (getClass() != BalanceWidget.class && locked(c)) return lockedView(c, "recent".equals(kind()) ? "Recent" : emptyTitle(), (kind().hashCode() & 0xFFFF) + 7);
         boolean small = size == 1;
         RemoteViews v = new RemoteViews(c.getPackageName(), size == 0 ? shortLayout() : small ? smallLayout() : size == 3 ? tallLayout() : bigLayout());
         addSnow(c, v, kind().hashCode() * 31 + size);
