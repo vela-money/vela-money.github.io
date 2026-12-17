@@ -4446,6 +4446,37 @@ export async function run() {
         return fails.length ? fails.join('; ') : true;
     });
 
+    await T('Fun > Games: pick the game (Steam, Elden Ring) with its icon; typing a game name picks Fun, Games and the game', async () => {
+        const st = s();
+        const keep = JSON.stringify(st.transactions);
+        g('openAddTx')('expense');
+        await wait(500);
+        const d = document.getElementById('tx-desc');
+        d.value = 'Steam'; d.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(200);
+        const rowShown = !document.getElementById('tx-game-row').hidden;
+        const gi = document.getElementById('tx-game');
+        gi.focus(); gi.value = 'elden'; gi.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(100);
+        const chip = document.querySelector('#tx-game-list [data-game-pick="Elden Ring"]');
+        if (chip) chip.click();
+        document.getElementById('tx-amount').value = '1000';
+        document.getElementById('tx-form').requestSubmit();
+        await wait(600);
+        const t = s().transactions.find((x) => x.desc === 'Steam' && x.game === 'Elden Ring' && x.sub === 'Games');
+        const html = t ? g('txRow')(t) : '';
+        g('openAddTx')('expense');
+        await wait(500);
+        d.value = 'Clash of Clans'; d.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(200);
+        const picked = (document.querySelector('input[name="tx-category"]:checked') || {}).value === 'Entertainment' && document.getElementById('tx-game').value === 'Clash of Clans';
+        g('closeSheet')('modal-tx');
+        await wait(300);
+        st.transactions = JSON.parse(keep); s().transactions = st.transactions; g('saveState')();
+        return (rowShown && !!chip && !!t && html.includes('logos/game-eldenring.webp') && html.includes('Elden Ring') && picked)
+            || `row ${rowShown}, chip ${!!chip}, saved ${!!t}, icon ${html.includes('game-eldenring')}, typed ${picked}`;
+    });
+
     await T('A foreign card payment from SMS and bank app is one entry; own transfer with the bank charge is one transfer plus the charge', async () => {
         const st = s();
         const keep = { acc: JSON.stringify(st.accounts), tx: JSON.stringify(st.transactions), q: JSON.stringify(g('smsQueue')), seen: JSON.stringify(g('smsPrefs')().seen) };

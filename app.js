@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.97.0';
+const APP_VERSION = '4.97.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -858,6 +858,7 @@ const normalizeTx = (t, forcedType) => {
         ...(type === 'expense' && typeof t.billRef === 'string' && t.billRef.trim() ? { billRef: t.billRef.trim().slice(0, 40) } : {}),
         ...(type === 'expense' && t.feeEstimated === true ? { feeEstimated: true } : {}),
         ...(type === 'expense' && typeof t.sub === 'string' && t.sub.trim() ? { sub: t.sub.trim().slice(0, 30) } : {}),
+        ...(type === 'expense' && typeof t.game === 'string' && t.game.trim() ? { game: t.game.trim().slice(0, 60) } : {}),
         ...(type === 'expense' && t.onCredit === true ? { onCredit: true } : {}),
         ...(type === 'income' && typeof t.inBudget === 'boolean' ? { inBudget: t.inBudget } : {}),
         ...(type === 'income' && t.shareOf ? { shareOf: String(t.shareOf).slice(0, 64) } : {}),
@@ -3730,11 +3731,11 @@ const txRow = (t, { showDate = true, withAccount = viewId() === 'all' && state.a
     const signed = `${t.fx && t.fx.estimated ? '≈ ' : ''}${formatSigned(t.type === 'income' ? value : -value, dcur())}`;
     const orig = t.fx ? `<span class="tx-orig-inline">${escapeHtml(fxNote(t))}</span>` : t.currency !== dcur() ? `<span class="tx-orig-inline">${escapeHtml(formatCurrency(t.amount, t.currency))}</span>` : '';
     const sec = t.sectionId ? secById(t.sectionId) : null;
-    const label = `${accName ? `${t.type === 'income' ? 'Into' : 'From'} ${accName} · ` : ''}${showDate ? cat.name : (t.note || cat.name)}${t.sub && showDate ? ` · ${t.sub}` : ''}${t.onCredit ? ' · on credit' : ''}${sec ? ` · ${sec.name}` : ''}${(() => { const b = t.recurringId && state.recurring.find((x) => x.id === t.recurringId); return b && b.ref ? ` · ${refLabel(b.ref)}` : t.billRef ? ` · ${refLabel(t.billRef)}` : ''; })()}${t.beforeBalance ? ' · before balance date' : ''}`;
+    const label = `${accName ? `${t.type === 'income' ? 'Into' : 'From'} ${accName} · ` : ''}${showDate ? cat.name : (t.note || cat.name)}${t.game ? ` · ${t.game}` : t.sub && showDate ? ` · ${t.sub}` : ''}${t.onCredit ? ' · on credit' : ''}${sec ? ` · ${sec.name}` : ''}${(() => { const b = t.recurringId && state.recurring.find((x) => x.id === t.recurringId); return b && b.ref ? ` · ${refLabel(b.ref)}` : t.billRef ? ` · ${refLabel(t.billRef)}` : ''; })()}${t.beforeBalance ? ' · before balance date' : ''}`;
     const st = t.pending ? payStatus(t.date) : null;
     const waitingStrip = t.pending ? `<div class="tx-confirm" data-status="${st}"><span>${st === 'overdue' ? `${t.type === 'income' ? 'Expected' : 'Was due'} ${escapeHtml(shortDate(t.date))}` : st === 'due' ? (t.type === 'income' ? 'Expected today' : 'Due today') : `Due ${escapeHtml(shortDate(t.date))}`}</span><button type="button" class="btn btn-xs ${t.type === 'income' ? 'btn-income' : 'btn-primary'}" data-pay="tx:${escapeHtml(t.id)}">${icon('i-check', 'ic ic-sm')} ${t.type === 'income' ? 'Mark as received' : 'Mark as paid'}</button></div>` : '';
     return `<li class="${t.pending ? 'tx-li-pending' : ''}"><button type="button" class="tx" data-edit-tx="${escapeHtml(t.id)}" data-upcoming="${isUpcoming(t)}">
-        ${entryBadge(t.desc, t.category, t.type)}
+        ${t.game && (gameOf(t.game) || [])[2] ? gameBadge(t.game) : entryBadge(t.desc, t.category, t.type)}
         <span class="tx-main"><span class="tx-title">${escapeHtml(t.desc)}</span><span class="tx-sub">${t.pending ? `<span class="tx-upcoming" data-status="${st}">${payStatusLabel(st, t.type)}</span>` : (t.dueDate || t.paidAt ? `<span class="tx-paid">${t.type === 'income' ? 'Received' : 'Paid'}</span>` : '')}${t.bank ? `<span class="tx-bank" title="${escapeHtml(`${t.bank.bank} – ${sourceLabel(t.bank.sources || ['sms'])}`)}">${icon('i-check', 'ic ic-sm')}${escapeHtml(sourceShort(t.bank.sources || ['sms']))}</span>` : ''}${t.fixed ? '<span class="tx-fixed">Fixed</span>' : ''}${t.recurringId ? icon('i-repeat') : ''}${t.receipt ? icon('i-image') : ''}<span>${escapeHtml(label)}</span>${orig}</span></span>
         <span class="tx-amt"><span class="amount ${t.type === 'income' ? 'is-income' : ''}">${escapeHtml(signed)}</span>${when}</span>
     </button>${waitingStrip}</li>`;
@@ -8377,7 +8378,7 @@ const openAddTx = (type = 'expense', opts = {}) => {
     txCatTouched = false;
     txKind = 'variable';
     txKindTouched = false;
-    txSub = null; txSubTouched = false; txCredit = false;
+    txSub = null; txSubTouched = false; txCredit = false; txGame = '';
     setSwitch($('tx-repeat'), true);
     $('tx-id').value = '';
     $('btn-delete-tx').hidden = true;
@@ -8450,7 +8451,7 @@ const openEditTx = (id) => {
     txHistory = historyStats();
     resetTxSession();
     txCatTouched = true;
-    txSub = t.sub || null; txSubTouched = true; txCredit = t.onCredit === true;
+    txSub = t.sub || null; txSubTouched = true; txCredit = t.onCredit === true; txGame = t.game || '';
     txKind = t.fixed ? 'fixed' : 'variable';
     txKindTouched = true;
     fillAccountSelect($('tx-account'), t.accountId);
@@ -9120,6 +9121,44 @@ const GAME_SET = new Set(GAME_SLUGS.split(' '));
 // Kinds inside a category (Fun: games, movies ...), shown on the entry ("Fun · Games") and chosen in the form.
 const SUBCATS = { Entertainment: ['Games', 'Movies', 'Music', 'Events', 'Sports'] };
 const subsOf = (catId) => SUBCATS[catId] || null;
+// Games you can name on a Games entry (from scripts/games.txt): [slug, name, 1 when its icon is in logos/game-<slug>.webp].
+// Any other game can be typed by hand.
+const GAMES = [["cs2","Counter-Strike 2",1],["dota2","Dota 2",1],["gta5","Grand Theft Auto V",1],["gta6","Grand Theft Auto VI",0],["rdr2","Red Dead Redemption 2",1],["eldenring","Elden Ring",1],["cyberpunk","Cyberpunk 2077",1],["witcher3","The Witcher 3",1],["bg3","Baldur's Gate 3",1],["hogwarts","Hogwarts Legacy",1],["palworld","Palworld",1],["helldivers2","Helldivers 2",1],["wukong","Black Myth: Wukong",1],["mhwilds","Monster Hunter Wilds",1],["mhworld","Monster Hunter: World",1],["r6siege","Rainbow Six Siege",1],["pubgpc","PUBG: Battlegrounds",1],["rust","Rust",1],["dbd","Dead by Daylight",1],["destiny2","Destiny 2",1],["warframe","Warframe",1],["poe2","Path of Exile 2",1],["poe","Path of Exile",1],["apex","Apex Legends",1],["overwatch","Overwatch 2",1],["marvelrivals","Marvel Rivals",1],["thefinals","The Finals",1],["lethalcompany","Lethal Company",1],["stardew","Stardew Valley",1],["terraria","Terraria",1],["hollowknight","Hollow Knight",1],["silksong","Hollow Knight: Silksong",1],["hades2","Hades II",1],["hades","Hades",1],["seaofthieves","Sea of Thieves",1],["forza5","Forza Horizon 5",1],["halo","Halo Infinite",1],["starfield","Starfield",1],["fallout4","Fallout 4",1],["fallout76","Fallout 76",1],["skyrim","Skyrim",1],["sims4","The Sims 4",1],["citiesskylines2","Cities: Skylines II",1],["rocketleague","Rocket League",1],["fallguys","Fall Guys",1],["eafc","EA Sports FC",1],["cod","Call of Duty",1],["battlefield","Battlefield 2042",1],["nfs","Need for Speed Unbound",1],["phasmophobia","Phasmophobia",1],["amongus","Among Us",1],["valheim","Valheim",1],["ets2","Euro Truck Simulator 2",1],["ats","American Truck Simulator",1],["tf2","Team Fortress 2",1],["l4d2","Left 4 Dead 2",1],["portal2","Portal 2",1],["satisfactory","Satisfactory",1],["factorio","Factorio",1],["rimworld","RimWorld",1],["dontstarve","Don't Starve Together",1],["brawlhalla","Brawlhalla",1],["warthunder","War Thunder",1],["naraka","Naraka: Bladepoint",1],["deltaforce","Delta Force",1],["ghostoftsushima","Ghost of Tsushima",1],["godofwar","God of War",1],["gowragnarok","God of War Ragnarök",1],["spiderman","Marvel's Spider-Man",1],["spiderman2","Marvel's Spider-Man 2",1],["tlou","The Last of Us",1],["horizon","Horizon Zero Dawn",1],["deathstranding","Death Stranding",1],["acvalhalla","Assassin's Creed Valhalla",1],["acshadows","Assassin's Creed Shadows",1],["sekiro","Sekiro",1],["darksouls3","Dark Souls III",1],["armoredcore6","Armored Core VI",1],["liesofp","Lies of P",1],["re4","Resident Evil 4",1],["revillage","Resident Evil Village",1],["sf6","Street Fighter 6",1],["tekken8","Tekken 8",1],["mk1","Mortal Kombat 1",1],["fm","Football Manager",1],["nba2k","NBA 2K",1],["f1","F1",1],["assettocorsa","Assetto Corsa",1],["beamng","BeamNG.drive",1],["gmod","Garry's Mod",1],["wallpaperengine","Wallpaper Engine",1],["deadcells","Dead Cells",1],["celeste","Celeste",1],["cuphead","Cuphead",1],["undertale","Undertale",1],["subnautica","Subnautica",1],["nomanssky","No Man's Sky",1],["ark","ARK: Survival Evolved",1],["dayz","DayZ",1],["tarkov","Escape from Tarkov",0],["arma3","Arma 3",1],["civ6","Civilization VI",1],["civ7","Civilization VII",1],["aoe2","Age of Empires II",1],["aoe4","Age of Empires IV",1],["totalwar","Total War: Warhammer III",1],["stellaris","Stellaris",1],["hoi4","Hearts of Iron IV",1],["ck3","Crusader Kings III",1],["eu4","Europa Universalis IV",1],["xcom2","XCOM 2",1],["diablo4","Diablo IV",1],["wow","World of Warcraft",0],["hearthstone","Hearthstone",1],["lol","League of Legends",0],["valorant","Valorant",0],["tft","Teamfight Tactics",1],["fortnite","Fortnite",0],["minecraftgame","Minecraft",1],["robloxgame","Roblox",1],["genshingame","Genshin Impact",1],["starrail","Honkai: Star Rail",1],["zzz","Zenless Zone Zero",1],["wutheringwaves","Wuthering Waves",1],["finalfantasy7","Final Fantasy VII Rebirth",1],["ff14","Final Fantasy XIV",1],["ff16","Final Fantasy XVI",1],["persona5","Persona 5 Royal",1],["yakuza","Like a Dragon: Infinite Wealth",1],["nier","NieR:Automata",1],["dmc5","Devil May Cry 5",1],["ittakestwo","It Takes Two",1],["splitfiction","Split Fiction",1],["detroit","Detroit: Become Human",1],["alanwake2","Alan Wake 2",0],["control","Control",1],["doom","DOOM: The Dark Ages",1],["doometernal","DOOM Eternal",1],["farcry6","Far Cry 6",1],["thecrew","The Crew Motorfest",1],["granturismo","Gran Turismo 7",0],["witcher4","The Witcher 4",0],["kcd2","Kingdom Come: Deliverance II",1],["stalker2","S.T.A.L.K.E.R. 2",1],["expedition33","Clair Obscur: Expedition 33",1],["deadlock","Deadlock",0],["peak","PEAK",0],["repo","R.E.P.O.",1],["schedule1","Schedule I",1],["supermarketsim","Supermarket Simulator",1],["contentwarning","Content Warning",1],["vrising","V Rising",1],["enshrouded","Enshrouded",1],["thelongdark","The Long Dark",0],["greenhell","Green Hell",1],["theforest","Sons of the Forest",1],["7days","7 Days to Die",1],["projectzomboid","Project Zomboid",1],["raft","Raft",1],["zelda","The Legend of Zelda",0],["mariokart","Mario Kart",0],["smash","Super Smash Bros.",0],["animalcrossing","Animal Crossing",0],["pokemongame","Pokémon Scarlet & Violet",0],["mario","Super Mario",0],["splatoon","Splatoon",0],["astrobot","Astro Bot",0],["pubgm","PUBG Mobile",1],["freefiregame","Free Fire",1],["codm","Call of Duty: Mobile",1],["warzonemobile","Warzone Mobile",0],["coc","Clash of Clans",1],["clashroyale","Clash Royale",1],["brawlstars","Brawl Stars",1],["squadbusters","Squad Busters",0],["hayday","Hay Day",1],["boombeach","Boom Beach",1],["mlbb","Mobile Legends: Bang Bang",1],["candycrush","Candy Crush Saga",1],["candycrushsoda","Candy Crush Soda Saga",1],["subway","Subway Surfers",1],["templerun","Temple Run 2",1],["8ballpool","8 Ball Pool",1],["ludoking","Ludo King",1],["carrompool","Carrom Pool",1],["asphalt","Asphalt Legends",1],["pokemongo","Pokémon GO",1],["pokemonunite","Pokémon UNITE",1],["pokemontcgp","Pokémon TCG Pocket",1],["monopolygo","Monopoly GO!",1],["coinmaster","Coin Master",1],["royalmatch","Royal Match",1],["royalkingdom","Royal Kingdom",1],["township","Township",1],["gardenscapes","Gardenscapes",1],["homescapes","Homescapes",1],["fishdom","Fishdom",1],["efootball","eFootball",1],["fcmobile","EA SPORTS FC Mobile",1],["dls","Dream League Soccer",1],["realracing","Real Racing 3",1],["hillclimb","Hill Climb Racing",1],["hillclimb2","Hill Climb Racing 2",1],["pvz","Plants vs. Zombies",1],["angrybirds","Angry Birds 2",1],["geometrydash","Geometry Dash",1],["rok","Rise of Kingdoms",1],["lordsmobile","Lords Mobile",1],["stateofsurvival","State of Survival",1],["whiteout","Whiteout Survival",1],["lastwar","Last War: Survival",1],["stumbleguys","Stumble Guys",1],["bowmasters","Bowmasters",0],["shadowfight","Shadow Fight 4",1],["shadowfight2","Shadow Fight 2",1],["sky","Sky: Children of the Light",1],["wildrift","League of Legends: Wild Rift",1],["diabloimmortal","Diablo Immortal",1],["standoff2","Standoff 2",1],["farlight84","Farlight 84",1],["honorofkings","Honor of Kings",1],["arenabreakout","Arena Breakout",1],["bloodstrike","Blood Strike",1],["identityv","Identity V",1],["eggyparty","Eggy Party",0],["mc5","Modern Combat 5",0],["bgmi","BGMI",0],["fgo","Fate/Grand Order",1],["bluearchive","Blue Archive",1],["arknights","Arknights",1],["umamusume","Umamusume",1],["afkjourney","AFK Journey",1],["summonerswar","Summoners War",1],["marvelsnap","Marvel Snap",1],["pokerstars","PokerStars",0],["zynga","Zynga Poker",1],["wordscapes","Wordscapes",1],["chess","Chess.com",1],["lichess","Lichess",1],["blockblast","Block Blast!",1],["pubgnewstate","PUBG: New State",1],["mcdungeons","Minecraft Dungeons",1],["terrariamobile","Terraria (phone)",0],["gtasa","GTA: San Andreas",1],["gtavc","GTA: Vice City",1],["tocaworld","Toca Boca World",1],["mysingingmonsters","My Singing Monsters",1],["fruitninja","Fruit Ninja",1],["jetpack","Jetpack Joyride",1],["crossyroad","Crossy Road",1],["cookingfever","Cooking Fever",1],["mergemansion","Merge Mansion",0],["traveltown","Travel Town",1],["bingoblitz","Bingo Blitz",1],["solitaire","Solitaire",0],["sudoku","Sudoku",0],["carparking","Car Parking Multiplayer",1],["bussimulator","Bus Simulator Indonesia",0],["extremecar","Extreme Car Driving",1],["dragonball","Dragon Ball Legends",1],["onepiece","One Piece Bounty Rush",1],["naruto","Naruto x Boruto",0]];
+const gameKey = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
+const GAME_BY_KEY = new Map(GAMES.map((g) => [gameKey(g[1]), g]));
+const gameOf = (name) => GAME_BY_KEY.get(gameKey(name)) || null;
+const gameBadge = (name, extra = '') => {
+    const g = gameOf(name);
+    if (g && g[2]) return `<span class="cat-badge brand-badge has-logo${extra}" title="${escapeHtml(g[1])}"><img src="logos/game-${g[0]}.webp" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
+    const letters = String(name || '?').replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+    const hue = [...gameKey(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+    return `<span class="cat-badge brand-badge${extra}" style="--brand-bg:hsl(${hue} 55% 38%);--brand-fg:#fff"><span class="brand-letters">${escapeHtml(letters)}</span></span>`;
+};
+// The games to offer: what you typed (any word of the name), else the games you played lately, then well-known ones.
+const gameChoices = (q) => {
+    const words = String(q || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    if (words.length) {
+        const k = gameKey(q);
+        return GAMES.filter((g) => { const n = g[1].toLowerCase(); return words.every((w) => n.includes(w)) || gameKey(g[1]).includes(k); })
+            .sort((a, b) => (gameKey(b[1]).startsWith(k) - gameKey(a[1]).startsWith(k)) || (b[2] - a[2])).slice(0, 12).map((g) => g[1]);
+    }
+    const mine = [...new Set(sortByNewest(state.transactions.filter((t) => t.game)).map((t) => t.game))].slice(0, 6);
+    return [...new Set(mine.concat(GAMES.filter((g) => g[2]).slice(0, 18).map((g) => g[1])))].slice(0, 18);
+};
+let txGame = '';
+const renderTxGame = () => {
+    const row = $('tx-game-row');
+    if (!row) return;
+    row.hidden = !(txType === 'expense' && txSub === 'Games');
+    if (row.hidden) return;
+    const input = $('tx-game');
+    if (document.activeElement !== input) input.value = txGame;
+    $('tx-game-logo').innerHTML = txGame ? gameBadge(txGame, ' is-field') : '';
+    $('tx-game-wrap').classList.toggle('has-brand', !!txGame);
+    const list = gameChoices(document.activeElement === input ? input.value : '').filter((n) => gameKey(n) !== gameKey(txGame));
+    $('tx-game-list').innerHTML = list.map((n) => `<button type="button" class="brand-pick" data-game-pick="${escapeHtml(n)}">${gameBadge(n, ' is-mini')}<span>${escapeHtml(n)}</span></button>`).join('')
+        || `<span class="field-hint">Not in Vela's list: it will be saved as you typed it.</span>`;
+};
 const subFor = (desc) => { const b = brandOfName(desc); return b && GAME_SET.has(b.slug) ? 'Games' : null; };
 let txSub = null;
 let txSubTouched = false;
@@ -9129,10 +9168,11 @@ const renderTxSub = () => {
     if (!row) return;
     const cat = (document.querySelector('input[name="tx-category"]:checked') || {}).value;
     const list = txType === 'expense' ? subsOf(cat) : null;
-    if (!list) { row.hidden = true; return; }
+    if (!list) { row.hidden = true; renderTxGame(); return; }
     if (txSub && !list.includes(txSub)) txSub = null;
     row.hidden = false;
     $('tx-sub-pick').innerHTML = list.map((n) => `<button type="button" class="chip-btn" data-tx-sub="${escapeHtml(n)}" aria-pressed="${txSub === n}">${escapeHtml(n)}</button>`).join('');
+    renderTxGame();
 };
 const updateCreditRow = () => {
     const row = $('tx-credit-row');
@@ -9143,6 +9183,8 @@ const updateCreditRow = () => {
 const applyTxMarks = (record) => {
     const list = record.type === 'expense' ? subsOf(record.category) : null;
     if (list && txSub && list.includes(txSub)) record.sub = txSub; else delete record.sub;
+    const game = String(txGame || '').trim().slice(0, 60);
+    if (record.sub === 'Games' && game) record.game = (gameOf(game) || [0, game])[1]; else delete record.game;
     if (record.type === 'expense' && txCredit) record.onCredit = true; else delete record.onCredit;
 };
 const BRAND_KINDS = [
@@ -9213,6 +9255,13 @@ const onTxDescInput = () => {
         if (cat) selectTxCategory(cat);
     }
     if (txType === 'expense' && !txSubTouched) { const sub = subFor($('tx-desc').value); if (sub !== txSub) { txSub = sub; renderTxSub(); } }
+    const typedGame = txType === 'expense' && !$('tx-id').value ? gameOf($('tx-desc').value) : null;
+    if (typedGame && expenseCatExists('Entertainment')) {
+        if (!txCatTouched) selectTxCategory('Entertainment');
+        if (!txSubTouched) txSub = 'Games';
+        if (!txGame) txGame = typedGame[1];
+        renderTxSub();
+    }
     renderTxSuggest();
     updatePriceHint();
 };
@@ -9436,6 +9485,7 @@ const quickSaveTx = (d) => {
     if (d.type === 'expense' && tripIdFor(d.date)) record.tripId = tripIdFor(d.date);
     if (beforeBalanceFor(acc.id, d.date, record.time)) record.beforeBalance = true;
     if (d.type === 'expense' && d.sub) record.sub = d.sub;
+    if (d.type === 'expense' && d.sub === 'Games' && d.game) record.game = d.game;
     if (d.type === 'expense' && d.onCredit) record.onCredit = true;
     if (d.type === 'expense' && autoFundFor(d.category, d.amount, d.currency)) record.sectionId = autoFundFor(d.category, d.amount, d.currency);
     state.transactions.push(record);
@@ -15568,6 +15618,19 @@ const initEvents = () => {
     $('tx-category-picker').addEventListener('change', () => { txCatTouched = true; syncTxSectionToCategory(); renderTxSub(); });
     $('tx-sub-pick').addEventListener('click', (e) => { const b = e.target.closest('[data-tx-sub]'); if (!b) return; txSub = txSub === b.dataset.txSub ? null : b.dataset.txSub; txSubTouched = true; renderTxSub(); haptic(); });
     $('tx-credit').addEventListener('click', () => { txCredit = !txCredit; updateCreditRow(); haptic(); });
+    $('tx-game').addEventListener('input', (e) => { txGame = e.target.value.trim(); renderTxGame(); });
+    $('tx-game').addEventListener('focus', renderTxGame);
+    $('tx-game').addEventListener('blur', () => setTimeout(renderTxGame, 200));
+    $('tx-game-list').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-game-pick]')) e.preventDefault(); });
+    $('tx-game-list').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-game-pick]');
+        if (!b) return;
+        txGame = b.dataset.gamePick;
+        $('tx-game').value = txGame;
+        $('tx-game').blur();
+        renderTxGame();
+        haptic();
+    });
     $('bot-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const v = $('bot-input').value;

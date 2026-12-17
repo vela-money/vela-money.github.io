@@ -1,0 +1,268 @@
+# Games Vela can name on an entry (Fun > Games > which game). One line each:
+#   slug | Name | where its icon comes from (steam:<app id>, ios:<search words>~<publisher>, or - for no icon yet)
+# Icons are downloaded once by scripts/fetch-game-icons.mjs into logos/game-<slug>.webp and checked by eye.
+# PC and console
+cs2 | Counter-Strike 2 | steam:730
+dota2 | Dota 2 | steam:570
+gta5 | Grand Theft Auto V | steam:271590
+gta6 | Grand Theft Auto VI | -
+rdr2 | Red Dead Redemption 2 | steam:1174180
+eldenring | Elden Ring | steam:1245620
+cyberpunk | Cyberpunk 2077 | steam:1091500
+witcher3 | The Witcher 3 | steam:292030
+bg3 | Baldur's Gate 3 | steam:1086940
+hogwarts | Hogwarts Legacy | steam:990080
+palworld | Palworld | steam:1623730
+helldivers2 | Helldivers 2 | steam:553850
+wukong | Black Myth: Wukong | steam:2358720
+mhwilds | Monster Hunter Wilds | steam:2246340
+mhworld | Monster Hunter: World | steam:582010
+r6siege | Rainbow Six Siege | steam:359550
+pubgpc | PUBG: Battlegrounds | steam:578080
+rust | Rust | steam:252490
+dbd | Dead by Daylight | steam:381210
+destiny2 | Destiny 2 | steam:1085660
+warframe | Warframe | steam:230410
+poe2 | Path of Exile 2 | steam:2694490
+poe | Path of Exile | steam:238960
+apex | Apex Legends | steam:1172470
+overwatch | Overwatch 2 | steam:2357570
+marvelrivals | Marvel Rivals | steam:2767030
+thefinals | The Finals | steam:2073850
+lethalcompany | Lethal Company | steam:1966720
+stardew | Stardew Valley | steam:413150
+terraria | Terraria | steam:105600
+hollowknight | Hollow Knight | steam:367520
+silksong | Hollow Knight: Silksong | steam:1030300
+hades2 | Hades II | steam:1145350
+hades | Hades | steam:1145360
+seaofthieves | Sea of Thieves | steam:1172620
+forza5 | Forza Horizon 5 | steam:1551360
+halo | Halo Infinite | steam:1240440
+starfield | Starfield | steam:1716740
+fallout4 | Fallout 4 | steam:377160
+fallout76 | Fallout 76 | steam:1151340
+skyrim | Skyrim | steam:489830
+sims4 | The Sims 4 | steam:1222670
+citiesskylines2 | Cities: Skylines II | steam:949230
+rocketleague | Rocket League | steam:252950
+fallguys | Fall Guys | steam:1097150
+eafc | EA Sports FC | steam:2669320
+cod | Call of Duty | steam:1938090
+battlefield | Battlefield 2042 | steam:1517290
+nfs | Need for Speed Unbound | steam:1846380
+phasmophobia | Phasmophobia | steam:739630
+amongus | Among Us | steam:945360
+valheim | Valheim | steam:892970
+ets2 | Euro Truck Simulator 2 | steam:227300
+ats | American Truck Simulator | steam:270880
+tf2 | Team Fortress 2 | steam:440
+l4d2 | Left 4 Dead 2 | steam:550
+portal2 | Portal 2 | steam:620
+satisfactory | Satisfactory | steam:526870
+factorio | Factorio | steam:427520
+rimworld | RimWorld | steam:294100
+dontstarve | Don't Starve Together | steam:322330
+brawlhalla | Brawlhalla | steam:291550
+warthunder | War Thunder | steam:236390
+naraka | Naraka: Bladepoint | steam:1203220
+deltaforce | Delta Force | steam:2507950
+ghostoftsushima | Ghost of Tsushima | steam:2215430
+godofwar | God of War | steam:1593500
+gowragnarok | God of War Ragnarök | steam:2322010
+spiderman | Marvel's Spider-Man | steam:1817070
+spiderman2 | Marvel's Spider-Man 2 | steam:2651280
+tlou | The Last of Us | steam:1888930
+horizon | Horizon Zero Dawn | steam:1151640
+deathstranding | Death Stranding | steam:1190460
+acvalhalla | Assassin's Creed Valhalla | steam:2208920
+acshadows | Assassin's Creed Shadows | steam:3159330
+sekiro | Sekiro | steam:814380
+darksouls3 | Dark Souls III | steam:374320
+armoredcore6 | Armored Core VI | steam:1888160
+liesofp | Lies of P | steam:1627720
+re4 | Resident Evil 4 | steam:2050650
+revillage | Resident Evil Village | steam:1196590
+sf6 | Street Fighter 6 | steam:1364780
+tekken8 | Tekken 8 | steam:1778820
+mk1 | Mortal Kombat 1 | steam:1971870
+fm | Football Manager | steam:2252570
+nba2k | NBA 2K | steam:2878980
+f1 | F1 | steam:2488620
+assettocorsa | Assetto Corsa | steam:244210
+beamng | BeamNG.drive | steam:284160
+gmod | Garry's Mod | steam:4000
+wallpaperengine | Wallpaper Engine | steam:431960
+deadcells | Dead Cells | steam:588650
+celeste | Celeste | steam:504230
+cuphead | Cuphead | steam:268910
+undertale | Undertale | steam:391540
+subnautica | Subnautica | steam:264710
+nomanssky | No Man's Sky | steam:275850
+ark | ARK: Survival Evolved | steam:346110
+dayz | DayZ | steam:221100
+tarkov | Escape from Tarkov | -
+arma3 | Arma 3 | steam:107410
+civ6 | Civilization VI | steam:289070
+civ7 | Civilization VII | steam:1295660
+aoe2 | Age of Empires II | steam:813780
+aoe4 | Age of Empires IV | steam:1466860
+totalwar | Total War: Warhammer III | steam:1142710
+stellaris | Stellaris | steam:281990
+hoi4 | Hearts of Iron IV | steam:394360
+ck3 | Crusader Kings III | steam:1158310
+eu4 | Europa Universalis IV | steam:236850
+xcom2 | XCOM 2 | steam:268500
+diablo4 | Diablo IV | steam:2344520
+wow | World of Warcraft | -
+hearthstone | Hearthstone | ios:hearthstone~Blizzard
+lol | League of Legends | -
+valorant | Valorant | -
+tft | Teamfight Tactics | ios:teamfight tactics~Riot
+fortnite | Fortnite | -
+minecraftgame | Minecraft | ios:minecraft~Mojang
+robloxgame | Roblox | ios:roblox~Roblox
+genshingame | Genshin Impact | ios:genshin impact~COGNOSPHERE
+starrail | Honkai: Star Rail | ios:honkai star rail~COGNOSPHERE
+zzz | Zenless Zone Zero | ios:zenless zone zero~COGNOSPHERE
+wutheringwaves | Wuthering Waves | ios:wuthering waves~KURO
+finalfantasy7 | Final Fantasy VII Rebirth | steam:2909400
+ff14 | Final Fantasy XIV | steam:39210
+ff16 | Final Fantasy XVI | steam:2515020
+persona5 | Persona 5 Royal | steam:1687950
+yakuza | Like a Dragon: Infinite Wealth | steam:2072450
+nier | NieR:Automata | steam:524220
+dmc5 | Devil May Cry 5 | steam:601150
+ittakestwo | It Takes Two | steam:1426210
+splitfiction | Split Fiction | steam:2001120
+detroit | Detroit: Become Human | steam:1222140
+alanwake2 | Alan Wake 2 | -
+control | Control | steam:870780
+doom | DOOM: The Dark Ages | steam:3017860
+doometernal | DOOM Eternal | steam:782330
+farcry6 | Far Cry 6 | steam:2369390
+thecrew | The Crew Motorfest | steam:2698940
+granturismo | Gran Turismo 7 | -
+witcher4 | The Witcher 4 | -
+kcd2 | Kingdom Come: Deliverance II | steam:1771300
+stalker2 | S.T.A.L.K.E.R. 2 | steam:1643320
+expedition33 | Clair Obscur: Expedition 33 | steam:1903340
+deadlock | Deadlock | -
+peak | PEAK | steam:3527290
+repo | R.E.P.O. | steam:3241660
+schedule1 | Schedule I | steam:3164500
+supermarketsim | Supermarket Simulator | steam:2670630
+contentwarning | Content Warning | steam:2881650
+vrising | V Rising | steam:1604030
+enshrouded | Enshrouded | steam:1203620
+thelongdark | The Long Dark | -
+greenhell | Green Hell | steam:815370
+theforest | Sons of the Forest | steam:1326470
+7days | 7 Days to Die | steam:251570
+projectzomboid | Project Zomboid | steam:108600
+raft | Raft | steam:648800
+# Nintendo and PlayStation only (no download source: these keep a coloured badge)
+zelda | The Legend of Zelda | -
+mariokart | Mario Kart | -
+smash | Super Smash Bros. | -
+animalcrossing | Animal Crossing | -
+pokemongame | Pokémon Scarlet & Violet | -
+mario | Super Mario | -
+splatoon | Splatoon | -
+astrobot | Astro Bot | -
+# Mobile
+pubgm | PUBG Mobile | play:com.tencent.ig~Level Infinite
+freefiregame | Free Fire | ios:free fire~Garena
+codm | Call of Duty: Mobile | ios:call of duty mobile~Activision
+warzonemobile | Warzone Mobile | -
+coc | Clash of Clans | ios:clash of clans~Supercell
+clashroyale | Clash Royale | ios:clash royale~Supercell
+brawlstars | Brawl Stars | ios:brawl stars~Supercell
+squadbusters | Squad Busters | -
+hayday | Hay Day | ios:hay day~Supercell
+boombeach | Boom Beach | ios:boom beach~Supercell
+mlbb | Mobile Legends: Bang Bang | play:com.mobile.legends~Moonton
+candycrush | Candy Crush Saga | ios:candy crush saga~King
+candycrushsoda | Candy Crush Soda Saga | ios:candy crush soda saga~King
+subway | Subway Surfers | ios:subway surfers~SYBO
+templerun | Temple Run 2 | ios:temple run 2~Imangi
+8ballpool | 8 Ball Pool | ios:8 ball pool~Miniclip
+ludoking | Ludo King | ios:ludo king~Gametion
+carrompool | Carrom Pool | ios:carrom pool~Miniclip
+asphalt | Asphalt Legends | ios:asphalt legends~Gameloft
+pokemongo | Pokémon GO | play:com.nianticlabs.pokemongo~Scopely
+pokemonunite | Pokémon UNITE | ios:pokemon unite~Pokemon
+pokemontcgp | Pokémon TCG Pocket | ios:pokemon tcg pocket~Pokemon
+monopolygo | Monopoly GO! | ios:monopoly go~Scopely
+coinmaster | Coin Master | ios:coin master~Moon Active
+royalmatch | Royal Match | ios:royal match~Dream Games
+royalkingdom | Royal Kingdom | ios:royal kingdom~Dream Games
+township | Township | ios:township~Playrix
+gardenscapes | Gardenscapes | ios:gardenscapes~Playrix
+homescapes | Homescapes | ios:homescapes~Playrix
+fishdom | Fishdom | ios:fishdom~Playrix
+efootball | eFootball | ios:efootball~KONAMI
+fcmobile | EA SPORTS FC Mobile | ios:fc mobile~Electronic Arts
+dls | Dream League Soccer | ios:dream league soccer~First Touch
+realracing | Real Racing 3 | ios:real racing 3~Electronic Arts
+hillclimb | Hill Climb Racing | ios:hill climb racing~Fingersoft
+hillclimb2 | Hill Climb Racing 2 | ios:hill climb racing 2~Fingersoft
+pvz | Plants vs. Zombies | ios:plants vs zombies 2~Electronic Arts
+angrybirds | Angry Birds 2 | ios:angry birds 2~Rovio
+geometrydash | Geometry Dash | ios:geometry dash~RobTop
+rok | Rise of Kingdoms | ios:rise of kingdoms~Lilith
+lordsmobile | Lords Mobile | ios:lords mobile~IGG
+stateofsurvival | State of Survival | ios:state of survival~FunPlus
+whiteout | Whiteout Survival | ios:whiteout survival~Century
+lastwar | Last War: Survival | ios:last war survival~FUNFLY
+stumbleguys | Stumble Guys | ios:stumble guys~Scopely
+bowmasters | Bowmasters | play:com.miniclip.bowmasters~Miniclip
+shadowfight | Shadow Fight 4 | ios:shadow fight 4~NEKKI
+shadowfight2 | Shadow Fight 2 | ios:shadow fight 2~NEKKI
+sky | Sky: Children of the Light | ios:sky children of the light~thatgamecompany
+wildrift | League of Legends: Wild Rift | ios:wild rift~Riot
+diabloimmortal | Diablo Immortal | ios:diablo immortal~Blizzard
+standoff2 | Standoff 2 | ios:standoff 2~AXLEBOLT
+farlight84 | Farlight 84 | ios:farlight 84~FARLIGHT
+honorofkings | Honor of Kings | ios:honor of kings~Level Infinite
+arenabreakout | Arena Breakout | ios:arena breakout~Level Infinite
+bloodstrike | Blood Strike | ios:blood strike~NetEase
+identityv | Identity V | play:com.netease.idv.googleplay~NetEase
+eggyparty | Eggy Party | play:com.netease.party.m~NetEase
+mc5 | Modern Combat 5 | -
+bgmi | BGMI | -
+fgo | Fate/Grand Order | play:com.aniplex.fategrandorder.en~Aniplex
+bluearchive | Blue Archive | ios:blue archive~NEXON
+arknights | Arknights | ios:arknights~YOSTAR
+umamusume | Umamusume | play:com.cygames.umamusume~Cygames
+afkjourney | AFK Journey | play:com.farlightgames.igame.gp~FARLIGHT
+summonerswar | Summoners War | ios:summoners war~Com2uS
+marvelsnap | Marvel Snap | play:com.nvsgames.snap~Second Dinner
+pokerstars | PokerStars | -
+zynga | Zynga Poker | ios:zynga poker~Zynga
+wordscapes | Wordscapes | ios:wordscapes~PeopleFun
+chess | Chess.com | ios:chess play learn~Chess.com
+lichess | Lichess | play:org.lichess.mobileV2~lichess
+blockblast | Block Blast! | ios:block blast~Hungry Studio
+pubgnewstate | PUBG: New State | play:com.pubg.newstate~KRAFTON
+mcdungeons | Minecraft Dungeons | steam:1672970
+terrariamobile | Terraria (phone) | -
+gtasa | GTA: San Andreas | play:com.rockstargames.gtasa~Rockstar
+gtavc | GTA: Vice City | play:com.rockstargames.gtavc~Rockstar
+tocaworld | Toca Boca World | play:com.tocaboca.tocalifeworld~Toca
+mysingingmonsters | My Singing Monsters | play:com.bigbluebubble.singingmonsters.full~Big Blue Bubble
+fruitninja | Fruit Ninja | play:com.halfbrick.fruitninjafree~Halfbrick
+jetpack | Jetpack Joyride | play:com.halfbrick.jetpackjoyride~Halfbrick
+crossyroad | Crossy Road | play:com.yodo1.crossyroad~Hipster
+cookingfever | Cooking Fever | play:com.nordcurrent.canteenhd~Nordcurrent
+mergemansion | Merge Mansion | play:com.metacoregames.mergemansion~Metacore
+traveltown | Travel Town | play:io.randomco.travel~Magmatic
+bingoblitz | Bingo Blitz | play:air.com.buffalo_studios.newflashbingo~Playtika
+solitaire | Solitaire | -
+sudoku | Sudoku | -
+carparking | Car Parking Multiplayer | play:com.olzhas.carparking.multyplayer~olzhass
+bussimulator | Bus Simulator Indonesia | -
+extremecar | Extreme Car Driving | play:com.aim.racing~AxesInMotion
+dragonball | Dragon Ball Legends | play:com.bandainamcoent.dblegends_ww~Bandai
+onepiece | One Piece Bounty Rush | play:com.bandainamcoent.opbrww~Bandai
+naruto | Naruto x Boruto | -

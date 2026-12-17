@@ -8192,3 +8192,8 @@ body.is-premium .prm-tag { display: none; }
 /* Kind inside a category (Fun: Games, Movies ...) and the "bought on credit" mark (4.97) */
 .sub-pick { margin-top: 14px; }
 .sub-pick .parts-pick { flex-wrap: wrap; margin-top: 6px; }
+
+/* Fun > Games > which game: a search box with game icons under it */
+.game-pick { margin-top: 14px; }
+.game-pick .field-label { display: block; margin-bottom: 6px; }
+.game-list { max-height: 216px; overflow-y: auto; overscroll-behavior: contain; }
