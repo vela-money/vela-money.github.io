@@ -1,4 +1,5 @@
 # Games Vela can name on an entry (Fun > Games > which game). One line each:
+# Icons marked - below may still exist: some came from Wikidata or Google Play by scripts/fetch-logos-wiki.mjs (checked by eye).
 #   slug | Name | where its icon comes from (steam:<app id>, ios:<search words>~<publisher>, or - for no icon yet)
 # Icons are downloaded once by scripts/fetch-game-icons.mjs into logos/game-<slug>.webp and checked by eye.
 # PC and console

@@ -1,12 +1,12 @@
 /* Vela service worker — offline support for the app shell. */
-const VERSION = '4.97.1';
+const VERSION = '4.97.2';
 const SHELL_CACHE = `vela-shell-${VERSION}`;
 const CDN_CACHE = 'vela-cdn-v1';
 
 const SHELL = [
   './app/',
-  './style.css?v=4.97.1',
-  './app.js?v=4.97.1',
+  './style.css?v=4.97.2',
+  './app.js?v=4.97.2',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
