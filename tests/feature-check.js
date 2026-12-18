@@ -4477,6 +4477,16 @@ export async function run() {
             || `row ${rowShown}, chip ${!!chip}, saved ${!!t}, icon ${html.includes('game-eldenring')}, typed ${picked}`;
     });
 
+    await T('Big game list: Batman: Arkham City, Watch Dogs, ICARUS and GTA (short name) are found with icons', async () => {
+        await g('loadMoreGames')();
+        const pick = (q) => g('gameChoices')(q);
+        const ark = pick('arkham'), wd = pick('watch dogs'), ic = pick('icarus'), gta = pick('gta'), kena = pick('kena');
+        const icon = (name) => !!(g('gameOf')(name) || [])[2];
+        const ok = ark.includes('Batman: Arkham City') && icon('Batman: Arkham City') && wd.includes('Watch Dogs') && ic.includes('ICARUS')
+            && gta[0] === 'Grand Theft Auto V' && kena.length === 1 && g('GAMES_MORE').length > 5000;
+        return ok || JSON.stringify({ ark, wd, ic, gta: gta.slice(0, 2), kena, n: (g('GAMES_MORE') || []).length });
+    });
+
     await T('A foreign card payment from SMS and bank app is one entry; own transfer with the bank charge is one transfer plus the charge', async () => {
         const st = s();
         const keep = { acc: JSON.stringify(st.accounts), tx: JSON.stringify(st.transactions), q: JSON.stringify(g('smsQueue')), seen: JSON.stringify(g('smsPrefs')().seen) };

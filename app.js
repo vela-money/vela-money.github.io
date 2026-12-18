@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.97.2';
+const APP_VERSION = '4.98.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -9134,12 +9134,31 @@ const gameBadge = (name, extra = '') => {
     const hue = [...gameKey(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
     return `<span class="cat-badge brand-badge${extra}" style="--brand-bg:hsl(${hue} 55% 38%);--brand-fg:#fff"><span class="brand-letters">${escapeHtml(letters)}</span></span>`;
 };
+// About 5,500 more games (Steam's top 5,000 and the App Store's top phone games), with small icons, in
+// logos/games-more.json: loaded the first time "Which game?" opens, so the app starts as fast as before.
+let GAMES_MORE = null;
+let gamesMoreLoading = null;
+const loadMoreGames = () => gamesMoreLoading || (gamesMoreLoading = fetch('logos/games-more.json')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('no list'))))
+    .then((list) => {
+        GAMES_MORE = Array.isArray(list) ? list : [];
+        GAMES_MORE.forEach((g) => { const k = gameKey(g[1]); if (!GAME_BY_KEY.has(k)) GAME_BY_KEY.set(k, g); });
+        renderTxGame();
+        if ((state.transactions || []).some((t) => t.game)) renderActive();
+    })
+    .catch(() => { gamesMoreLoading = null; }));
+const allGames = () => (GAMES_MORE ? GAMES.concat(GAMES_MORE) : GAMES);
 // The games to offer: what you typed (any word of the name), else the games you played lately, then well-known ones.
-const gameChoices = (q) => {
-    const words = String(q || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+// Short names people type for long game names.
+const GAME_SHORT = { gta: 'grand theft auto', cod: 'call of duty', cs: 'counter strike', csgo: 'counter strike', cs2: 'counter strike 2', rdr: 'red dead redemption', rdr2: 'red dead redemption 2', lol: 'league of legends', ac: "assassin's creed", fh: 'forza horizon', bg3: "baldur's gate 3", ffxiv: 'final fantasy xiv', ff: 'final fantasy', r6: 'rainbow six', mk: 'mortal kombat', nfs: 'need for speed', ets2: 'euro truck simulator 2', mlbb: 'mobile legends' };
+const gameChoices = (q, plain = false) => {
+    const raw = String(q || '').toLowerCase().trim();
+    if (!plain && GAME_SHORT[raw]) return [...new Set(gameChoices(GAME_SHORT[raw], true).concat(gameChoices(raw, true)))].slice(0, 12);
+    const words = raw.match(/[\p{L}\p{N}]+/gu) || [];
     if (words.length) {
         const k = gameKey(q);
-        return GAMES.filter((g) => { const n = g[1].toLowerCase(); return words.every((w) => n.includes(w)) || gameKey(g[1]).includes(k); })
+        // Each word typed starts a word of the name ("arkham", "watch dogs", "kena"), or the whole name starts with it.
+        return allGames().filter((g) => { const parts = g[1].toLowerCase().match(/[\p{L}\p{N}]+/gu) || []; return words.every((w) => parts.some((p) => p.startsWith(w))) || gameKey(g[1]).startsWith(k); })
             .sort((a, b) => (gameKey(b[1]).startsWith(k) - gameKey(a[1]).startsWith(k)) || (b[2] - a[2])).slice(0, 12).map((g) => g[1]);
     }
     const mine = [...new Set(sortByNewest(state.transactions.filter((t) => t.game)).map((t) => t.game))].slice(0, 6);
@@ -9151,11 +9170,13 @@ const renderTxGame = () => {
     if (!row) return;
     row.hidden = !(txType === 'expense' && txSub === 'Games');
     if (row.hidden) return;
+    if (!GAMES_MORE) loadMoreGames();
     const input = $('tx-game');
     if (document.activeElement !== input) input.value = txGame;
     $('tx-game-logo').innerHTML = txGame ? gameBadge(txGame, ' is-field') : '';
     $('tx-game-wrap').classList.toggle('has-brand', !!txGame);
-    const list = gameChoices(document.activeElement === input ? input.value : '').filter((n) => gameKey(n) !== gameKey(txGame));
+    const typing = document.activeElement === input;
+    const list = gameChoices(typing ? input.value : '').filter((n) => typing || gameKey(n) !== gameKey(txGame));
     $('tx-game-list').innerHTML = list.map((n) => `<button type="button" class="brand-pick" data-game-pick="${escapeHtml(n)}">${gameBadge(n, ' is-mini')}<span>${escapeHtml(n)}</span></button>`).join('')
         || `<span class="field-hint">Not in Vela's list: it will be saved as you typed it.</span>`;
 };
@@ -17058,6 +17079,8 @@ const init = () => {
     if (settleOldFx()) saveState();
     fixAccountCurrencies();
     tidyBankEntryNames();
+    // Entries that name a game from the big list: load it once the app is idle so their icons show.
+    setTimeout(() => { if ((state.transactions || []).some((t) => t.game && !gameOf(t.game))) loadMoreGames(); }, 2500);
     document.documentElement.setAttribute('data-theme', state.config.theme);
     applyHomeLayout();
 
