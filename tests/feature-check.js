@@ -3500,6 +3500,24 @@ export async function run() {
         return (read && !stranger && one && added === 1 && !again) || `read ${read}, stranger app ignored ${!stranger}, one entry with both sources ${one} (${q.length}: ${q.map((x) => x.sources.join('+')).join(', ')}), added ${added}, offered again ${again}`;
     });
 
+    await T('The bank app alert names no shop and comes 40 minutes after the SMS: one entry; a second payment is still a second entry; Hutchison is Hutch', () => {
+        localStorage.removeItem('VELA_SMS');
+        const before = g('smsQueue').length;
+        const noon = new Date(); noon.setHours(12, 0, 0, 0);
+        const t0 = noon.getTime();
+        const sms = (n, at, ref) => ({ id: `sms-${at}-${n}`, address: 'COMBANK', body: `Purchase at HUTCHISON TELECOMMUNICATI for LKR 262.00 has been authorised on your debit card. Ref No: ${ref}`, date: at });
+        const app = (n, at) => ({ id: `ntf-hutch-${n}`, source: 'notification', address: 'net.combank.passbook', bank: 'Commercial Bank', body: 'Debit Alert. LKR 262.00 debited from A/C 8001XXXX5190', date: at });
+        const list = () => g('smsQueue').slice(before);
+        g('smsTake')([sms(1, t0, '635303412810')]);
+        g('smsTake')([app(1, t0 + 40 * 60000)]);
+        const one = list().length === 1 && list()[0].sources.length === 2 && list()[0].merchant === 'Hutch' && list()[0].confidence === 'high';
+        g('smsTake')([sms(2, t0 + 2 * 3600000, '635303412999')]);
+        g('smsTake')([app(2, t0 + 3 * 3600000)]);
+        const two = list().length === 2 && list().every((i) => i.sources.length === 2);
+        const seen = list().map((i) => `${i.desc} ${i.sources.join('+')} ${i.confidence}`).join(' | ');
+        g('smsHandled')(list().map((i) => i.id));
+        return (one && two) || `one entry ${one}, two payments two entries ${two}: ${seen}`;
+    });
     await T('ePassbook alert while Vela is closed: recorded at once (balance, entry), the "recorded" notification kept, recorded only once; an unclear one asks instead', async () => {
         const saved = window.Capacitor;
         const { calls } = fakeBankPlugin({ notifAvailable: true });

@@ -19,7 +19,8 @@ public class SmsReceiver extends BroadcastReceiver {
         SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
         if (parts == null || parts.length == 0 || parts[0] == null) return;
         String address = parts[0].getOriginatingAddress();
-        long date = parts[0].getTimestampMillis();
+        // The network's send time; a network with a wrong clock can put it in the future, so never later than now.
+        long date = Math.min(parts[0].getTimestampMillis(), System.currentTimeMillis());
         StringBuilder body = new StringBuilder();
         for (SmsMessage p : parts) if (p != null) body.append(p.getMessageBody());
         String text = body.toString();

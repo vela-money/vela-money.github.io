@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.98.0';
+const APP_VERSION = '4.98.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -4092,7 +4092,7 @@ const BRANDS = [
     ['dialog', 'dialog\\b', 'Dialog', 'Utilities', '#E4002B', '#ffffff', 'D'],
     ['mobitel', 'slt[- ]?mobitel|mobitel', 'SLT-Mobitel', 'Utilities', '#0054A6', '#ffffff', 'M'],
     ['slt', 'slt\\b|sri lanka telecom', 'SLT', 'Utilities', '#0054A6', '#ffffff', 'SLT'],
-    ['hutch', 'hutch\\b', 'Hutch', 'Utilities', '#F58220', '#ffffff', 'H'],
+    ['hutch', 'hutch\\b|hutchison', 'Hutch', 'Utilities', '#F58220', '#ffffff', 'H'],
     ['airtel', 'airtel', 'Airtel', 'Utilities', '#E40000', '#ffffff', 'A'],
     ['ceb', 'ceb\\b|ceylon electricity', 'CEB', 'Utilities', '#FDB913', '#111111', 'CEB'],
     ['leco', 'leco\\b', 'LECO', 'Utilities', '#00843D', '#ffffff', 'L'],
@@ -5326,6 +5326,10 @@ const sameDetection = (a, b) => {
         const named = merchantWord(a.merchant) && merchantWord(b.merchant) && merchantsAgree(a.merchant, b.merchant);
         if (named && gap <= 86400000) return 'same';
         if (named && gap <= 3 * 86400000) return 'maybe';
+        // The bank app's alert often names no shop. Each payment gives one SMS and one app alert, so exactly the same
+        // money on the same day is still that payment (once joined, a second payment's messages can't join it again).
+        const nameless = !merchantWord(a.merchant) || !merchantWord(b.merchant);
+        if (nameless && Math.abs(a.amount - b.amount) <= 0.005 && a.date && a.date === b.date && gap <= 12 * 3600000) return 'same';
         return null;
     }
     if (a.merchant && b.merchant && !merchantsAgree(a.merchant, b.merchant)) return 'maybe';
@@ -5333,7 +5337,7 @@ const sameDetection = (a, b) => {
 };
 // A saved transaction seen as a detection, for matching.
 const recordedAsDetection = (t) => ({
-    bank: t.bank.bank, ref: t.bank.ref, last4: t.bank.last4, last4Card: !!t.bank.last4Card, merchant: t.bank.merchant, amount: t.amount, currency: t.currency, fx: t.fx || null,
+    bank: t.bank.bank, date: t.date, ref: t.bank.ref, last4: t.bank.last4, last4Card: !!t.bank.last4Card, merchant: t.bank.merchant, amount: t.amount, currency: t.currency, fx: t.fx || null,
     type: t.bank.kind === 'atm' || t.type === 'transfer' ? 'atm' : t.bank.kind === 'reversal' ? 'reversal' : t.type,
     sources: t.bank.sources || ['sms'], bodyKeys: t.bank.bodyKeys || [], shape: t.bank.shape || null, arrivedAt: t.bank.arrivedAt, time: t.bank.time || null,
     sourceIds: (t.bank.sourceIds && t.bank.sourceIds.length ? t.bank.sourceIds : [t.bank.smsId]).filter(Boolean)
@@ -5567,7 +5571,7 @@ const smsPairs = () => {
     const used = new Set();
     smsQueue.forEach((a, n) => {
         if (used.has(a.id)) return;
-        const b = smsQueue.slice(n + 1).find((x) => !used.has(x.id) && !smsSplitPairs.has(`${a.id}|${x.id}`) && sameDetection(a, x) === 'maybe');
+        const b = smsQueue.slice(n + 1).find((x) => !used.has(x.id) && !smsSplitPairs.has(`${a.id}|${x.id}`) && sameDetection(a, x));
         if (b) { pairs.push([a, b]); used.add(a.id); used.add(b.id); }
     });
     return pairs;
