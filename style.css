@@ -7858,7 +7858,7 @@ html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb)
 @media (min-width: 960px) {
     #tab-activity .day-group > .card { padding: 0 !important; overflow: hidden; }
     #tab-activity .day-group > .card .tx, #tab-activity .day-group > .card .tx-list > li > .tx { border-radius: 0 !important; padding-left: 18px; padding-right: 18px; }
-    #tab-activity .day-group > .card .tx-list { border-radius: inherit !important; overflow: hidden; }
+    #tab-activity .day-group > .card .tx-list { margin-left: 0; margin-right: 0; border-radius: inherit !important; overflow: hidden; } /* the card has no padding here, so no pulling out to its edges */
 }
 /* 4.90.4 — light mode menu bar: the open tab is a white pill with its icon and name in your colour (not black) */
 @media (max-width: 959px) {

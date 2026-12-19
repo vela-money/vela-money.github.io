@@ -1,6 +1,6 @@
 // Opens every tab of the app at small phone to desktop widths, in dark and light, and reports anything that spills
 // sideways off the screen (the page scrolls sideways, or an element pokes past the right edge).
-// Serve the app on port 5510 first, then: node tests/layout-check.mjs [--shots=folder]
+// Serve the app on port 5510 first, then: node tests/layout-check.mjs [--shots=folder] [--dark | --light]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, APP_READY } from './headless.mjs';
@@ -27,6 +27,7 @@ const SEED = `(() => {
         ['Spotify', 1100, 'Entertainment', 7], ['KFC', 2400, 'Food', 8]];
     st.transactions = rows.map(([desc, amount, category, ago], i) => ({ id: 't' + i, type: 'expense', desc, amount, currency: 'LKR', category, date: d(ago), note: '', createdAt: Date.now() - i, accountId: i % 2 ? 'acc-bank' : 'acc-cash', recurringId: null, receipt: null, fixed: false, pending: false }));
     st.transactions.push({ id: 'inc', type: 'income', desc: 'Salary', amount: 285000, currency: 'LKR', category: 'Salary', date: d(9), note: '', createdAt: 1, accountId: 'acc-bank', recurringId: null, receipt: null, fixed: false, pending: false });
+    st.transactions.push({ id: 'wait', type: 'income', desc: 'Akka', amount: 1000, currency: 'LKR', category: 'OtherIncome', date: d(0), note: '', createdAt: 2, accountId: 'acc-bank', recurringId: null, receipt: null, fixed: true, pending: true });
     state = st; saveState(); renderActive(); return true;
 })()`;
 
@@ -40,6 +41,14 @@ const CHECK = `(() => {
         if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return;
         if (r.right > w + 1 && !clipped(el)) out.push((el.id ? '#' + el.id : el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : el.tagName) + ' right edge ' + Math.round(r.right) + 'px');
     });
+    // Amounts and buttons in a list of entries keep a margin from the edge of their card (nothing cut off or touching it).
+    document.querySelectorAll('.view.active .tx-list .amount, .view.active .tx-list .btn').forEach((el) => {
+        const card = el.closest('.card') || el.closest('.tx-list');
+        const gap = card.getBoundingClientRect().right - el.getBoundingClientRect().right;
+        const cs = getComputedStyle(card);
+        if (cs.backgroundColor === 'rgba(0, 0, 0, 0)' && cs.borderRightWidth === '0px') return; // no frame to touch (Home on a phone)
+        if (el.offsetWidth && gap < 8) out.push('.' + el.className.split(' ')[0] + ' is ' + Math.round(gap) + 'px from the edge of its card');
+    });
     return [...new Set(out)].slice(0, 8);
 })()`;
 
@@ -47,7 +56,7 @@ let page;
 let problems = 0;
 try {
     page = await launch({ width: 375, height: 812 });
-    for (const dark of [true, false]) {
+    for (const dark of [true, false].filter((x) => !process.argv.includes(x ? '--light' : '--dark'))) { // --dark or --light: only that one
         for (const [w, h] of SIZES) {
             await page.setSize(w, h, { dark });
             await page.open(url);
