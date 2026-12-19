@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.0.4">
+    <link rel="stylesheet" href="style.css?v=5.1.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -1246,6 +1246,12 @@
                         </div>
                         <span class="field-hint" id="ab-hint"></span>
                     </div>
+                </div>
+                <div class="ph-step" id="ab-step-wa" hidden>
+                    <p class="card-sub">Show that <strong id="ab-wa-number"></strong> is yours:</p>
+                    <ol class="wa-steps"><li>Tap <b>Open WhatsApp</b>. The message is already written.</li><li>Tap <b>Send</b>. Don't change the message.</li><li>Come back to Vela.</li></ol>
+                    <p class="otp-msg" id="ab-wa-msg" role="status"></p>
+                    <div class="ph-links"><button type="button" class="link-btn" id="btn-ab-sms" hidden>Send an SMS code instead</button></div>
                 </div>
                 <div class="ph-step" id="ab-step-code" hidden>
                     <p class="card-sub" id="ab-sent"></p>
@@ -2595,7 +2601,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.0.4"></script>
+    <script src="app.js?v=5.1.0"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

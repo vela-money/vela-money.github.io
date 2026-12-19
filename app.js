@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.0.4';
+const APP_VERSION = '5.1.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -12552,7 +12552,7 @@ const updateUserProfileUI = () => {
     if (nameInput && document.activeElement !== nameInput) nameInput.value = user && user.full_name ? user.full_name : '';
     if ($('btn-about')) {
         const proven = cloud && !!user.phone && user.phone_ok;
-        $('btn-about').hidden = !proven && !(cloud && phoneAuthOn); // no SMS codes yet: nothing to add
+        $('btn-about').hidden = !proven && !(cloud && phoneCheckOn()); // no way to verify yet: nothing to add
         $('about-phone').textContent = proven ? user.phone : 'Add and verify your number';
         $('about-state').textContent = proven ? 'Verified' : 'Add';
     }
@@ -13756,11 +13756,25 @@ const phoneVerify = async () => {
 };
 /* ---- About you: the name and phone number of an account. Asked once after an account is made, and on a later sign-in
    when the account still has no name of its own (only the start of the email) or was never asked for a number.
-   The number is optional, and only a proven one is ever kept: it is saved by the server when the 6-digit code sent to
-   it by SMS comes back right. While the server can't send SMS (the same switch as phone sign-in), no number is asked. ---- */
+   The number is optional, and only a proven one is ever kept. Two ways, each used only when the server has it on:
+   WhatsApp (free): the person sends Vela a one-time code, and WhatsApp says which number it came from; or a 6-digit
+   SMS code. With neither, no number is asked. ---- */
+let waOn = null; // is WhatsApp verification switched on (null: not asked yet)
+const phoneCheckOn = () => waOn === true || phoneAuthOn === true;
+const askPhoneWays = async () => {
+    const wa = async () => {
+        if (waOn !== null || !supabaseClient || !supabaseClient.functions) return;
+        try {
+            const { data, error } = await Promise.race([supabaseClient.functions.invoke('vela-whatsapp', { body: { action: 'config' } }), new Promise((r) => setTimeout(() => r({ error: 'slow' }), 5000))]);
+            if (!error || (error.context && error.context.status === 404)) waOn = !!(data && data.on);
+        } catch (e) { /* offline: asked again next time */ }
+    };
+    await Promise.all([phoneAuthOn === null ? checkPhoneAuth() : null, wa()]);
+    updateUserProfileUI();
+};
 const about = { then: null, step: 'form', e164: '', timer: 0 };
 const aboutKey = () => `VELA_ABOUT_${state.auth.user ? state.auth.user.id : ''}`;
-const needAbout = () => canSync() && !!state.auth.user && (state.auth.user.named ? phoneAuthOn === true && !state.auth.user.phone_ok && !storage.get(`${aboutKey()}_PHONE`) : storage.get(aboutKey()) !== todayISO()); // no name: once a day at most; the number: once
+const needAbout = () => canSync() && !!state.auth.user && (state.auth.user.named ? phoneCheckOn() && !state.auth.user.phone_ok && !storage.get(`${aboutKey()}_PHONE`) : storage.get(aboutKey()) !== todayISO()); // no name: once a day at most; the number: once
 // Numbers nobody can own: one digit repeated, or counting up or down. (A real but wrong number never gets the code back.)
 const fakeNumber = (e164) => {
     const d = e164.replace(/\D/g, '').slice(-7);
@@ -13771,7 +13785,9 @@ const aboutShowStep = (step) => {
     about.step = step;
     $('ab-step-form').hidden = step !== 'form';
     $('ab-step-code').hidden = step !== 'code';
-    $('btn-ab-go').textContent = step === 'form' ? 'Save' : 'Verify';
+    $('ab-step-wa').hidden = step !== 'wa';
+    if (step !== 'wa') clearInterval(about.poll);
+    $('btn-ab-go').textContent = step === 'form' ? 'Save' : step === 'wa' ? 'Open WhatsApp' : 'Verify';
     $('btn-ab-later').textContent = step === 'form' ? 'Not now' : 'Change number';
 };
 const openAbout = async (then = null) => {
@@ -13785,23 +13801,27 @@ const openAbout = async (then = null) => {
     $('ab-msg').textContent = '';
     paintOtp($('ab-otp'), $('ab-code'));
     aboutShowStep('form');
-    const showPhone = () => { $('ab-phone').hidden = phoneAuthOn !== true; };
-    $('ab-hint').textContent = 'Optional. We text a 6-digit code to it. The number is saved only when the code is right.';
+    const showPhone = () => {
+        $('ab-phone').hidden = !phoneCheckOn();
+        $('ab-hint').textContent = waOn ? 'Optional. You verify it with one free WhatsApp message. It is saved only when it is really yours.' : 'Optional. We text a 6-digit code to it. The number is saved only when the code is right.';
+    };
     showPhone();
     openOrSwap('modal-about');
-    if (phoneAuthOn === null) { await checkPhoneAuth(); showPhone(); }
+    if (waOn === null || phoneAuthOn === null) { await askPhoneWays(); showPhone(); }
 };
 // Closed in any way (saved, Not now, swiped down): what was waiting for it goes on.
 const aboutClosed = () => {
-    if (state.auth.user) { storage.set(aboutKey(), todayISO()); if (phoneAuthOn) storage.set(`${aboutKey()}_PHONE`, '1'); }
+    if (state.auth.user) { storage.set(aboutKey(), todayISO()); if (phoneCheckOn()) storage.set(`${aboutKey()}_PHONE`, '1'); }
     clearInterval(about.timer);
+    clearInterval(about.poll);
+    about.id = '';
     about.e164 = '';
     const t = about.then;
     about.then = null;
     if (t) setTimeout(t, 350);
 };
 const askAboutIfNeeded = async (then = null, first = false) => {
-    if (phoneAuthOn === null && canSync()) await checkPhoneAuth();
+    if (canSync() && (waOn === null || phoneAuthOn === null)) await askPhoneWays();
     if (!needAbout()) { if (then) then(); return; }
     $('about-count').hidden = !first;
     openAbout(then);
@@ -13809,7 +13829,7 @@ const askAboutIfNeeded = async (then = null, first = false) => {
 const aboutSave = async () => {
     const name = $('ab-name').value.trim().replace(/\s+/g, ' ');
     if (name.length < 2) { fieldError($('ab-name'), 'Type your name.'); return; }
-    const typed = phoneAuthOn ? $('ab-number').value.trim() : '';
+    const typed = phoneCheckOn() ? $('ab-number').value.trim() : '';
     const e164 = typed ? toE164(dialCode('ab'), typed) : '';
     if (typed && (!e164 || fakeNumber(e164))) { fieldError($('ab-number'), 'That number doesn\u2019t look right. Type it like 77 123 4567, or leave it empty.'); return; }
     await withBusy($('btn-ab-go'), async () => {
@@ -13829,11 +13849,54 @@ const aboutSave = async () => {
         saveState();
         updateUserProfileUI();
         renderActive();
-        if (e164 && !same) { await aboutSendCode(e164); return; }
+        if (e164 && !same) { await (waOn ? aboutWhatsApp(e164) : aboutSendCode(e164)); return; }
         closeSheet('modal-about');
         showToast('Saved', 'success');
     });
 };
+// WhatsApp: the person sends the ready-made message; Vela looks every few seconds whether it has arrived.
+const WA_SAYS = {
+    other_number: 'That message came from a different WhatsApp number. Type the number you use on WhatsApp.',
+    hidden: 'WhatsApp didn\u2019t show us your number, because you use a WhatsApp username. This number can\u2019t be verified with WhatsApp.',
+    taken: 'Another Vela account already uses this number.',
+    expired: 'That took too long. Try again.',
+    error: 'Something went wrong. Try again in a minute.',
+    too_many: 'Too many tries. Wait an hour, then try again.',
+    bad_number: 'That number doesn\u2019t look right. Check it and try again.'
+};
+const aboutWhatsApp = async (e164) => {
+    let out = null;
+    try { const { data, error } = await supabaseClient.functions.invoke('vela-whatsapp', { body: { action: 'start', phone: e164 } }); if (!error) out = data; } catch (e) { /* offline */ }
+    if (!out || !out.id || !/^https:\/\/wa\.me\/\d+\?text=/.test(out.link || '')) {
+        fieldError($('ab-number'), (out && WA_SAYS[out.error]) || 'Couldn\u2019t start. Check the internet and try again.');
+        return;
+    }
+    Object.assign(about, { e164, id: out.id, link: out.link });
+    $('ab-wa-number').textContent = e164;
+    $('ab-wa-msg').textContent = 'Waiting for your message\u2026';
+    $('btn-ab-sms').hidden = phoneAuthOn !== true;
+    aboutShowStep('wa');
+    clearInterval(about.poll);
+    about.poll = setInterval(aboutWaLook, 3000);
+};
+const aboutWaLook = async () => {
+    if (document.hidden || about.looking || about.step !== 'wa' || !about.id) return;
+    about.looking = true;
+    const id = about.id;
+    let now = '';
+    try { const { data, error } = await supabaseClient.functions.invoke('vela-whatsapp', { body: { action: 'status', id } }); if (!error && data) now = data.state || ''; } catch (e) { /* offline: looked at again */ }
+    about.looking = false;
+    if (id !== about.id || about.step !== 'wa') return; // closed or started again meanwhile
+    if (now === 'verified') {
+        clearInterval(about.poll);
+        Object.assign(state.auth.user, { phone: about.e164, phone_ok: true });
+        saveState();
+        updateUserProfileUI();
+        closeSheet('modal-about');
+        showToast('Phone number verified', 'success');
+    } else if (WA_SAYS[now]) { aboutShowStep('form'); fieldError($('ab-number'), WA_SAYS[now]); }
+};
+const aboutOpenWhatsApp = () => { if (isNative()) window.location.href = about.link; else window.open(about.link, '_blank', 'noopener'); };
 const aboutSendCode = async (e164) => {
     const { error } = await supabaseClient.auth.updateUser({ phone: e164 });
     if (error) {
@@ -16291,8 +16354,10 @@ const initEvents = () => {
     $('del-word').addEventListener('input', () => { $('btn-del-go').disabled = $('del-word').value.trim().toUpperCase() !== 'DELETE'; });
     $('del-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btn-del-go').click(); } });
     $('ab-country').addEventListener('change', () => { showDial('ab'); $('ab-number').focus(); });
-    $('btn-ab-go').addEventListener('click', () => (about.step === 'form' ? aboutSave() : aboutVerify()));
-    $('btn-ab-later').addEventListener('click', () => (about.step === 'code' ? aboutShowStep('form') : closeSheet('modal-about')));
+    $('btn-ab-go').addEventListener('click', () => (about.step === 'form' ? aboutSave() : about.step === 'wa' ? aboutOpenWhatsApp() : aboutVerify()));
+    $('btn-ab-later').addEventListener('click', () => (about.step === 'form' ? closeSheet('modal-about') : aboutShowStep('form')));
+    $('btn-ab-sms').addEventListener('click', () => { const n = about.e164; aboutShowStep('form'); withBusy($('btn-ab-go'), () => aboutSendCode(n)); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) aboutWaLook(); }); // back from WhatsApp
     $('btn-ab-resend').addEventListener('click', () => aboutSendCode(about.e164));
     $('ab-code').addEventListener('input', () => { if (paintOtp($('ab-otp'), $('ab-code')).length === 6) aboutVerify(); });
     $('ph-country').addEventListener('change', () => { showDial(); $('ph-number').focus(); });
@@ -17628,6 +17693,7 @@ const init = () => {
     loadPayConfig();
     loadPriceZone();
     if (signedIn()) setTimeout(premiumAfterSignIn, 1500);
+    if (signedIn()) setTimeout(askPhoneWays, 2500);
     // From the website's "Get the app" button (app/?get=app): show the Android app screen, then tidy the address.
     if (/[?&]get=app\b/.test(location.search)) {
         showGetApp(true);

@@ -6822,6 +6822,8 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 .ph-step > .card-sub { margin: 0 0 14px; }
 .ph-step .field + .field { margin-top: 14px; }
 .step-count { margin: 0 0 12px; font-size: var(--fs-xs); font-weight: 600; color: var(--primary); }
+.wa-steps { margin: 0 0 16px; padding: 0 0 0 22px; display: grid; gap: 10px; line-height: 1.5; color: var(--text); }
+.wa-steps li::marker { font-weight: 700; color: var(--primary); }
 .del-list { margin: 0 0 16px; padding: 0 0 0 20px; display: grid; gap: 8px; color: var(--text); }
 .del-ways { display: grid; gap: 10px; }
 /* Country picker: shows flag + code; tapping opens the full list of countries */

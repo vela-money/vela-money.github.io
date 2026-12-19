@@ -4422,6 +4422,31 @@ export async function run() {
         return out;
     });
 
+    await T('Verify with WhatsApp: the number is kept only when the message came from it', async () => {
+        const keepUser = s().auth.user; const keepMock = s().auth.isMock;
+        window.__waKeep = { c: g('supabaseClient'), w: g('waOn'), p: g('phoneAuthOn') };
+        let says = 'waiting'; let started = null;
+        window.__waFake = { from: () => ({ upsert: async () => ({ error: null }) }), auth: { updateUser: async () => ({ error: null }) },
+            functions: { invoke: async (n, o) => { if (o.body.action === 'start') { started = o.body.phone; return { data: { id: 'c1', link: 'https://wa.me/94770000000?text=x' } }; } return { data: { state: says } }; } } };
+        try {
+            (0, eval)('supabaseClient = window.__waFake; waOn = true; phoneAuthOn = false');
+            s().auth.user = { id: 'wa-u', email: 'a@example.com', full_name: 'Kamal', named: true, about_done: true, phone: null, phone_ok: false }; s().auth.isMock = false;
+            const type = async () => { $('ab-country').value = 'LK'; $('ab-number').value = '077 318 2946'; $('btn-ab-go').click(); await wait(300); };
+            await g('openAbout')(); await wait(350); await type();
+            const step = started === '+94773182946' && !$('ab-step-wa').hidden && $('btn-ab-go').textContent === 'Open WhatsApp' && $('btn-ab-sms').hidden;
+            await g('aboutWaLook')(); const waits = !$('ab-step-wa').hidden && !s().auth.user.phone;
+            says = 'other_number'; await g('aboutWaLook')(); const refused = !$('ab-step-form').hidden && !s().auth.user.phone;
+            await type(); says = 'verified'; await g('aboutWaLook')(); await wait(500);
+            const done = s().auth.user.phone === '+94773182946' && s().auth.user.phone_ok && !g('isSheetOpen')('modal-about') && $('about-state').textContent === 'Verified';
+            return (step && waits && refused && done) || `step ${step}, waits ${waits}, other number refused ${refused}, verified ${done}`;
+        } finally {
+            if (g('isSheetOpen')('modal-about')) await close('modal-about');
+            (0, eval)('supabaseClient = window.__waKeep.c; waOn = window.__waKeep.w; phoneAuthOn = window.__waKeep.p');
+            localStorage.removeItem('VELA_ABOUT_wa-u'); localStorage.removeItem('VELA_ABOUT_wa-u_PHONE');
+            s().auth.user = keepUser; s().auth.isMock = keepMock; s().sync = {}; g('saveState')(); g('updateUserProfileUI')();
+        }
+    });
+
     await T('Delete my account: three steps; nothing is deleted before the proof and the word DELETE', async () => {
         const keepUser = s().auth.user; const keepMock = s().auth.isMock;
         window.__delReal = g('supabaseClient');
