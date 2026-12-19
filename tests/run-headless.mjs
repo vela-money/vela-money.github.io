@@ -1,6 +1,6 @@
 // Runs tests/feature-check.js in headless Chrome or Edge at phone size and prints the result.
 // The app must be served locally first (any static server on the project folder):
-//     node tests/run-headless.mjs [http://localhost:5510/app/index.html] [--width=375] [--height=812] [--list]
+//     node tests/run-headless.mjs [http://localhost:5510/app/index.html] [--width=375] [--height=812] [--list] [--only=words in the test's name]
 // Exit code 0 when every test passes.
 import { launch, APP_READY } from './headless.mjs';
 
@@ -28,7 +28,8 @@ try {
     // Headless Chrome can stop drawing during a full-screen view transition (the theme switch circle) and the page
     // freezes; phones draw it fine. The app already switches without it when the browser lacks it.
     await page.evaluate(`try { Document.prototype.startViewTransition = undefined; } catch (e) {} 1`);
-    await page.evaluate(`window.__runOut = null; import('/tests/feature-check.js?t=' + Date.now()).then((m) => m.run()).then((r) => { window.__runOut = JSON.stringify({ results: r.results, errors: window.__velaErrors || [], version: typeof APP_VERSION === 'string' ? APP_VERSION : '' }); }, (e) => { window.__runOut = JSON.stringify({ crash: String(e && e.message || e) }); }); 1`);
+    const only = (process.argv.find((x) => x.startsWith('--only=')) || '').slice(7).toLowerCase();
+    await page.evaluate(`window.__velaOnly = ${JSON.stringify(only)}; window.__runOut = null; import('/tests/feature-check.js?t=' + Date.now()).then((m) => m.run()).then((r) => { window.__runOut = JSON.stringify({ results: r.results, errors: window.__velaErrors || [], version: typeof APP_VERSION === 'string' ? APP_VERSION : '' }); }, (e) => { window.__runOut = JSON.stringify({ crash: String(e && e.message || e) }); }); 1`);
     let out = null;
     let shown = -1;
     while (!out) {

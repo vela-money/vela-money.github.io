@@ -6820,6 +6820,10 @@ html[data-theme="light"] .recovery-list li { background: rgba(20, 18, 30, 0.035)
 /* The phone code box opens from the sign-in screen, so it sits above it */
 #modal-phone { z-index: 640; }
 .ph-step > .card-sub { margin: 0 0 14px; }
+.ph-step .field + .field { margin-top: 14px; }
+.step-count { margin: 0 0 12px; font-size: var(--fs-xs); font-weight: 600; color: var(--primary); }
+.del-list { margin: 0 0 16px; padding: 0 0 0 20px; display: grid; gap: 8px; color: var(--text); }
+.del-ways { display: grid; gap: 10px; }
 /* Country picker: shows flag + code; tapping opens the full list of countries */
 .ph-number-row { grid-template-columns: auto 1fr; }
 .ph-cc { position: relative; display: flex; align-items: center; gap: 6px; min-width: 96px; min-height: 48px; padding: 0 30px 0 14px; border-radius: var(--radius-md, 14px); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); font-weight: 600; white-space: nowrap; cursor: pointer; }

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.99.0';
+const APP_VERSION = '5.0.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1599,6 +1599,7 @@ const hideSheet = (id) => {
     if (!openSheets.length) document.body.classList.remove('sheet-open');
     if (id === 'modal-look' || id === 'modal-premium') lookSheetClosed(id);
     if (id === 'modal-about') aboutClosed();
+    if (id === 'modal-setup') setupClosed();
     if (id === 'modal-pin' && pinAfter && !(state.config.lock && state.config.lock.enabled)) {
         // Closed without choosing a PIN while setting up: the app asks again (required); the website moves on.
         pinAfter = null;
@@ -13458,31 +13459,125 @@ const handleSignOut = () => {
 
 // Delete my account: everything synced (entries, settings, profile, photos) and the login itself,
 // through the delete-account function on Vela's server, then everything on this device.
-const deleteMyAccount = () => {
+// Three steps: see what goes (and save a backup), show it's you, type DELETE.
+const delMe = { step: 1, way: '', proved: false, client: null };
+const delMail = () => { const u = state.auth.user || {}; return u.email && !/@phone\.vela$/i.test(u.email) ? u.email : ''; };
+// The proof is checked with a separate connection, so the sign-in on this phone isn't touched.
+const proofClient = () => delMe.client || (delMe.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'vela-proof' } }));
+const delShow = (step) => {
+    delMe.step = step;
+    [1, 2, 3].forEach((n) => { $(`del-step-${n}`).hidden = n !== step; });
+    $('del-count').textContent = `Step ${step} of 3`;
+    $('btn-del-back').textContent = step === 1 ? 'Keep my account' : 'Back';
+    const go = $('btn-del-go');
+    go.className = step === 3 ? 'btn btn-danger-solid' : 'btn btn-primary';
+    go.textContent = step === 1 ? 'Continue' : step === 2 ? 'Check' : 'Delete forever';
+    go.hidden = step === 2 && !delMe.way;
+    go.disabled = step === 3;
+};
+const deleteMyAccount = async () => {
     if (!supabaseClient || state.auth.isMock || !state.auth.user) return;
-    showConfirm({
-        title: 'Delete your account?',
-        message: 'This permanently deletes your Vela account, every entry, budget, bill, goal and photo synced to it, and all Vela data on this phone. It cannot be undone. Save a backup first (Settings › Your data › Back up) if you might need it.',
-        confirmLabel: 'Delete my account',
-        onConfirm: async () => {
-            try {
-                const { data, error } = await supabaseClient.functions.invoke('delete-account', { body: {} });
-                if (error || !data || !data.ok) throw error || new Error('delete failed');
-            } catch (err) {
-                showToast('Your account couldn’t be deleted right now. Check your internet and try again, or contact support from the privacy policy page.', 'warning');
-                return;
-            }
-            try { await supabaseClient.auth.signOut(); } catch (e) { /* already gone */ }
-            const ln = nativePlugin('LocalNotifications');
-            if (ln && state.config.reminderIds.length) { try { await ln.cancel({ notifications: state.config.reminderIds.map((id) => ({ id })) }); } catch (e) { /* ignore */ } }
-            const plugin = smsPlugin();
-            if (plugin) { try { await plugin.disconnect(); } catch (e) { /* ignore */ } }
-            try { localStorage.removeItem(SMS_KEY); localStorage.removeItem(SHOP_LOGO_KEY); } catch (e) { /* ignore */ }
-            storage.remove(STORAGE_KEY);
-            showToast('Your account and data were deleted', 'success');
-            setTimeout(() => window.location.reload(), 900);
-        }
-    });
+    Object.assign(delMe, { way: '', proved: false });
+    const rows = [['entry', 'entries', state.transactions.length], ['account', 'accounts', state.accounts.length], ['fixed payment', 'fixed payments', state.recurring.length], ['goal', 'goals', state.savings.length], ['debt', 'debts', state.debts.length]];
+    $('del-list').innerHTML = rows.filter((r) => r[2]).map((r) => `<li>${escapeHtml(plural(r[2], r[0], r[1]))}</li>`).join('')
+        + `<li>Budgets, funds, receipts and profile photo</li>${isPremium() ? '<li>Vela Premium on this account</li>' : ''}<li>Your sign-in: ${escapeHtml(delMail() || state.auth.user.phone || 'this account')}</li>`;
+    $('del-ways').hidden = false;
+    $('del-form').hidden = true;
+    $('del-word').value = '';
+    $('del-error').textContent = '';
+    $('del-send').textContent = delMail() ? `Email a code to ${maskEmail(delMail())}` : 'Text me a code';
+    $('del-pass').hidden = true;
+    delShow(1);
+    openOrSwap('modal-delete-me');
+    // The password way is offered only to accounts that have one (not Google-only ones).
+    try {
+        const { data } = await supabaseClient.auth.getSession();
+        const meta = (data && data.session && data.session.user && data.session.user.app_metadata) || {};
+        $('del-pass').hidden = !(delMail() && [].concat(meta.providers || meta.provider || []).includes('email'));
+    } catch (e) { /* the code way stays */ }
+};
+const delForm = (way) => {
+    delMe.way = way;
+    $('del-ways').hidden = true;
+    $('del-form').hidden = false;
+    $('del-error').textContent = '';
+    const input = $('del-input');
+    input.value = '';
+    $('del-label').textContent = way === 'pass' ? 'Your Vela password' : way === 'typed' ? 'Type your full email address' : way === 'sms' ? 'The code we texted you' : 'The code we emailed you';
+    input.type = way === 'pass' ? 'password' : way === 'typed' ? 'email' : 'text';
+    input.inputMode = way === 'pass' ? 'text' : way === 'typed' ? 'email' : 'numeric';
+    input.autocomplete = way === 'pass' ? 'current-password' : way === 'typed' ? 'off' : 'one-time-code';
+    $('del-nocode').hidden = !(way === 'email' && delMail());
+    delShow(2);
+    setTimeout(() => input.focus(), 80);
+};
+const delSendCode = () => withBusy($('del-send'), async () => {
+    const email = delMail();
+    try {
+        const { error } = await proofClient().auth.signInWithOtp(email ? { email, options: { shouldCreateUser: false } } : { phone: state.auth.user.phone, options: { shouldCreateUser: false } });
+        if (error) throw error;
+        delForm(email ? 'email' : 'sms');
+    } catch (err) {
+        // The mail server can be busy: a person must still be able to delete their account.
+        if (email) { delForm('typed'); $('del-error').textContent = 'The code couldn\u2019t be sent right now. Type your email address instead.'; } else showToast('Couldn\u2019t send the code. Check your internet and try again.', 'warning');
+    }
+});
+const delProve = async () => {
+    const u = state.auth.user || {};
+    const val = $('del-input').value.trim();
+    const bad = (t) => { $('del-error').textContent = t; shake($('del-input')); };
+    if (!val) { bad('Fill this in first.'); return; }
+    if (delMe.way === 'typed') {
+        if (val.toLowerCase() !== delMail().toLowerCase()) { bad('That isn\u2019t the email of this account.'); return; }
+    } else {
+        try {
+            const auth = proofClient().auth;
+            const res = delMe.way === 'pass' ? await auth.signInWithPassword({ email: delMail(), password: $('del-input').value })
+                : await auth.verifyOtp(delMe.way === 'sms' ? { phone: u.phone, token: val.replace(/\D/g, ''), type: 'sms' } : { email: delMail(), token: val.replace(/\D/g, ''), type: 'email' });
+            const who = res && res.data && res.data.user;
+            if (res.error || !who || who.id !== u.id) throw res.error || new Error('different account');
+            auth.signOut({ scope: 'local' }).catch(() => {});
+        } catch (e) { bad(delMe.way === 'pass' ? 'That password isn\u2019t right.' : 'That code isn\u2019t right or has expired.'); return; }
+    }
+    delMe.proved = true;
+};
+const delNext = async () => {
+    if (delMe.step === 1) { delShow(2); return; }
+    if (delMe.step === 2) {
+        await withBusy($('btn-del-go'), delProve);
+        if (delMe.proved) { delShow(3); setTimeout(() => $('del-word').focus(), 80); }
+        return;
+    }
+    if (!delMe.proved || $('del-word').value.trim().toUpperCase() !== 'DELETE') return;
+    await withBusy($('btn-del-go'), deleteMyAccountNow);
+};
+const delBack = () => {
+    if (delMe.step === 1) { closeSheet('modal-delete-me'); return; }
+    if (delMe.step === 2 && !delMe.way) { delShow(1); return; }
+    Object.assign(delMe, { way: '', proved: false });
+    $('del-ways').hidden = false;
+    $('del-form').hidden = true;
+    $('del-word').value = '';
+    $('del-error').textContent = '';
+    delShow(2);
+};
+const deleteMyAccountNow = async () => {
+    try {
+        const { data, error } = await supabaseClient.functions.invoke('delete-account', { body: {} });
+        if (error || !data || !data.ok) throw error || new Error('delete failed');
+    } catch (err) {
+        showToast('Your account couldn’t be deleted right now. Check your internet and try again, or contact support from the privacy policy page.', 'warning');
+        return;
+    }
+    try { await supabaseClient.auth.signOut(); } catch (e) { /* already gone */ }
+    const ln = nativePlugin('LocalNotifications');
+    if (ln && state.config.reminderIds.length) { try { await ln.cancel({ notifications: state.config.reminderIds.map((id) => ({ id })) }); } catch (e) { /* ignore */ } }
+    const plugin = smsPlugin();
+    if (plugin) { try { await plugin.disconnect(); } catch (e) { /* ignore */ } }
+    try { localStorage.removeItem(SMS_KEY); localStorage.removeItem(SHOP_LOGO_KEY); } catch (e) { /* ignore */ }
+    storage.remove(STORAGE_KEY);
+    showToast('Your account and data were deleted', 'success');
+    setTimeout(() => window.location.reload(), 900);
 };
 
 // Sign in or sign up with a phone number and a 6-digit SMS code (Supabase phone sign-in).
@@ -13675,8 +13770,9 @@ const aboutClosed = () => {
     about.then = null;
     if (t) setTimeout(t, 350);
 };
-const askAboutIfNeeded = (then = null) => {
+const askAboutIfNeeded = (then = null, first = false) => {
     if (!needAbout()) { if (then) then(); return; }
+    $('about-count').hidden = !first;
     openAbout(then);
 };
 const aboutSave = async () => {
@@ -13747,6 +13843,62 @@ const aboutVerify = async () => {
         showToast('Phone number verified', 'success');
     });
 };
+/* ---- Setting Vela up, right after a new account is made (the same for Google, email and phone): About you (1), then
+   the money you use and a monthly budget (2), your main account and what is in it (3), then the PIN (4). ---- */
+const setup = { then: null, step: 2 };
+const setupShow = (step) => {
+    setup.step = step;
+    $('setup-step-2').hidden = step !== 2;
+    $('setup-step-3').hidden = step !== 3;
+    $('setup-count').textContent = `Step ${step} of 4`;
+    $('setup-title').textContent = step === 2 ? 'Your money' : 'Your main account';
+    if (step === 3) $('setup-opening-cur').textContent = symbolFor(dcur()).trim();
+};
+const setupBudgetFill = () => { $('setup-budget').value = String(tidyBudget(convertAmount(state.config.budget, budgetCur(), normCur($('setup-currency').value)))); };
+const openSetup = (then = null) => {
+    if (state.transactions.length || state.accounts.length > 1) { if (then) then(); return; } // not a new account
+    setup.then = then;
+    $('setup-currency').innerHTML = Object.keys(CURRENCIES).map((c) => `<option value="${c}"${c === dcur() ? ' selected' : ''}>${c} · ${escapeHtml(CURRENCIES[c].name)}</option>`).join('');
+    setupBudgetFill();
+    $('setup-bank').value = '';
+    $('setup-opening').value = '';
+    $('setup-banks').innerHTML = dcur() === 'LKR' ? SMS_BANKS.map((b) => `<option value="${escapeHtml(b.name)}"></option>`).join('') : '';
+    setupShow(2);
+    openOrSwap('modal-setup');
+};
+const setupClosed = () => {
+    const t = setup.then;
+    setup.then = null;
+    if (t) setTimeout(t, 350);
+};
+const setupNext = () => {
+    if (setup.step === 2) {
+        const value = toNumber($('setup-budget').value.replace(/,/g, ''), NaN);
+        if (!(value > 0)) { fieldError($('setup-budget'), 'Enter how much you want to spend in a month, more than zero.'); return; }
+        const cur = normCur($('setup-currency').value);
+        if (cur !== dcur()) setDisplayCurrency(cur);
+        setBudgetCurrency(dcur());
+        state.config.budgetMode = 'fixed';
+        state.config.budget = round2(value);
+        state.syncSettings = true;
+        saveState(); flushSync(); renderActive();
+        setupShow(3);
+        return;
+    }
+    const name = $('setup-bank').value.trim().slice(0, 40);
+    const raw = $('setup-opening').value.replace(/,/g, '').trim();
+    const balance = raw === '' ? 0 : toNumber(raw, NaN);
+    if (!name) { fieldError($('setup-bank'), 'Type the name, like "Commercial Bank", or tap Skip.'); return; }
+    if (!Number.isFinite(balance)) { fieldError($('setup-opening'), 'Enter the balance as a number, like 25000.'); return; }
+    const old = state.accounts.find((a) => a.name.toLowerCase() === name.toLowerCase());
+    const now = { currency: dcur(), opening: round2(balance), balanceDate: todayISO(), balanceTime: nowTime() };
+    if (old) Object.assign(old, now);
+    else state.accounts.push({ id: generateId(), name, kind: 'bank', createdAt: Date.now(), ...now });
+    state.syncSettings = true;
+    saveState(); flushSync(); renderActive();
+    closeSheet('modal-setup');
+};
+const setupSkip = () => { if (setup.step === 2) setupShow(3); else closeSheet('modal-setup'); };
 const setAuthMode = (mode) => {
     const signin = mode === 'signin';
     $('btn-toggle-signin').setAttribute('aria-pressed', String(signin));
@@ -13781,7 +13933,7 @@ const completeOnboarding = async () => {
         scheduleReminders();
         const next = () => { if (!state.config.tourDone) startTour(); else showToast("You're all set. Tap + to add your first entry.", 'success'); };
         // A new account first locks Vela with a PIN (and fingerprint), then hears about Premium once, then the tour.
-        setTimeout(() => askAboutIfNeeded(() => showProtect(() => showPremiumWelcome(next))), 500);
+        setTimeout(() => askAboutIfNeeded(() => openSetup(() => showProtect(() => showPremiumWelcome(next))), true), 500);
         sendVelaMail('welcome');
     });
 };
@@ -13923,7 +14075,7 @@ const tourBankOn = () => !!(bankStatus && (bankStatus.smsEnabled || bankStatus.n
 // Step by step through the whole app: first each part of Home (scrolled to and lit up), then every tab, then bank
 // tracking. Parts that aren't on this person's Home (no bills yet, a computer layout) are left out.
 const TOUR_STEPS = () => [
-    { icon: 'logo', tint: '#b17aff', title: 'Welcome to Vela', text: 'A quick look around, one part at a time. It takes about a minute, and you can skip it any time.' },
+    { icon: 'logo', tint: '#b17aff', title: 'Welcome to Vela', text: 'A quick look around, one part at a time. You can jump to the next tab, or skip it any time.' },
     { tab: 'dashboard', target: '#tab-dashboard .hero, #dk-bal', icon: 'i-wallet', tint: '#b17aff', title: 'Your month at a glance', text: "What came in, what went out and what's left this month. Tap the eye to hide amounts when someone is looking." },
     { tab: 'dashboard', target: '#tab-dashboard .view-bar, #dk-pills', optional: true, icon: 'i-card', tint: '#22c8e5', title: 'All accounts, or one', text: 'Cash, bank accounts and cards: see them all together, or switch to just one.' },
     { tab: 'dashboard', target: '#tab-dashboard .home-actions, .fab', icon: 'i-plus', tint: '#22c55e', title: 'Add money in and out', text: 'Tap Income or Expense (or the + button on any screen). Type the amount and Vela picks the category for you.' },
@@ -13933,11 +14085,31 @@ const TOUR_STEPS = () => [
     { tab: 'dashboard', target: '#accounts-card', optional: true, icon: 'i-bank', tint: '#22c8e5', title: 'Your accounts', text: 'Each account with its own balance. Tap to switch, hold for more choices.' },
     { tab: 'dashboard', target: '#tab-dashboard .cashflow-card, #dk-chart', optional: true, icon: 'i-chart', tint: '#b17aff', title: 'Cash flow', text: 'Money in and out by day, month or year, so you can see how this month compares.' },
     { target: '[aria-label="Ask Vela AI"]', optional: true, icon: 'i-bot', tint: '#ff2a5f', title: 'Ask Vela AI', text: '"Where did my money go?" "Can I afford it?" Vela AI answers from your own entries.' },
-    { tab: 'activity', icon: 'i-activity', tint: '#f59e0b', title: 'Activity', text: 'Every entry by month. Search, filter by account or category, and tap one to edit or mark it paid.' },
-    { tab: 'plan', icon: 'i-plan', tint: '#22c55e', title: 'Plan', text: 'Budgets, fixed bills and subscriptions with reminders, funds for each purpose, goals and debts.' },
-    { tab: 'analytics', icon: 'i-pie', tint: '#22c8e5', title: 'Insights', text: 'Where your money went and came from, your savings rate, and a monthly PDF report.' },
-    { tab: 'settings', target: '.prm-card', optional: true, icon: 'i-palette', tint: '#ff4d79', title: 'Vela Premium', text: 'Bank alerts recorded for you, Vela AI, reports, receipt photos and your own colours. See what you get here.' },
-    { tab: 'settings', icon: 'i-bank', tint: '#22c55e', title: 'Connect your bank', bank: true,
+    { tab: 'activity', view: 'list', target: '#tab-activity .month-nav', icon: 'i-activity', tint: '#f59e0b', title: 'Activity: month by month', text: 'Every entry you have, one month at a time. Use the arrows to go back to earlier months.' },
+    { tab: 'activity', view: 'list', target: '#tab-activity .summary-strip', icon: 'i-chart', tint: '#22c55e', title: 'Activity: the month in three numbers', text: 'What came in, what was spent and what is left for the month you are looking at.' },
+    { tab: 'activity', view: 'list', target: '#tab-activity [aria-label="Show"]', icon: 'i-list', tint: '#22c8e5', title: 'Activity: Expenses or Income', text: 'See everything, only money out, or only money in. The search box above looks through every month.' },
+    { tab: 'activity', view: 'list', target: '#activity-status', icon: 'i-check', tint: '#ff4d79', title: 'Activity: Paid, Unpaid, Overdue', text: 'Find what still has to be paid. The row below it picks one category, like Food.' },
+    { tab: 'activity', view: 'calendar', target: '#activity-calendar', icon: 'i-calendar', tint: '#b17aff', title: 'Activity: Calendar', text: 'The same entries on a calendar. Tap a day to see what happened on it.' },
+    { tab: 'plan', sub: 'budgets', target: '#plan-content', icon: 'i-plan', tint: '#22c55e', title: 'Plan: Budgets', text: 'Set a limit for the whole month and for each category. Vela shows how much is left as you spend.' },
+    { tab: 'plan', sub: 'bills', target: '#plan-content', icon: 'i-repeat', tint: '#ff4d79', title: 'Plan: Fixed', text: 'Rent, phone, subscriptions and income that repeat. Vela reminds you before each one.' },
+    { tab: 'plan', sub: 'goals', target: '#plan-content', icon: 'i-target', tint: '#22c8e5', title: 'Plan: Goals', text: 'Save up for something. Give it a name and an amount, then add money whenever you can.' },
+    { tab: 'plan', sub: 'debts', target: '#plan-content', icon: 'i-users', tint: '#f59e0b', title: 'Plan: Debts', text: 'Money you lent and money you owe, with how much has been paid back.' },
+    { tab: 'plan', sub: 'sections', target: '#plan-content', icon: 'i-wallet', tint: '#b17aff', title: 'Plan: Funds', text: 'Split your money into parts, like Food, Family and Savings, so each part has its own balance.' },
+    ...(state.accounts.length > 1 && viewAccountObj() ? [{ tab: 'analytics', target: '#insights-scope', icon: 'i-card', tint: '#22c55e', title: 'Insights: one account or all', text: 'Look at this account only, or at all your accounts together.' }] : []),
+    { tab: 'analytics', target: '#tab-analytics [aria-label="Time range"]', icon: 'i-calendar', tint: '#22c8e5', title: 'Insights: choose the time', text: 'The last 30 days, 12 months, or everything since you started.' },
+    { tab: 'analytics', target: '#spend-bubbles-card', icon: 'i-pie', tint: '#ff4d79', title: 'Insights: where it went', text: 'The bigger the bubble, the more you spent on it.' },
+    { tab: 'analytics', target: '#tab-analytics .metric-grid', icon: 'i-activity', tint: '#22c55e', title: 'Insights: key numbers', text: 'Income, spending, what you saved, your daily spending, your biggest expense and your budget.' },
+    { tab: 'analytics', target: '#tab-analytics .chart-pair > section:first-child', icon: 'i-chart', tint: '#b17aff', title: 'Insights: income and spending', text: 'Both side by side over time, so you can see the good months and the hard ones.' },
+    { tab: 'analytics', target: '#tab-analytics .chart-pair > section:last-child', icon: 'i-pie', tint: '#f59e0b', title: 'Insights: categories', text: 'How much went to each category, with the biggest one first.' },
+    { tab: 'settings', target: '#settings-profile-card', icon: 'i-info', tint: '#b17aff', title: 'Settings: your profile', text: 'Your name, photo, phone number, cloud backup and two-step verification.' },
+    { tab: 'settings', target: '.prm-card', optional: true, icon: 'i-palette', tint: '#ff4d79', title: 'Settings: Vela Premium', text: 'Bank alerts recorded for you, Vela AI, reports, receipt photos and your own colours. See what you get here.' },
+    { tab: 'settings', target: '#money-group', icon: 'i-wallet', tint: '#22c55e', title: 'Settings: Money', text: 'Your currencies, exchange rates, accounts and categories.' },
+    { tab: 'settings', target: '#security-group', icon: 'i-lock', tint: '#22c8e5', title: 'Settings: Security and reminders', text: 'Lock Vela with a PIN, fingerprint or face, and choose which reminders you get.' },
+    { tab: 'settings', target: '#reports-group', icon: 'i-chart', tint: '#f59e0b', title: 'Settings: Reports', text: 'Make a report of your entries to keep or share.' },
+    { tab: 'settings', target: '#look-group', icon: 'i-palette', tint: '#ff4d79', title: 'Settings: Appearance', text: 'Dark or light, colours, letters and text size.' },
+    { tab: 'settings', target: '#data-group', icon: 'i-cloud', tint: '#b17aff', title: 'Settings: Your data', text: 'Save a backup, bring one back, or clear everything.' },
+    { tab: 'settings', target: '#app-group', optional: true, icon: 'i-info', tint: '#22c8e5', title: 'Settings: App', text: 'See this introduction again whenever you like.' },
+    { tab: 'settings', target: '#bank-group', icon: 'i-bank', tint: '#22c55e', title: 'Connect your bank', bank: true,
         text: isNative() ? 'Turn on bank tracking in Settings › Bank connections: Vela reads your bank SMS and bank app alerts and adds the payments for you. You confirm each one.'
             : 'On the Android app, Vela reads your bank SMS and adds payments for you. Here you can paste a bank SMS in Settings › Bank connections, or add entries with +.' }
 ];
@@ -13951,7 +14123,11 @@ const tourTarget = (step) => {
     const sel = step.target || (step.tab ? `.tab[data-tab="${step.tab}"], .side-link[data-tab="${step.tab}"]` : null);
     return sel ? [...document.querySelectorAll(sel)].find(tourVisible) || null : null;
 };
+// The first step of the next tab, or -1 on the last one.
+const tourNextTab = () => { const steps = tourSteps(); const now = (steps[tourIdx] || {}).tab || 'dashboard'; return tourIdx < 1 ? -1 : steps.findIndex((st, k) => k > tourIdx && st.tab && st.tab !== now); };
+let tourWas = null; // the sub tabs that were open before, put back at the end
 const startTour = () => {
+    tourWas = { planTab, activityView };
     if (!$('tour')) {
         const el = document.createElement('div');
         el.id = 'tour';
@@ -13959,7 +14135,7 @@ const startTour = () => {
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-modal', 'true');
         el.setAttribute('aria-labelledby', 'tour-title');
-        el.innerHTML = `<div class="tour-spot" aria-hidden="true"></div><div class="tour-card"><div class="tour-head"><span class="tour-ico" id="tour-ico" aria-hidden="true"></span><span class="tour-count" id="tour-count"></span></div><div class="tour-bar" aria-hidden="true"><i id="tour-bar"></i></div><h2 class="tour-title" id="tour-title"></h2><p class="tour-text" id="tour-text"></p><div class="tour-dots" id="tour-dots" aria-hidden="true" hidden></div><div class="tour-actions"><button type="button" class="btn btn-ghost btn-sm" data-tour="skip">Skip</button><span class="tour-spacer"></span><button type="button" class="btn btn-secondary btn-sm" data-tour="back">Back</button><button type="button" class="btn btn-primary btn-sm" data-tour="next">Next</button></div></div>`;
+        el.innerHTML = `<div class="tour-spot" aria-hidden="true"></div><div class="tour-card"><div class="tour-head"><span class="tour-ico" id="tour-ico" aria-hidden="true"></span><span class="tour-count" id="tour-count"></span></div><div class="tour-bar" aria-hidden="true"><i id="tour-bar"></i></div><h2 class="tour-title" id="tour-title"></h2><p class="tour-text" id="tour-text"></p><div class="tour-dots" id="tour-dots" aria-hidden="true" hidden></div><div class="tour-actions"><button type="button" class="btn btn-ghost btn-sm" data-tour="skip">Skip</button><button type="button" class="btn btn-ghost btn-sm" data-tour="tab" hidden>Next tab</button><span class="tour-spacer"></span><button type="button" class="btn btn-secondary btn-sm" data-tour="back">Back</button><button type="button" class="btn btn-primary btn-sm" data-tour="next">Next</button></div></div>`;
         document.body.appendChild(el);
         el.addEventListener('click', (e) => {
             const b = e.target.closest('[data-tour]');
@@ -13967,6 +14143,7 @@ const startTour = () => {
             const what = b.dataset.tour;
             if (what === 'skip') endTour();
             else if (what === 'back') showTourStep(tourIdx - 1);
+            else if (what === 'tab') { const k = tourNextTab(); if (k > 0) showTourStep(k); }
             else if (what === 'bank') { endTour(); openBankSetup(); }
             else if (tourIdx >= tourCount() - 1) endTour();
             else showTourStep(tourIdx + 1);
@@ -13984,7 +14161,12 @@ const showTourStep = (i) => {
     const steps = tourSteps();
     tourIdx = Math.max(0, Math.min(i, steps.length - 1));
     const step = steps[tourIdx];
+    const subMoved = (step.sub && step.sub !== planTab) || (step.view && step.view !== activityView);
+    if (step.sub) planTab = step.sub;
+    if (step.view) { activityView = step.view; activityDay = null; $('activity-search').value = ''; }
     if (step.tab && step.tab !== currentTab) switchTab(step.tab, { fromHistory: true });
+    else if (subMoved) renderActive();
+    $('tour').querySelector('[data-tour="tab"]').hidden = tourNextTab() < 0;
     $('tour-count').textContent = `Step ${tourIdx + 1} of ${steps.length}`;
     $('tour-title').textContent = step.title;
     $('tour-text').textContent = step.text;
@@ -14007,7 +14189,8 @@ const showTourStep = (i) => {
     card.classList.remove('is-in');
     void card.offsetWidth;
     card.classList.add('is-in');
-    if (t && step.target) {
+    if (step.sub) window.scrollTo({ top: 0 }); // the sub tabs stay in view above what they show
+    else if (t && step.target) {
         const r = t.getBoundingClientRect();
         const fits = r.top >= 70 && r.bottom <= innerHeight - 240;
         if (!fits) {
@@ -14048,6 +14231,7 @@ const endTour = () => {
     if ($('tour')) $('tour').classList.remove('active');
     state.config.tourDone = true;
     saveState();
+    if (tourWas) { planTab = tourWas.planTab; activityView = tourWas.activityView; tourWas = null; }
     switchTab('dashboard', { fromHistory: true });
 };
 // Settings > Bank connections, scrolled into view.
@@ -16058,7 +16242,18 @@ const initEvents = () => {
     $('btn-google-login').addEventListener('click', (e) => { if (!needConsent()) withBusy(e.currentTarget, handleGoogleSignIn); });
     $('btn-phone-login').addEventListener('click', () => { if (!needConsent()) openPhoneSignIn(); });
     $('btn-ph-go').addEventListener('click', () => { if (phone.step === 'number') phoneSend(); else phoneVerify(); });
-    $('btn-about').addEventListener('click', () => openAbout());
+    $('btn-about').addEventListener('click', () => { $('about-count').hidden = true; openAbout(); });
+    $('setup-currency').addEventListener('change', setupBudgetFill);
+    $('btn-setup-go').addEventListener('click', setupNext);
+    $('btn-setup-skip').addEventListener('click', setupSkip);
+    $('btn-del-go').addEventListener('click', delNext);
+    $('btn-del-back').addEventListener('click', delBack);
+    $('del-send').addEventListener('click', delSendCode);
+    $('del-pass').addEventListener('click', () => delForm('pass'));
+    $('del-nocode').addEventListener('click', () => delForm('typed'));
+    $('del-backup').addEventListener('click', (e) => withBusy(e.currentTarget, exportBackup));
+    $('del-word').addEventListener('input', () => { $('btn-del-go').disabled = $('del-word').value.trim().toUpperCase() !== 'DELETE'; });
+    $('del-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btn-del-go').click(); } });
     $('ab-country').addEventListener('change', () => { showDial('ab'); $('ab-number').focus(); });
     $('btn-ab-go').addEventListener('click', () => (about.step === 'form' ? aboutSave() : aboutVerify()));
     $('btn-ab-later').addEventListener('click', () => closeSheet('modal-about'));

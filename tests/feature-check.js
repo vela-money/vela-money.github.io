@@ -27,6 +27,7 @@ export async function run() {
         return blob ? await blob.text() : '';
     };
     const T = async (name, fn) => {
+        if (window.__velaOnly && !name.toLowerCase().includes(window.__velaOnly)) return; // run-headless --only=words
         console.debug('[test] ' + name);
         try {
             // A test that never finishes fails after 45 s instead of hanging the whole run.
@@ -4419,6 +4420,61 @@ export async function run() {
         return out;
     });
 
+    await T('Delete my account: three steps; nothing is deleted before the proof and the word DELETE', async () => {
+        const keepUser = s().auth.user; const keepMock = s().auth.isMock;
+        window.__delReal = g('supabaseClient');
+        let called = 0;
+        window.__delFake = { auth: { getSession: async () => ({ data: { session: { user: { app_metadata: { providers: ['google', 'email'] } } } } }) }, functions: { invoke: async () => { called++; return { data: null, error: new Error('test: stop here') }; } } };
+        const proof = { signInWithOtp: async () => ({ error: null }), signInWithPassword: async (x) => (x.password === 'right' ? { data: { user: { id: 'del-u' } } } : { error: new Error('bad') }), verifyOtp: async (x) => (x.token === '654321' ? { data: { user: { id: 'del-u' } } } : { error: new Error('bad') }), signOut: async () => ({}) };
+        try {
+            (0, eval)('supabaseClient = window.__delFake');
+            g('delMe').client = { auth: proof };
+            s().auth.user = { id: 'del-u', email: 'nimal@example.com', full_name: 'Nimal', named: true, about_done: true }; s().auth.isMock = false;
+            await g('deleteMyAccount')(); await wait(350);
+            const one = g('isSheetOpen')('modal-delete-me') && !$('del-step-1').hidden && /nimal@example.com/.test($('del-list').textContent) && !$('del-pass').hidden;
+            const go = () => $('btn-del-go').click();
+            go(); await wait(80);
+            const two = !$('del-step-2').hidden && $('btn-del-go').hidden;
+            $('del-send').click(); await wait(200);
+            $('del-input').value = '111111'; go(); await wait(250);
+            const refused = !$('del-step-2').hidden && $('del-error').textContent !== '' && !g('delMe').proved;
+            $('del-input').value = '654321'; go(); await wait(300);
+            const three = !$('del-step-3').hidden && $('btn-del-go').disabled;
+            await g('delNext')(); const held = called === 0;
+            $('btn-del-back').click(); await wait(60);
+            $('del-pass').click(); $('del-input').value = 'right'; go(); await wait(300);
+            const byPass = !$('del-step-3').hidden;
+            $('del-word').value = 'delete'; $('del-word').dispatchEvent(new Event('input', { bubbles: true }));
+            const ready = !$('btn-del-go').disabled;
+            go(); await wait(300);
+            return (one && two && refused && three && held && byPass && ready && called === 1) || `one ${one}, two ${two}, wrong code refused ${refused}, three ${three}, held back ${held}, password ${byPass}, ready ${ready}, called ${called}`;
+        } finally {
+            if (g('isSheetOpen')('modal-delete-me')) await close('modal-delete-me');
+            g('delMe').client = null;
+            (0, eval)('supabaseClient = window.__delReal');
+            s().auth.user = keepUser; s().auth.isMock = keepMock; g('saveState')(); g('updateUserProfileUI')();
+        }
+    });
+
+    await T('New account setup: currency and budget, then the main account with its balance; skipped for an account that has entries', async () => {
+        const st = s(); const keep = { t: st.transactions, a: st.accounts, b: st.config.budget, bc: st.config.budgetCurrency, m: st.config.budgetMode, c: st.config.currency };
+        let went = 0;
+        st.transactions = [{ id: 'setup-x', type: 'expense', desc: 'x', amount: 1, currency: keep.c, date: g('todayISO')(), category: 'Food', accountId: st.accounts[0].id, createdAt: 1 }];
+        g('openSetup')(() => { went++; }); await wait(500);
+        const skipped = went === 1 && !g('isSheetOpen')('modal-setup');
+        st.transactions = []; st.accounts = [{ id: 'acc-cash', name: 'Cash', kind: 'cash', currency: keep.c, opening: 0, createdAt: 0 }];
+        g('openSetup')(() => { went++; }); await wait(350);
+        const shown = g('isSheetOpen')('modal-setup') && !$('setup-step-2').hidden && $('setup-currency').value === keep.c;
+        $('setup-budget').value = '90,000'; $('btn-setup-go').click(); await wait(80);
+        const budget = st.config.budget === 90000 && st.config.budgetMode === 'fixed' && !$('setup-step-3').hidden;
+        $('setup-bank').value = 'Commercial Bank'; $('setup-opening').value = '25,500.50'; $('btn-setup-go').click(); await wait(900);
+        const acc = st.accounts.find((a) => a.name === 'Commercial Bank');
+        const made = !!acc && acc.kind === 'bank' && g('accountBalance')(acc) === 25500.5 && went === 2 && !g('isSheetOpen')('modal-setup');
+        st.transactions = keep.t; st.accounts = keep.a; Object.assign(st.config, { budget: keep.b, budgetCurrency: keep.bc, budgetMode: keep.m, currency: keep.c });
+        g('saveState')(); g('renderActive')();
+        return (skipped && shown && budget && made) || `skipped ${skipped}, shown ${shown}, budget ${budget}, account ${made} (went ${went})`;
+    });
+
     await T('PDPA: sign-in needs the privacy tick; Vela AI asks once before sending anything to Google', async () => {
         localStorage.removeItem('vela-privacy-consent');
         localStorage.removeItem('vela-ai-consent');
@@ -4497,16 +4553,18 @@ export async function run() {
         st.config.tourDone = false;
         g('startTour')(); await wait(200);
         const n = g('tourCount')(); // this run's steps (Home parts the screen doesn't have are left out)
+        const unlit = []; const subs = new Set(); const tabs = new Set();
         const first = $('tour').classList.contains('active') && /Step 1 of/.test($('tour-count').textContent);
         const seen = [];
         for (let i = 0; i < n; i++) {
             seen.push($('tour-title').textContent);
+            { const st2 = g('tourSteps')()[i]; if (st2.target && !g('tourTarget')(st2)) unlit.push(st2.title); if (st2.sub) subs.add(`${g('currentTab')}/${g('planTab')}`); if (st2.view) subs.add(`${g('currentTab')}/${g('activityView')}`); tabs.add(g('currentTab')); }
             if (i === 2) { $('tour').querySelector('[data-tour="back"]').click(); await wait(80); $('tour').querySelector('[data-tour="next"]').click(); await wait(80); }
             $('tour').querySelector('[data-tour="next"]').click(); await wait(120);
         }
         const ended = !$('tour').classList.contains('active') && st.config.tourDone === true;
         const reloaded = g('normalizeState')(JSON.parse(JSON.stringify(st))).config.tourDone === true;
-        return (first && n >= 10 && new Set(seen).size === n && ended && reloaded) || `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
+        return (first && n >= 28 && !unlit.length && subs.size === 7 && tabs.size === 5 && new Set(seen).size === n && ended && reloaded) || `nothing to light: ${unlit.join(', ')}; sub tabs ${[...subs]}; tabs ${[...tabs]}; ` + `first ${first}, steps ${seen.join(' > ')}, ended ${ended}, kept ${reloaded}`;
     });
 
     await T('Game store logos, Fun kind Games picked by itself, bought-on-credit mark, widgets locked on free accounts', async () => {

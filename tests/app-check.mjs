@@ -35,7 +35,7 @@ const STEPS = [
     "openAddGoal()", "openAddDebt()", "openSubscriptions()", "openTrips()", "openTrips('tr')", "openSectionView('f1')", "openSectionEditor('f1')", "openSectionEditor()",
     "openSecMove('f1', 'move')", "openSecMove('f1', 'add')", "openDivide('t1')", "openUnassigned()", "openCategoryManager()", "openCategoryEditor('Food')",
     "openAccountEditor('A')", "openAccountEditor()", "openNotifs()", "openBrandPick ? (openAddTx('expense'), $('tx-desc').value = 'Kottu', openBrandPick()) : 0", "wipeData()",
-    "setViewAccount('W'); switchTab('dashboard', { fromHistory: true })", "setViewAccount('C'); planTab = 'sections'; switchTab('plan', { fromHistory: true })", "setViewAccount('A')",
+    "fillCountries('ab'); openSheet('modal-about')", "openSheet('modal-setup'); setupShow(3)", "openSheet('modal-delete-me'); delShow(1)", "setViewAccount('W'); switchTab('dashboard', { fromHistory: true })", "setViewAccount('C'); planTab = 'sections'; switchTab('plan', { fromHistory: true })", "setViewAccount('A')",
     "applyTheme('light'); renderActive()", "applyTheme('dark'); renderActive()"
 ];
 const page = await launch({ width: 412, height: 915 });
