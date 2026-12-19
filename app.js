@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.98.1';
+const APP_VERSION = '4.98.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -717,14 +717,61 @@ const accountBankName = (acc) => {
     return b ? b.name : null;
 };
 const bankFxFee = (acc) => (acc && acc.currency === 'LKR' ? BANK_FX_FEE[accountBankName(acc)] : undefined);
-const fxFeeFor = (acc) => (!fxApplies(acc) ? 0 : Number.isFinite(acc.fxFee) ? acc.fxFee : (bankFxFee(acc) ?? FX_FEE_TYPICAL[acc.currency] ?? 3));
+// The charge this bank really took last time, read from the account's own exact payments: so it isn't forgotten when
+// an older copy of the account (from another device) comes back without it.
+const fxFeeSeen = (acc) => {
+    let last = null;
+    state.transactions.forEach((t) => {
+        if (t.fx && t.fx.estimated === false && t.accountId === acc.id && Number.isFinite(t.fx.fee) && (!last || t.date > last.date || (t.date === last.date && (t.createdAt || 0) > (last.createdAt || 0)))) last = t;
+    });
+    return last ? last.fx.fee : null;
+};
+const fxFeeFor = (acc) => (!fxApplies(acc) ? 0 : Number.isFinite(acc.fxFee) ? acc.fxFee : (fxFeeSeen(acc) ?? bankFxFee(acc) ?? FX_FEE_TYPICAL[acc.currency] ?? 3));
+const fxFeeKnown = (acc) => !!acc && (Number.isFinite(acc.fxFee) || fxFeeSeen(acc) !== null);
 const fxFeeLearned = (acc) => !!acc && Number.isFinite(acc.fxFee);
-// What a foreign amount costs from this account: market rate plus the bank's charge.
-const fxCharge = (amount, cur, acc) => round2(convertAmount(amount, cur, acc.currency) * (1 + fxFeeFor(acc) / 100));
+// The market rate changes every day, so a payment is worked out with the rate of the day it was made, not today's.
+// Each day's rates are kept on this device; a day Vela wasn't opened is downloaded once (public rates, only the date is sent).
+const DAY_RATES_KEY = 'VELA_DAY_RATES';
+const dayRates = (() => { try { const v = JSON.parse(storage.get(DAY_RATES_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+const keepDayRates = (date, rates) => {
+    const own = {};
+    Object.keys(CURRENCIES).forEach((c) => { const v = Number(rates[c] || rates[c.toLowerCase()]); if (v > 0) own[c] = v; });
+    if (!(own.LKR > 0)) return false;
+    dayRates[date] = own;
+    Object.keys(dayRates).sort().slice(0, -90).forEach((d) => { delete dayRates[d]; });
+    storage.set(DAY_RATES_KEY, JSON.stringify(dayRates));
+    return true;
+};
+const rateOn = (cur, date) => {
+    if (cur === 'USD') return 1;
+    if (state.config.rateOverrides[cur] > 0 || !date || date >= todayISO()) return rateFor(cur);
+    const day = dayRates[date];
+    return day && day[cur] > 0 ? day[cur] : rateFor(cur);
+};
+const convertOn = (amount, from, to, date) => (from === to ? amount : (amount / rateOn(from, date)) * rateOn(to, date));
+const dayRatesAsked = new Set();
+const needDayRates = async (date) => {
+    if (!isISODate(date) || date >= todayISO() || date < '2024-03-10' || dayRates[date] || dayRatesAsked.has(date)) return;
+    dayRatesAsked.add(date);
+    for (const url of [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.min.json`, `https://${date}.currency-api.pages.dev/v1/currencies/usd.min.json`]) {
+        try {
+            const res = await fetch(url);
+            const data = res.ok ? await res.json() : null;
+            if (!data || !data.usd || !keepDayRates(date, data.usd)) continue;
+            // Show the corrected estimate where it is on screen (not while an amount is being typed).
+            const typing = document.activeElement && document.activeElement.matches('input');
+            if (isSheetOpen('modal-sms') && !typing) renderSmsSheet();
+            if (isSheetOpen('modal-tx')) updateChargedRow();
+            return;
+        } catch (e) { /* offline: today's rate is used, and it is asked again next time Vela opens */ }
+    }
+};
+// What a foreign amount costs from this account: that day's market rate plus the bank's charge.
+const fxCharge = (amount, cur, acc, date = null) => round2(convertOn(amount, cur, acc.currency, date) * (1 + fxFeeFor(acc) / 100));
 // From a real charge: the bank's charge in % (kept for the next foreign purchase). Ignores impossible values.
-const learnFxFee = (acc, amount, cur, charged) => {
+const learnFxFee = (acc, amount, cur, charged, date = null) => {
     if (!fxApplies(acc)) return null;
-    const mid = convertAmount(amount, cur, acc.currency);
+    const mid = convertOn(amount, cur, acc.currency, date);
     if (!(mid > 0) || !(charged > 0)) return null;
     const pct = round2((charged / mid - 1) * 100);
     if (pct < -3 || pct > 15) return null;
@@ -1760,9 +1807,13 @@ const fetchLiveExchangeRate = async ({ manual = false } = {}) => {
         const data = await res.json();
         const rates = (data && data.rates) || {};
         if (!(Number(rates.LKR) > 0)) throw new Error('Rates missing from response');
+        // The last rates Vela had stay as the rates of their own day before the new ones replace them.
+        const was = state.config.ratesUpdatedAt ? toISODate(new Date(state.config.ratesUpdatedAt)) : null;
+        if (was && was < todayISO() && !dayRates[was]) keepDayRates(was, state.config.rates);
         Object.keys(CURRENCIES).forEach((c) => { const v = Number(rates[c]); if (v > 0) state.config.rates[c] = v; });
         if (manual) state.config.rateOverrides = {};
         state.config.ratesUpdatedAt = Date.now();
+        keepDayRates(todayISO(), rates);
         saveState();
         if (migrateBudgets()) flushSync();
         setRateStatus('live');
@@ -2665,10 +2716,10 @@ const settleFx = (t) => {
     if (!t || t.type !== 'expense' || t.fx || !(t.amount > 0)) return false;
     const acc = state.accounts.find((a) => a.id === t.accountId);
     if (!acc || !fxApplies(acc) || normCur(t.currency) === normCur(acc.currency)) return false;
-    const rate = convertAmount(1, t.currency, acc.currency);
+    const rate = convertOn(1, t.currency, acc.currency, t.date);
     if (!(rate > 0)) return false;
     t.fx = { amount: t.amount, currency: t.currency, rate, fee: fxFeeFor(acc), estimated: true };
-    t.amount = fxCharge(t.amount, t.currency, acc);
+    t.amount = fxCharge(t.amount, t.currency, acc, t.date);
     t.currency = acc.currency;
     return true;
 };
@@ -3577,6 +3628,10 @@ const markBillPaid = (id, times = 1) => {
     const bill = state.recurring.find((b) => b.id === id);
     if (!bill) return;
     times = Math.max(1, Math.min(24, Math.round(times) || 1));
+    // Its entry is already waiting: that one is confirmed, not a second one added.
+    const waits = waitingForBill(bill);
+    if (waits && times === 1) { confirmTx(waits.id); return; }
+    if (waits) { state.transactions = state.transactions.filter((t) => t.id !== waits.id); queueSync('transaction', waits.id, 'delete', false); cancelPaymentReminders(`tx:${waits.id}`); }
     // Recorded on the day it was really paid; the due date is kept on the entry.
     const tx = logBill(bill, todayISO(), times);
     if (bill.type === 'income' && secList().length && allocatesIncome(tx)) setTimeout(() => openDivide(tx.id), 600);
@@ -4531,7 +4586,7 @@ const BRANDS = [
     ['sonyliv', 'sony ?liv', 'SonyLIV', 'Entertainment', '#080808', '#ffffff', 'S'],
     ['anghami', 'anghami', 'Anghami', 'Entertainment', '#080808', '#ffffff', 'A'],
     ['patreon', 'patreon', 'Patreon', 'Entertainment', '#080808', '#ffffff', 'P'],
-    ['epicgames', 'epic games|fortnite', 'Epic Games', 'Entertainment', '#383838', '#ffffff', 'EG'],
+    ['epicgames', 'epic ?games|epic\\.com|fortnite', 'Epic Games', 'Entertainment', '#383838', '#ffffff', 'EG'],
     ['ea', 'electronic arts|ea (?:app|play|sports)|ea\\.com|^ea$', 'EA', 'Entertainment', '#5B5B66', '#ffffff', 'E'],
     ['riot', 'riot games|valorant|league of legends', 'Riot Games', 'Entertainment', '#080808', '#ffffff', 'RG'],
     ['minecraft', 'minecraft', 'Minecraft', 'Entertainment', '#58A838', '#ffffff', 'M'],
@@ -4993,6 +5048,13 @@ const smsLearn = (i, ok) => {
 /* Reads one SMS. Returns null (with the reason in smsLastReason) when it isn't a transaction, or
    { type: 'expense' | 'income' | 'atm' | 'reversal' | 'cardpay', kind, amount, currency, bank, desc, merchant, date, time,
      ref, last4, confidence: 'high' | 'medium', checks: [...], dedupe, masked, fx? } */
+const bankOfNumber = (last4) => {
+    if (!last4) return null;
+    const names = new Set(Object.keys(smsPrefs().links || {}).filter((k) => k.endsWith(`|${last4}`)).map((k) => k.slice(0, k.lastIndexOf('|'))));
+    state.transactions.forEach((t) => { if (t.bank && t.bank.last4 === last4 && t.bank.bank) names.add(t.bank.bank); });
+    const known = [...names].map((n) => SMS_BANKS.find((b) => b.name === n)).filter(Boolean);
+    return known.length === 1 ? known[0] : null;
+};
 let smsLastReason = '';
 let smsLastCancel = null;
 const parseBankSms = (msg) => {
@@ -5020,8 +5082,10 @@ const parseBankSms = (msg) => {
     const phoneSender = !shared && !notif && !senderLetters && /\d{4,}/.test(address);
     // A bank named only in the text counts for shared or pasted messages and for plain phone numbers (flagged below).
     // A named sender that isn't a bank doesn't become one by mentioning a bank.
-    const bank = (notif && msg.bank ? SMS_BANKS.find((b) => b.name === msg.bank) || worldBankFor(msg.bank) : null)
+    let bank = (notif && msg.bank ? SMS_BANKS.find((b) => b.name === msg.bank) || worldBankFor(msg.bank) : null)
         || (senderLetters ? SMS_BANKS.find((b) => b.sender.test(senderLetters)) : SMS_BANKS.find((b) => b.body.test(body))) || null;
+    // A pasted message that names no bank, but its card or account number is one you already use with one bank: that bank.
+    if (!bank && shared) bank = bankOfNumber(smsLast4(body));
     let otherSender = '';
     if (!bank && !shared) {
         // A plain phone number that names no bank: only when the text is clearly about an account being debited or
@@ -5353,7 +5417,7 @@ const fxPairFits = (usd, lkr, acc) => {
     const days = daysBetween(parseDate(usd.date), parseDate(lkr.date));
     if (days < -1 || days > 10) return false;
     if (usd.merchant && lkr.merchant && !merchantsAgree(usd.merchant, lkr.merchant)) return false;
-    const est = fxCharge(usd.amount, usd.currency, acc);
+    const est = fxCharge(usd.amount, usd.currency, acc, usd.date);
     // Both name the same shop: the day's rate can differ a little. No shop named on one side: only very close.
     const named = !!(usd.merchant && lkr.merchant);
     return named ? Math.abs(lkr.amount - est) <= est * 0.06 : (days <= 3 && Math.abs(lkr.amount - est) <= est * 0.015);
@@ -5367,7 +5431,7 @@ const settleRecordedFx = (i) => {
             i, state.accounts.find((a) => a.id === x.accountId)));
     if (!t) return null;
     const acc = state.accounts.find((a) => a.id === t.accountId);
-    const fee = learnFxFee(acc, t.fx.amount, t.fx.currency, i.amount);
+    const fee = learnFxFee(acc, t.fx.amount, t.fx.currency, i.amount, t.date);
     t.amount = round2(i.amount);
     t.fx = { ...t.fx, fee: fee === null ? t.fx.fee : fee, estimated: false };
     t.bank.sources = [...new Set((t.bank.sources || ['sms']).concat(i.sources))];
@@ -5454,7 +5518,7 @@ const smsMatchFor = (i) => {
     const payAcc = state.accounts.find((a) => a.id === smsAccountMatch(i).id) || state.accounts.find((a) => fxApplies(a) && accountBankName(a) === i.bank);
     const moneyFits = (p) => {
         if (i.currency === p.currency || !payAcc || !fxApplies(payAcc) || p.currency !== payAcc.currency) return sameMoney(p.amount, p.currency, i.amount, i.currency, 0.01);
-        const est = fxCharge(i.amount, i.currency, payAcc);
+        const est = fxCharge(i.amount, i.currency, payAcc, i.date);
         return Math.abs(est - p.amount) <= p.amount * (sameShop(p) ? 0.06 : 0.015);
     };
     const pay = paymentItems({ horizonDays: 7 }).find((p) => p.type === i.type && moneyFits(p) && Math.abs(daysBetween(parseDate(p.due), parseDate(i.date))) <= 7);
@@ -5503,9 +5567,10 @@ const smsCardHtml = (i) => {
                 || state.accounts.find((a) => fxApplies(a) && accountBankName(a) === i.bank)
                 || state.accounts.find((a) => a.id === state.config.lastAccount && fxApplies(a)) || state.accounts.find(fxApplies);
             if (i.fx || i.type !== 'expense' || !acc || !fxApplies(acc) || i.currency === acc.currency) return [];
-            const est = fxCharge(i.amount, i.currency, acc);
+            needDayRates(i.date);
+            const est = fxCharge(i.amount, i.currency, acc, i.date);
             const typed = smsCharged[i.id];
-            return [['Taken from your account', `<label class="sms-charged"><span class="sms-charged-cur">${escapeHtml(symbolFor(acc.currency).trim())}</span><input type="text" class="input" inputmode="decimal" autocomplete="off" data-sms-charged="${escapeHtml(i.id)}" value="${escapeHtml(String(typed > 0 ? typed : est))}" aria-label="Amount taken from your account"></label><span class="faint sms-charged-note">${typed > 0 ? (i.sources.length > 1 ? `Exact: what ${escapeHtml(i.bank)} took` : 'What your bank took') : `Estimate: market rate + ${fxFeeFor(acc)}% ${fxFeeLearned(acc) ? 'your bank\'s charge' : bankFxFee(acc) !== undefined ? `${escapeHtml(accountBankName(acc))}'s published charge` : 'typical bank charge'}. When ${escapeHtml(i.bank)} sends the rupee amount, Vela uses it. Or type it from your bank app once and Vela learns the charge.`}</span>`]];
+            return [['Taken from your account', `<label class="sms-charged"><span class="sms-charged-cur">${escapeHtml(symbolFor(acc.currency).trim())}</span><input type="text" class="input" inputmode="decimal" autocomplete="off" data-sms-charged="${escapeHtml(i.id)}" value="${escapeHtml(String(typed > 0 ? typed : est))}" aria-label="Amount taken from your account"></label><span class="faint sms-charged-note">${typed > 0 ? (i.sources.length > 1 ? `Exact: what ${escapeHtml(i.bank)} took` : 'What your bank took') : `Estimate: market rate ${i.date < todayISO() && dayRates[i.date] ? `on ${shortDate(i.date)}` : 'today'} (${escapeHtml(formatCurrency(convertOn(1, i.currency, acc.currency, i.date), acc.currency))}) + ${fxFeeFor(acc)}% ${fxFeeKnown(acc) ? 'your bank\'s charge' : bankFxFee(acc) !== undefined ? `${escapeHtml(accountBankName(acc))}'s published charge` : 'typical bank charge'}. When ${escapeHtml(i.bank)} sends the rupee amount, Vela uses it. Or type it from your bank app once and Vela learns the charge.`}</span>`]];
         })(),
         ...(i.feeKind ? (() => {
             const acc = state.accounts.find((a) => a.id === smsAccountMatch(i).id) || state.accounts.find((a) => a.id === state.config.lastAccount);
@@ -5675,13 +5740,13 @@ const pickSmsAccount = (accId) => {
 const smsCharged = {};
 const smsForeignCharge = (i, acc) => {
     const typed = smsCharged[i.id];
-    const est = fxCharge(i.amount, i.currency, acc);
+    const est = fxCharge(i.amount, i.currency, acc, i.date);
     if (typed > 0 && Math.abs(typed - est) > 0.009) {
-        const fee = learnFxFee(acc, i.amount, i.currency, typed);
+        const fee = learnFxFee(acc, i.amount, i.currency, typed, i.date);
         if (fee !== null) setTimeout(() => showToast(`Exact amount saved. Vela learned ${acc.name} takes about ${fee}% on foreign payments.`, 'success'), 700);
-        return { amount: round2(typed), fx: { amount: i.amount, currency: i.currency, rate: convertAmount(1, i.currency, acc.currency), fee: fee === null ? fxFeeFor(acc) : fee, estimated: false } };
+        return { amount: round2(typed), fx: { amount: i.amount, currency: i.currency, rate: convertOn(1, i.currency, acc.currency, i.date), fee: fee === null ? fxFeeFor(acc) : fee, estimated: false } };
     }
-    return { amount: est, fx: { amount: i.amount, currency: i.currency, rate: convertAmount(1, i.currency, acc.currency), fee: fxFeeFor(acc), estimated: !(typed > 0) } };
+    return { amount: est, fx: { amount: i.amount, currency: i.currency, rate: convertOn(1, i.currency, acc.currency, i.date), fee: fxFeeFor(acc), estimated: !(typed > 0) } };
 };
 const smsApply = (i, accountId) => {
     if (i.type === 'cardpay' || i.type === 'reversal') return null; // never an entry of their own
@@ -5732,7 +5797,7 @@ const smsApply = (i, accountId) => {
     if (i.type === 'expense' && acc && fxApplies(acc)) {
         if (i.fx && i.currency === acc.currency) {
             // The bank wrote both amounts: exact, and it teaches Vela this bank's charge.
-            fx = { amount: i.fx.amount, currency: i.fx.currency, fee: learnFxFee(acc, i.fx.amount, i.fx.currency, i.amount), estimated: false };
+            fx = { amount: i.fx.amount, currency: i.fx.currency, fee: learnFxFee(acc, i.fx.amount, i.fx.currency, i.amount, i.date), estimated: false };
         } else if (i.currency !== acc.currency) {
             const c = smsForeignCharge(i, acc);
             fx = c.fx;
@@ -5804,6 +5869,8 @@ const settleExpectedWith = (rec, refKeys = [], billId = null) => {
     if (!m) return null;
     if (m.kind === 'bill') {
         const b = m.bill;
+        const waits = waitingForBill(b);
+        if (waits && waits.id !== rec.id) { state.transactions = state.transactions.filter((t) => t.id !== waits.id); queueSync('transaction', waits.id, 'delete', false); cancelPaymentReminders(`tx:${waits.id}`); }
         rec.recurringId = b.id;
         rec.dueDate = b.nextDate;
         rec.paidAt = new Date().toISOString();
@@ -6617,18 +6684,75 @@ const disconnectBank = () => showConfirm({
 
 /* ---- Payments: entries waiting to be paid, and fixed expenses you pay yourself ---- */
 // view: only the account being shown (the screens); without it every account (reminders, matching bank SMS).
-const paymentItems = ({ horizonDays = 7, view = false } = {}) => {
+// A fixed payment and the waiting entry made from it are one expected payment; so are waiting fixed entries that are
+// the same in every detail (name, amount, account, day). It is shown once; extra copies can be removed with one tap.
+const sameExpected = (t, x) => t.type === x.type && normCur(t.currency) === normCur(x.currency) && Math.abs(t.amount - x.amount) < 0.005
+    && String(t.desc || '').trim().toLowerCase() === String(x.desc || x.name || '').trim().toLowerCase()
+    && (t.accountId || null) === (x.accountId || (state.accounts[0] && state.accounts[0].id) || null);
+const isWaitingPay = (t) => !!t.pending && t.type !== 'transfer';
+const waitingForBill = (b) => {
+    if (b.autoLog || b.parts) return null;
+    const day = state.transactions.filter((t) => isWaitingPay(t) && t.date === b.nextDate);
+    return day.find((t) => t.recurringId === b.id) || (b.carry ? null : day.find((t) => t.fixed && !t.recurringId && sameExpected(t, b))) || null;
+};
+const billOfWaiting = (t) => state.recurring.find((b) => { const w = waitingForBill(b); return !!w && w.id === t.id; }) || null;
+// The expected day is settled (received, paid or moved): its fixed payment goes on to the next time.
+const advanceBillOf = (t) => {
+    const b = billOfWaiting(t);
+    if (!b) return;
+    t.recurringId = b.id;
+    b.nextDate = advanceDate(b.nextDate, b.frequency, b.anchorDay);
+    delete b.carry; delete b.carryFrom;
+    cancelPaymentReminders(`bill:${b.id}`);
+    queueSync('recurring', b.id, 'upsert', false);
+};
+const extraCopies = (id) => {
+    const t = state.transactions.find((x) => x.id === id);
+    if (!t || !isWaitingPay(t) || !(t.fixed || t.recurringId)) return [];
+    const same = state.transactions.filter((x) => isWaitingPay(x) && (x.fixed || x.recurringId) && x.date === t.date && !x.receipt && sameExpected(x, t)
+        && !(x.recurringId && t.recurringId && x.recurringId !== t.recurringId));
+    return same.filter((x) => x.id !== t.id);
+};
+const removeCopies = (id) => {
+    const t = state.transactions.find((x) => x.id === id);
+    const extra = extraCopies(id);
+    if (!t || !extra.length) return;
+    showConfirm({
+        title: `Keep one ${t.desc}?`,
+        message: `${t.desc} (${formatCurrency(t.amount, t.currency)}, ${shortDate(t.date)}) is saved ${extra.length + 1} times. One stays; ${extra.length === 1 ? 'the other copy is' : `the other ${extra.length} copies are`} deleted. If they are different payments, tap Cancel.`,
+        onConfirm: () => {
+            const gone = new Set(extra.map((x) => x.id));
+            state.transactions = state.transactions.filter((x) => !gone.has(x.id));
+            if (!commitState('Removing the copy')) return;
+            gone.forEach((x) => { cancelPaymentReminders(`tx:${x}`); queueSync('transaction', x, 'delete'); });
+            showToast(`One ${t.desc} kept`, 'success');
+            scheduleReminders();
+            renderActive();
+            if (isSheetOpen('modal-payments')) refreshPaymentsPopup();
+        }
+    });
+};
+const paymentItems = ({ horizonDays = 7, view = false, all = false } = {}) => {
     const horizon = toISODate(addDays(new Date(), horizonDays));
     const items = [];
-    (view ? viewTx() : state.transactions).filter((t) => t.pending && t.type !== 'transfer').forEach((t) => items.push({
-        key: `tx:${t.id}`, kind: 'tx', id: t.id, name: t.desc, type: t.type, amount: t.amount, currency: t.currency, category: t.category, due: t.date, status: payStatus(t.date)
+    const copies = new Map();
+    const hidden = new Set();
+    const waiting = (view ? viewTx() : state.transactions).filter(isWaitingPay);
+    if (!all) waiting.slice().sort((a, b) => !!b.recurringId - !!a.recurringId).forEach((t) => {
+        if (hidden.has(t.id)) return;
+        const extra = extraCopies(t.id).filter((x) => !copies.has(x.id) && !hidden.has(x.id));
+        copies.set(t.id, extra.length);
+        extra.forEach((x) => hidden.add(x.id));
+    });
+    waiting.filter((t) => !hidden.has(t.id)).forEach((t) => items.push({
+        copies: copies.get(t.id) || 0, key: `tx:${t.id}`, kind: 'tx', id: t.id, name: t.desc, type: t.type, amount: t.amount, currency: t.currency, category: t.category, due: t.date, status: payStatus(t.date)
     }));
-    (view ? viewBills() : state.recurring).filter((b) => !b.autoLog).forEach((b) => items.push({
+    (view ? viewBills() : state.recurring).filter((b) => !b.autoLog && (all || !waitingForBill(b))).forEach((b) => items.push({
         key: `bill:${b.id}`, kind: 'bill', id: b.id, name: b.parts ? `${b.name} (${b.parts.done + 1}/${b.parts.count})` : b.name, type: b.type, amount: billDue(b), carry: b.carry || 0, carryFrom: b.carryFrom || null, currency: b.currency, category: b.category, due: b.nextDate, status: payStatus(b.nextDate)
     }));
     return items.filter((i) => i.status !== 'upcoming' || i.due <= horizon).sort((a, b) => (a.due > b.due ? 1 : a.due < b.due ? -1 : 0));
 };
-const paymentByKey = (key) => paymentItems({ horizonDays: 36500 }).find((i) => i.key === key);
+const paymentByKey = (key) => paymentItems({ horizonDays: 36500, all: true }).find((i) => i.key === key);
 const reminderIdsFor = (key) => [hashToInt(`soon:${key}`), hashToInt(`due:${key}`), hashToInt(`late:${key}`)];
 // Once a payment is paid, its reminders go away (and only then).
 const cancelPaymentReminders = (key) => {
@@ -6706,6 +6830,7 @@ const payLater = (how) => {
     } else {
         const t = state.transactions.find((x) => x.id === i.id);
         if (!t) return;
+        advanceBillOf(t);
         t.date = toISODate(addMonthsSafe(parseDate(t.date), 1));
         if (!commitState('That')) return;
         queueSync('transaction', t.id, 'upsert');
@@ -6727,7 +6852,7 @@ const paymentRowHtml = (i) => {
     const when = i.status === 'overdue' ? `${income ? 'Expected' : 'Was due'} ${shortDate(i.due)}` : i.status === 'due' ? (income ? 'Expected today' : 'Due today') : `${income ? 'Expected' : 'Due'} ${shortDate(i.due)}`;
     return `<li class="pay-row" data-status="${i.status}">
         ${entryBadge(i.name, i.category, i.type)}
-        <div class="pay-main"><span class="pay-name">${escapeHtml(i.name)}</span><span class="pay-meta"><span class="pay-pill" data-status="${i.status}">${payStatusLabel(i.status, i.type)}</span>${escapeHtml(when)}</span>${i.carry ? `<span class="pay-carry">Includes ${escapeHtml(formatDisplay(i.carry, i.currency))} from ${escapeHtml(i.carryFrom ? shortDate(i.carryFrom) : 'last time')}</span>` : ''}</div>
+        <div class="pay-main"><span class="pay-name">${escapeHtml(i.name)}</span><span class="pay-meta"><span class="pay-pill" data-status="${i.status}">${payStatusLabel(i.status, i.type)}</span>${escapeHtml(when)}</span>${i.carry ? `<span class="pay-carry">Includes ${escapeHtml(formatDisplay(i.carry, i.currency))} from ${escapeHtml(i.carryFrom ? shortDate(i.carryFrom) : 'last time')}</span>` : ''}${i.copies ? `<button type="button" class="link-btn pay-copies" data-pay-copies="${escapeHtml(i.id)}">Saved ${i.copies + 1} times. Keep one</button>` : ''}</div>
         <div class="pay-end"><span class="amount ${income ? 'text-income' : ''}">${escapeHtml(formatDisplay(i.amount, i.currency))}</span>${origNote(i.amount, i.currency)}
         <button type="button" class="btn btn-xs ${income ? 'btn-income' : 'btn-primary'}" data-pay="${escapeHtml(i.key)}">${income ? 'Mark received' : 'Mark as paid'}</button>
         <button type="button" class="link-btn pay-later-btn" data-pay-later="${escapeHtml(i.key)}">Not this time</button></div>
@@ -6775,6 +6900,7 @@ const pendingNotifId = (id) => hashToInt(`p-${id}`);
 const confirmTx = (id) => {
     const t = state.transactions.find((x) => x.id === id);
     if (!t || !t.pending) return;
+    advanceBillOf(t);
     t.pending = false;
     // Paid on the day it was really paid; the original due date is kept for the record.
     t.dueDate = t.dueDate || t.date;
@@ -8209,14 +8335,16 @@ const updateChargedRow = () => {
     $('tx-charged-field').hidden = !show;
     if (!show) return;
     $('tx-charged-label').textContent = `Taken from ${acc.name} (${acc.currency})`;
-    const est = amount > 0 ? fxCharge(amount, cur, acc) : 0;
+    const day = $('tx-date').value || todayISO();
+    needDayRates(day);
+    const est = amount > 0 ? fxCharge(amount, cur, acc, day) : 0;
     if (!txChargedTouched) $('tx-charged').value = est ? est : '';
     const typed = toNumber($('tx-charged').value, NaN);
-    const rate = amount > 0 ? convertAmount(1, cur, acc.currency) : 0;
+    const rate = amount > 0 ? convertOn(1, cur, acc.currency, day) : 0;
     const fee = fxFeeFor(acc);
     $('tx-charged-hint').textContent = !(amount > 0) ? 'Enter the amount first.'
         : txChargedTouched && typed > 0 ? `That is ${formatCurrency(typed / amount, acc.currency)} per ${cur}. Vela learns ${acc.name}'s charge from it for next time.`
-            : `${formatCurrency(amount, cur)} × ${formatCurrency(rate, acc.currency)} + ${fee}% ${fxFeeLearned(acc) ? `${acc.name}'s charge` : bankFxFee(acc) !== undefined ? `${accountBankName(acc)}'s published charge (estimate)` : 'typical bank charge (estimate)'}. Change it to what your bank took.`;
+            : `${formatCurrency(amount, cur)} × ${formatCurrency(rate, acc.currency)} + ${fee}% ${fxFeeKnown(acc) ? `${acc.name}'s charge` : bankFxFee(acc) !== undefined ? `${accountBankName(acc)}'s published charge (estimate)` : 'typical bank charge (estimate)'}. Change it to what your bank took.`;
 };
 // An entry dated before its account's balance was typed in: "Already in my balance" (on by default), so it's
 // recorded in history and spending without changing the balance again.
@@ -8539,11 +8667,11 @@ const submitTx = async () => {
         const acc = state.accounts.find((a) => a.id === accountId);
         const charged = toNumber($('tx-charged').value, NaN);
         if (!(charged > 0)) return fieldError($('tx-charged'), `Enter what ${acc.name} was charged, or leave Vela's estimate.`);
-        const estimate = fxCharge(amount, currency, acc);
+        const estimate = fxCharge(amount, currency, acc, date);
         const real = txChargedTouched && Math.abs(charged - estimate) > 0.009;
-        const fee = real ? learnFxFee(acc, amount, currency, charged) : fxFeeFor(acc);
+        const fee = real ? learnFxFee(acc, amount, currency, charged, date) : fxFeeFor(acc);
         if (real && fee !== null) setTimeout(() => showToast(`Exact amount saved. Vela learned ${acc.name} takes about ${fee}% on foreign payments, so the next ones will be much closer.`, 'success'), 600);
-        fx = { amount, currency, rate: convertAmount(1, currency, acc.currency), fee: fee === null ? fxFeeFor(acc) : fee, estimated: !real && !(prevFx(id) && !prevFx(id).estimated && Math.abs(charged - (state.transactions.find((x) => x.id === id) || {}).amount) < 0.01) };
+        fx = { amount, currency, rate: convertOn(1, currency, acc.currency, date), fee: fee === null ? fxFeeFor(acc) : fee, estimated: !real && !(prevFx(id) && !prevFx(id).estimated && Math.abs(charged - (state.transactions.find((x) => x.id === id) || {}).amount) < 0.01) };
         saveAmount = round2(charged);
         saveCurrency = acc.currency;
     }
@@ -15092,6 +15220,7 @@ const initEvents = () => {
         if (d.editBill) { openEditBill(d.editBill); return; }
         if (d.billPaid) { askMarkPaid(`bill:${d.billPaid}`); return; }
         if (d.pay) { askMarkPaid(d.pay); return; }
+        if (d.payCopies) { removeCopies(d.payCopies); return; }
         if (d.payLater) { openPayLater(d.payLater); return; }
         if (d.action === 'pay-later-carry') { payLater('carry'); return; }
         if (d.action === 'pay-later-skip') { payLater('skip'); return; }
@@ -15614,6 +15743,7 @@ const initEvents = () => {
     document.addEventListener('change', (e) => { if (e.target && e.target.name === 'tx-category') { txFundsOn = null; try { updateInBudgetRow(); } catch (err) { console.warn('Vela form row:', err && err.message); } updateFundsRow(); } });
     $('tx-funds').addEventListener('click', () => { txFundsOn = !isOn($('tx-funds')); updateFundsRow(); });
     $('tx-date').addEventListener('change', updateBeforeRow);
+    $('tx-date').addEventListener('change', updateChargedRow); // the rate of that day
     $('tx-time').addEventListener('change', updateBeforeRow);
     $('tx-account').addEventListener('change', () => { updateBeforeRow(); txChargedTouched = false; updateChargedRow(); renderTxSections(); updateFundsRow(); });
     $('tx-date').addEventListener('change', () => { if (!$('tx-id').value && txType === 'expense') { txTripId = tripIdFor($('tx-date').value); updateTripRow(); } });

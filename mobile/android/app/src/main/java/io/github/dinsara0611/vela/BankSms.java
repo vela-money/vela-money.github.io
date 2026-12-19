@@ -304,7 +304,7 @@ final class BankSms {
         }
         // Rupees from a bank in India, Pakistan or Nepal are that country's rupees, not Sri Lankan ones.
         String cur = amt.cur;
-        if ("LKR".equals(cur) && bank != null) {
+        if ("LKR".equals(cur) && bank != null && !body.substring(amt.at, amt.end).toUpperCase(Locale.ROOT).matches("(?s).*(LKR|SLR).*")) { // only a plain "Rs": "LKR" says which
             if (bank.matches("HDFC|HDFC Bank|ICICI Bank|State Bank of India|Axis Bank|Kotak Mahindra Bank|Punjab National Bank|Bank of Baroda|YES Bank|IndusInd Bank|Canara Bank|IDFC FIRST Bank|PhonePe|Paytm|Google Pay")) cur = "INR";
             else if (bank.matches("HBL|UBL|Meezan Bank|Easypaisa|JazzCash")) cur = "PKR";
             else if (bank.matches("eSewa|Khalti")) cur = "NPR";

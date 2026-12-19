@@ -41,6 +41,7 @@ export async function run() {
     const confirmOk = async () => { await wait(80); $('btn-confirm-ok').click(); await wait(250); };
     const fmt = (v, c = 'LKR') => g('formatCurrency')(v, c);
     const today = g('todayISO')();
+    g('dayRatesAsked').has = () => true; // no real rates of earlier days during the tests: the expected amounts are fixed
     const addDays = g('addDays');
     const iso = g('toISODate');
     const close = async (id) => { g('closeSheet')(id); await wait(350); };
@@ -3517,6 +3518,51 @@ export async function run() {
         const seen = list().map((i) => `${i.desc} ${i.sources.join('+')} ${i.confidence}`).join(' | ');
         g('smsHandled')(list().map((i) => i.id));
         return (one && two) || `one entry ${one}, two payments two entries ${two}: ${seen}`;
+    });
+    await T('Expected payments: a fixed income and its waiting entry are one row; an exact extra copy is offered for removal; receiving it moves the fixed income on', async () => {
+        const keepT = s().transactions.slice(); const keepR = s().recurring.slice();
+        const acc = s().accounts[0]; const day = g('toISODate')(g('addDays')(new Date(), -3));
+        const base = { type: 'income', amount: 1000, currency: acc.currency, category: 'OtherIncome', accountId: acc.id, note: '', createdAt: Date.now(), receipt: null };
+        s().recurring.push({ id: 'akka-bill', type: 'income', name: 'Akka Test', amount: 1000, currency: acc.currency, category: 'OtherIncome', frequency: 'monthly', nextDate: day, anchorDay: Number(day.slice(8)), autoLog: false, accountId: acc.id, createdAt: Date.now() });
+        s().transactions.push({ ...base, id: 'akka-1', desc: 'Akka Test', date: day, time: '17:31', fixed: true, pending: true, recurringId: 'akka-bill' }, { ...base, id: 'akka-2', desc: 'Akka Test', date: day, fixed: true, pending: true, recurringId: null },
+            { ...base, id: 'akka-3', desc: 'Akka Test', amount: 700, date: day, fixed: true, pending: true, recurringId: null });
+        const rows = () => g('paymentItems')().filter((i) => i.name === 'Akka Test');
+        const first = rows();
+        const one = first.length === 2 && first[0].key === 'tx:akka-1' && first[0].copies === 1 && first.some((i) => i.amount === 700);
+        g('removeCopies')('akka-1'); await wait(80);
+        const ok = document.getElementById('btn-confirm-ok') || [...document.querySelectorAll('#modal-confirm button')].pop();
+        ok.click(); await wait(400);
+        const cleaned = !s().transactions.some((t) => t.id === 'akka-2') && s().transactions.some((t) => t.id === 'akka-1') && s().transactions.some((t) => t.id === 'akka-3');
+        g('markBillPaid')('akka-bill');
+        const got = s().transactions.filter((t) => t.desc === 'Akka Test' && t.amount === 1000);
+        const bill = s().recurring.find((b) => b.id === 'akka-bill');
+        const moved = got.length === 1 && !got[0].pending && bill.nextDate > day && !rows().some((i) => i.amount === 1000 && i.status === 'overdue');
+        s().transactions = keepT; s().recurring = keepR; g('saveState')(); g('renderActive')();
+        return (one && cleaned && moved) || `one row ${one} (${first.map((i) => `${i.key}/${i.copies}`)}), copy removed ${cleaned}, received once and moved on ${moved} (${got.length}, next ${bill.nextDate})`;
+    });
+    await T('A dollar payment from an earlier day uses that day\'s rate, not today\'s; a pasted message finds its bank by a card number already used', () => {
+        const acc = { id: 'x', name: 'Commercial Bank', kind: 'bank', currency: 'LKR' };
+        const day = g('toISODate')(g('addDays')(new Date(), -1)); const rates = g('dayRates'); const keep = rates[day]; const own = s().config.rateOverrides;
+        s().config.rateOverrides = {};
+        rates[day] = { LKR: 320 };
+        const then = g('fxCharge')(2.42, 'USD', acc, day);
+        const live = g('fxCharge')(2.42, 'USD', acc);
+        const fee = g('learnFxFee')({ ...acc }, 2.42, 'USD', 805.38, day);
+        if (keep) rates[day] = keep; else delete rates[day];
+        s().config.rateOverrides = own;
+        const p0 = g('smsPrefs')(); const links = p0.links; p0.links = { ...(links || {}), 'Commercial Bank|9174': 'x' }; g('saveSmsPrefs')(p0);
+        const i = g('parseBankSms')({ id: 'num-1', address: 'shared', shared: true, body: 'Purchase at STEAM for USD 2.42 has been authorised on your debit card ending #9174.', date: Date.now() });
+        const p1 = g('smsPrefs')(); p1.links = links || {}; g('saveSmsPrefs')(p1);
+        // The charge learned from an exact payment survives losing the account's own copy of it: the real Rs. 838.34.
+        rates[day] = { LKR: 332.84 };
+        s().config.rateOverrides = {};
+        const keepT = s().transactions.slice();
+        s().transactions.push({ id: 'fee-seen', type: 'expense', desc: 'x', amount: 1, currency: 'LKR', accountId: 'x', date: day, createdAt: 1, fx: { amount: 1, currency: 'USD', fee: 4.08, estimated: false } });
+        const real = g('fxCharge')(2.42, 'USD', acc, day);
+        s().transactions = keepT; s().config.rateOverrides = own;
+        if (keep) rates[day] = keep; else delete rates[day];
+        const want = Math.round(2.42 * 320 * 1.04 * 100) / 100;
+        return (Math.abs(real - 838.34) < 0.011 && then === want && live === Math.round(2.42 * g('rateFor')('LKR') * 1.04 * 100) / 100 && Math.abs(fee - 4) < 0.02 && i && i.bank === 'Commercial Bank') || `real ${real}, that day ${then} (want ${want}), live ${live}, learned ${fee}, bank ${i && i.bank}`;
     });
     await T('ePassbook alert while Vela is closed: recorded at once (balance, entry), the "recorded" notification kept, recorded only once; an unclear one asks instead', async () => {
         const saved = window.Capacitor;

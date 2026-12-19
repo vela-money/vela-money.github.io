@@ -4843,6 +4843,7 @@ body.approve-waiting { overflow: hidden; }
 .fund-home-diff { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
 
 .pay-later-btn { font-size: var(--fs-xs); margin-top: 4px; }
+.pay-copies { font-size: var(--fs-xs); min-height: 44px; text-align: left; }
 .pay-carry { display: block; font-size: var(--fs-xs); color: var(--warning); margin-top: 2px; }
 .bill-actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 

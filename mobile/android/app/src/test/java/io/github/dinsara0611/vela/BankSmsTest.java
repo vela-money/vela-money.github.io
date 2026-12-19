@@ -127,7 +127,7 @@ public class BankSmsTest {
         assertEquals("BOC", BankSms.bankForApp("com.boc.itdiv.smartpassbook"));
         assertEquals("Sampath Bank", BankSms.bankForApp("lk.sampath.vishwa.retail"));
         assertNull(BankSms.bankForApp("com.whatsapp"));
-        assertNull(BankSms.bankForApp("com.paypal.android.p2pmobile"));
+        assertEquals("PayPal", BankSms.bankForApp("com.paypal.android.p2pmobile")); // tracked since 4.96.0
         assertNull(BankSms.bankForApp("io.github.dinsara0611.vela"));
     }
 
