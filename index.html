@@ -42,7 +42,7 @@
     </script>
     <script>
         // The scroll story runs only when motion is allowed; if its library can't load, this stays a normal page.
-        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim');
+        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim'); try { if (sessionStorage.getItem('vela-seen')) document.documentElement.classList.add('seen'); sessionStorage.setItem('vela-seen', '1'); } catch (e) { /* storage blocked */ }
         document.documentElement.classList.add('js');
         try { if (sessionStorage.getItem('vela-arrive') === '1' && document.documentElement.classList.contains('anim')) document.documentElement.classList.add('arriving'); sessionStorage.removeItem('vela-arrive'); } catch (e) { /* storage blocked */ }
     </script>
@@ -230,11 +230,14 @@
         .cardlet::before { content: ''; width: 18px; height: 13px; border-radius: 3px; background: linear-gradient(135deg, #ffe08a, #d9a520); }
         .f1 { left: -6%; top: 16%; --z: 14; } .f2 { right: -14%; top: 30%; --z: 22; } .f3 { left: -16%; top: 62%; --z: 18; }
         .f4 { right: -4%; top: 8%; --z: 8; } .f5 { left: 6%; top: 4%; --z: 6; } .f6 { right: -12%; top: 70%; --z: 12; }
-        .js .rise { opacity: 0; transform: translateY(26px); animation: rise 1s var(--ease) forwards; animation-delay: var(--d, 0s); }
+        .js .rise { opacity: 0; transform: translateY(26px); animation: rise .5s var(--ease) forwards; animation-delay: calc(var(--d, 0s) * .4); }
         @keyframes rise { to { opacity: 1; transform: none; } }
-        .js .pop { opacity: 0; animation: pop 1s var(--ease) forwards; animation-delay: var(--d, 0s); }
+        .js .pop { opacity: 0; animation: pop .5s var(--ease) forwards; animation-delay: calc(var(--d, 0s) * .4); }
         @keyframes pop { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
-        .js .stage-in { opacity: 0; animation: stagein 1.4s var(--ease) .1s forwards; }
+        .js .stage-in { opacity: 0; animation: stagein .7s var(--ease) forwards; }
+        .js.seen .rise, .js.seen .pop, .js.seen .stage-in { opacity: 1; transform: none; translate: none; scale: none; animation: none; } #p-list li.now:not(.out) { animation: none; }
+        @view-transition { navigation: auto; }
+        ::view-transition-group(root) { animation-duration: .16s; }
         @keyframes stagein { from { opacity: 0; translate: 0 80px; } to { opacity: 1; translate: 0 0; } }
 
         /* Scenes: normal sections by default; held on screen while you scroll when the story runs */
@@ -625,6 +628,7 @@
         }
         @media (max-width: 370px) { .btn-app span { display: none; } .btn-app { padding: 0 12px; } }
 </style>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/app/*"}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
     <div class="progress" id="progress" aria-hidden="true"></div>
@@ -1044,7 +1048,11 @@
                 setTimeout(function () { notif.className = 'notif'; }, 2800);
                 setTimeout(next, 3800);
             };
-            setTimeout(next, 1600);
+            if (root.classList.contains('seen')) {
+                still = true; entries.forEach(add); still = false; Array.prototype.forEach.call(list.children, function (li) { li.classList.add('now'); });
+                k = entries.length;
+                next();
+            } else setTimeout(next, 900);
             document.addEventListener('visibilitychange', function () { if (!document.hidden && heroWaiting && !heroAway) { heroWaiting = false; setTimeout(next, 300); } });
         }
 
@@ -1097,33 +1105,6 @@
             var b = e.target.closest && e.target.closest('.btn'); if (!b) return;
             var r = b.getBoundingClientRect(); b.style.setProperty('--rx', (e.clientX - r.left) + 'px'); b.style.setProperty('--ry', (e.clientY - r.top) + 'px');
         });
-        // Leaving: the tapped button shrinks into a round spinner, then grows to fill the screen in violet, and the sail shows
-        var morphLeave = function (a, url, e) {
-            var r = a.getBoundingClientRect();
-            var isBtn = a.classList.contains('btn') || a.classList.contains('opt') || a.classList.contains('way');
-            var bg = getComputedStyle(a).backgroundColor;
-            if (!a.classList.contains('btn-main')) bg = '#6d28d9';
-            var h = isBtn ? Math.min(r.height, 60) : 44;
-            var w0 = isBtn ? r.width : 44;
-            var x0 = isBtn ? r.left : (e.clientX || innerWidth / 2) - 22, y0 = isBtn ? r.top + (r.height - h) / 2 : (e.clientY || innerHeight / 2) - 22;
-            var cx = x0 + w0 / 2, cy = y0 + h / 2;
-            var m = document.createElement('div');
-            m.className = 'morph';
-            m.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + w0 + 'px;height:' + h + 'px;background:' + bg;
-            document.body.appendChild(m);
-            if (isBtn) a.style.visibility = 'hidden';
-            var grow = function () {
-                m.classList.remove('spin');
-                var S = 2 * Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) / h + 1;
-                m.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + S + ')' }], { duration: 750, easing: 'cubic-bezier(.7, 0, .2, 1)', fill: 'forwards' });
-                setTimeout(function () { root.classList.add('leaving'); }, 320);
-                setTimeout(function () { location.href = url.href; }, 1400);
-            };
-            if (!isBtn || !m.animate) { if (m.animate) grow(); else location.href = url.href; return; }
-            m.animate([{ left: x0 + 'px', width: w0 + 'px', borderRadius: '999px' }, { left: (cx - h / 2) + 'px', width: h + 'px', borderRadius: '999px' }], { duration: 340, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' });
-            setTimeout(function () { m.classList.add('spin'); }, 220);
-            setTimeout(grow, 760);
-        };
         document.addEventListener('click', function (e) {
             var a = e.target.closest && e.target.closest('a[href]');
             if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
@@ -1134,15 +1115,13 @@
             e.preventDefault();
             a.classList.add('is-loading');
             document.getElementById('leaveText').textContent = /contact/.test(href) ? 'Opening Contact' : /privacy/.test(href) ? 'Opening the privacy policy' : /^features/.test(href) ? 'Opening features' : /^pricing/.test(href) ? 'Opening pricing' : /^about/.test(href) ? 'Opening About Vela' : /^(terms|refund)/.test(href) ? 'Opening the policy' : 'Opening Vela';
-            try { if (/website\//.test(url.pathname)) sessionStorage.setItem('vela-arrive', '1'); } catch (err) { /* storage blocked */ }
             // On an Android phone with Vela installed, open the app itself; without it, Android opens Vela on the web instead
             var appBase = new URL('app/', location.href).pathname;
             if (/Android/i.test(navigator.userAgent) && (url.pathname === appBase || url.pathname === appBase + 'index.html')) {
                 url = { href: 'intent://open#Intent;scheme=io.github.dinsara0611.vela;package=io.github.dinsara0611.vela;S.browser_fallback_url=' + encodeURIComponent(url.href) + ';end' };
                 toApp = true;
             }
-            if (still) { location.href = url.href; return; }
-            morphLeave(a, url, e);
+            location.href = url.href; // straight away: no waiting for an animation
         });
         // Coming back with the Back button: undo the page change and the spinners
         var toApp = false;

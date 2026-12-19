@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script>if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim');</script>
+<script>if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim'); try { if (sessionStorage.getItem('vela-seen')) document.documentElement.classList.add('seen'); sessionStorage.setItem('vela-seen', '1'); } catch (e) { /* storage blocked */ }</script>
 <style>
     :root { --ink: #17122e; --ink-2: #4a4366; --ink-3: #6f6889; --paper: #f6f2fb; --card: #ffffff; --slip: #e6e1f2; --violet: #6d28d9; --violet-deep: #5b21b6; --sail: #ff2a5f;
         --display: 'Bricolage Grotesque', 'Figtree', system-ui, sans-serif; --serif: 'Instrument Serif', Georgia, serif; --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -93,7 +93,10 @@
     footer nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
     footer nav a { display: inline-block; padding: 10px 0; color: inherit; }
     .anim .rise { opacity: 0; transform: translateY(24px); }
-    .anim .rise.in { opacity: 1; transform: none; transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: var(--d, 0s); }
+    .anim .rise.in { opacity: 1; transform: none; transition: opacity .4s var(--ease), transform .4s var(--ease); }
+    .anim.seen .rise { opacity: 1; transform: none; transition: none; }
+    @view-transition { navigation: auto; }
+    ::view-transition-group(root) { animation-duration: .16s; }
     @media (max-width: 960px) {
         .body { grid-template-columns: 1fr; gap: 16px; }
         .toc { display: none; }
@@ -128,6 +131,7 @@
         }
         @media (max-width: 370px) { .btn-app span { display: none; } .btn-app { padding: 0 12px; } }
 </style>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/app/*"}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
 <header class="nav">

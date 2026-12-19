@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.0.1';
+const APP_VERSION = '5.0.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1855,7 +1855,6 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
             history.replaceState({ vela: 'tab', tab, fromHome: !!st.fromHome }, '');
         }
     }
-    if (tab === 'dashboard' && currentTab !== 'dashboard') deskPlay = true;
     currentTab = tab;
     document.body.dataset.view = tab;
     document.querySelectorAll('.tab[data-tab], .side-link[data-tab]').forEach((el) => {
@@ -7170,10 +7169,12 @@ const renderDashboard = () => {
    ========================================================================= */
 const DESK_MQ = window.matchMedia('(min-width: 960px)');
 const deskOn = () => DESK_MQ.matches;
-let deskPlay = true; // the entrance animation plays when you come to Home, not on every refresh
+// The entrance animations play once per visit: not on a reload, and not again each time you change tabs.
+const seenThisVisit = (() => { try { return !!sessionStorage.getItem('vela-splash'); } catch (e) { return false; } })();
+let deskPlay = !seenThisVisit;
 let deskPlayTimer = 0;
 // Crossing 1100 px (a window made wider or narrower): draw Home for the new size.
-DESK_MQ.addEventListener('change', () => { deskPlay = true; if (currentTab === 'dashboard') renderActive(); });
+DESK_MQ.addEventListener('change', () => { if (currentTab === 'dashboard') renderActive(); });
 // A window made narrower or wider: the big amounts size themselves again.
 let deskFitTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(deskFitTimer); deskFitTimer = setTimeout(() => { ['dk-spent', 'dk-bal'].forEach((id) => { const el = $(id); if (el && !el.classList.contains('is-masked')) shrinkToFit(el); }); }, 160); });
@@ -7436,8 +7437,10 @@ const renderPageHead = () => {
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#pg-pdf')) openPdfSheet(); });
 // Coming to a page on a computer: its pieces rise in one after another (once per visit, not on every refresh).
 let pgPlayTimer = 0;
+const pgPlayed = new Set();
 const playPage = (tab) => {
-    if (!DESK_MQ.matches || tab === 'dashboard') return;
+    if (seenThisVisit || pgPlayed.has(tab) || !DESK_MQ.matches || tab === 'dashboard') return;
+    pgPlayed.add(tab);
     const view = $(`tab-${tab}`);
     if (!view) return;
     document.querySelectorAll('.view.pg-play').forEach((v) => v.classList.remove('pg-play'));

@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
-        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim');
+        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim'); try { if (sessionStorage.getItem('vela-seen')) document.documentElement.classList.add('seen'); sessionStorage.setItem('vela-seen', '1'); } catch (e) { /* storage blocked */ }
         try { if (sessionStorage.getItem('vela-arrive') === '1' && document.documentElement.classList.contains('anim')) document.documentElement.classList.add('arriving'); sessionStorage.removeItem('vela-arrive'); } catch (e) { /* storage blocked */ }
     </script>
     <style>
@@ -182,7 +182,10 @@
 
         /* Entrance: one sequence on load, then each block rises once as it comes into view */
         .anim .rise { opacity: 0; transform: translateY(28px); }
-        .anim .rise.in { opacity: 1; transform: none; transition: opacity .8s var(--ease), transform .8s var(--ease); transition-delay: var(--d, 0s); }
+        .anim .rise.in { opacity: 1; transform: none; transition: opacity .4s var(--ease), transform .4s var(--ease); }
+        .anim.seen .rise { opacity: 1; transform: none; transition: none; }
+        @view-transition { navigation: auto; }
+        ::view-transition-group(root) { animation-duration: .16s; }
 
         /* Page change (same as the main page) */
         .leave { position: fixed; inset: 0; z-index: 100; pointer-events: none; visibility: hidden; overflow: hidden; }
@@ -272,6 +275,7 @@
         }
         @media (max-width: 370px) { .btn-app span { display: none; } .btn-app { padding: 0 12px; } }
 </style>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/app/*"}}]}, "eagerness": "moderate"}]}</script>
 </head>
 <body>
     <div class="leave" id="leave" aria-hidden="true"><i></i><div class="leave-in"><svg viewBox="0 0 24 24"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(255,255,255,0.35)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg><span id="leaveText">Opening Vela</span><b></b></div></div>
@@ -528,32 +532,6 @@
             var r = b.getBoundingClientRect(); b.style.setProperty('--rx', (e.clientX - r.left) + 'px'); b.style.setProperty('--ry', (e.clientY - r.top) + 'px');
         });
         // Leaving: the tapped button shrinks into a round spinner, then grows to fill the screen in violet, and the sail shows
-        var morphLeave = function (a, url, e) {
-            var r = a.getBoundingClientRect();
-            var isBtn = a.classList.contains('btn') || a.classList.contains('opt') || a.classList.contains('way');
-            var bg = getComputedStyle(a).backgroundColor;
-            if (!a.classList.contains('btn-main')) bg = '#6d28d9';
-            var h = isBtn ? Math.min(r.height, 60) : 44;
-            var w0 = isBtn ? r.width : 44;
-            var x0 = isBtn ? r.left : (e.clientX || innerWidth / 2) - 22, y0 = isBtn ? r.top + (r.height - h) / 2 : (e.clientY || innerHeight / 2) - 22;
-            var cx = x0 + w0 / 2, cy = y0 + h / 2;
-            var m = document.createElement('div');
-            m.className = 'morph';
-            m.style.cssText = 'left:' + x0 + 'px;top:' + y0 + 'px;width:' + w0 + 'px;height:' + h + 'px;background:' + bg;
-            document.body.appendChild(m);
-            if (isBtn) a.style.visibility = 'hidden';
-            var grow = function () {
-                m.classList.remove('spin');
-                var S = 2 * Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) / h + 1;
-                m.animate([{ transform: 'scale(1)' }, { transform: 'scale(' + S + ')' }], { duration: 750, easing: 'cubic-bezier(.7, 0, .2, 1)', fill: 'forwards' });
-                setTimeout(function () { root.classList.add('leaving'); }, 320);
-                setTimeout(function () { location.href = url.href; }, 1400);
-            };
-            if (!isBtn || !m.animate) { if (m.animate) grow(); else location.href = url.href; return; }
-            m.animate([{ left: x0 + 'px', width: w0 + 'px', borderRadius: '999px' }, { left: (cx - h / 2) + 'px', width: h + 'px', borderRadius: '999px' }], { duration: 340, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' });
-            setTimeout(function () { m.classList.add('spin'); }, 220);
-            setTimeout(grow, 760);
-        };
         document.addEventListener('click', function (e) {
             var a = e.target.closest && e.target.closest('a[href]');
             if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
@@ -562,15 +540,13 @@
             e.preventDefault();
             a.classList.add('is-loading');
             document.getElementById('leaveText').textContent = /privacy/.test(url.pathname) ? 'Opening the privacy policy' : /website\//.test(url.pathname) ? 'Opening the Vela website' : 'Opening Vela';
-            try { if (/website\//.test(url.pathname)) sessionStorage.setItem('vela-arrive', '1'); } catch (err) { /* storage blocked */ }
             // On an Android phone with Vela installed, open the app itself; without it, Android opens Vela on the web instead
             var appBase = new URL('../', location.href).pathname;
             if (/Android/i.test(navigator.userAgent) && (url.pathname === appBase || url.pathname === appBase + 'index.html')) {
                 url = { href: 'intent://open#Intent;scheme=io.github.dinsara0611.vela;package=io.github.dinsara0611.vela;S.browser_fallback_url=' + encodeURIComponent(url.href) + ';end' };
                 toApp = true;
             }
-            if (still) { location.href = url.href; return; }
-            morphLeave(a, url, e);
+            location.href = url.href; // straight away: no waiting for an animation
         });
         var toApp = false;
         var undoLeave = function () {
