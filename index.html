@@ -34,15 +34,23 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
     <link rel="apple-touch-icon" href="icon-192.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 600 800; font-display: swap; src: url(/fonts/bricolage-grotesque-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Bricolage Grotesque'; font-style: normal; font-weight: 600 800; font-display: swap; src: url(/fonts/bricolage-grotesque.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/figtree-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Figtree'; font-style: normal; font-weight: 400 700; font-display: swap; src: url(/fonts/figtree.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(/fonts/instrument-serif-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url(/fonts/instrument-serif.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+</style>
     <script type="application/ld+json">
     {"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://vela-money.app/#site", "name": "Vela Money", "alternateName": ["Vela", "vela-money", "vela-money.app"], "url": "https://vela-money.app/", "publisher": {"@id": "https://vela-money.app/#org"}}, {"@type": "Organization", "@id": "https://vela-money.app/#org", "name": "Zyton Labs", "brand": {"@type": "Brand", "name": "Vela Money"}, "url": "https://vela-money.app/about", "foundingDate": "2026", "description": "Independent software studio that makes the Vela Money app.", "contactPoint": {"@type": "ContactPoint", "contactType": "customer support", "url": "https://vela-money.app/website/contact"}, "logo": "https://vela-money.app/icon-512.png", "address": {"@type": "PostalAddress", "addressCountry": "LK"}, "sameAs": ["https://www.youtube.com/@velamoney", "https://www.linkedin.com/company/velamoneyapp", "https://www.facebook.com/velamoneyapp", "https://www.instagram.com/velamoneyapp"]}, {"@type": "SoftwareApplication", "@id": "https://vela-money.app/#app", "name": "Vela Money", "disambiguatingDescription": "The Vela Money app at vela-money.app, made by Zyton Labs. Not connected to other apps or companies called Vela.", "applicationCategory": "FinanceApplication", "operatingSystem": "Web, Android", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "description": "Money tracker that turns your payments into a clear monthly picture: budgets, bills, funds and goals in 42 currencies.", "url": "https://vela-money.app/", "alternateName": "Vela", "publisher": {"@id": "https://vela-money.app/#org"}}]}
     </script>
     <script>
         // The scroll story runs only when motion is allowed; if its library can't load, this stays a normal page.
-        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim'); try { if (sessionStorage.getItem('vela-seen')) document.documentElement.classList.add('seen'); sessionStorage.setItem('vela-seen', '1'); } catch (e) { /* storage blocked */ }
+        if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim'); try { if (sessionStorage.getItem('vela-seen')) document.documentElement.classList.add('seen'); sessionStorage.setItem('vela-seen', '1'); } catch (e) { /* storage blocked */ } addEventListener('pagereveal', function (e) { if (e.viewTransition) document.documentElement.classList.add('from-page'); });
         document.documentElement.classList.add('js');
         try { if (sessionStorage.getItem('vela-arrive') === '1' && document.documentElement.classList.contains('anim')) document.documentElement.classList.add('arriving'); sessionStorage.removeItem('vela-arrive'); } catch (e) { /* storage blocked */ }
     </script>
@@ -235,9 +243,18 @@
         .js .pop { opacity: 0; animation: pop .5s var(--ease) forwards; animation-delay: calc(var(--d, 0s) * .4); }
         @keyframes pop { from { opacity: 0; scale: .7; } to { opacity: 1; scale: 1; } }
         .js .stage-in { opacity: 0; animation: stagein .7s var(--ease) forwards; }
-        .js.seen .rise, .js.seen .pop, .js.seen .stage-in { opacity: 1; transform: none; translate: none; scale: none; animation: none; } #p-list li.now:not(.out) { animation: none; }
+        .js.seen .rise, .js.seen .stage-in { opacity: 1; animation: glide .55s var(--ease) both; animation-delay: calc(var(--d, 0s) * .12); }
+        .js.seen .pop { opacity: 1; animation: popSoft .55s var(--ease) both; }
+        @keyframes popSoft { from { scale: .92; } to { scale: 1; } }
+        .js.from-page .rise, .js.from-page .pop, .js.from-page .stage-in { opacity: 1; transform: none; animation: none; } #p-list li.now:not(.out) { animation: none; }
         @view-transition { navigation: auto; }
-        ::view-transition-group(root) { animation-duration: .16s; }
+        .nav { view-transition-name: site-nav; }
+        ::view-transition-old(root) { animation: pageOut .16s ease both; }
+        ::view-transition-new(root) { animation: pageIn .4s cubic-bezier(.22, 1, .36, 1) .07s both; }
+        @keyframes pageOut { to { opacity: 0; } }
+        @keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+        @keyframes glide { from { transform: translateY(18px); } to { transform: none; } }
+        @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
         @keyframes stagein { from { opacity: 0; translate: 0 80px; } to { opacity: 1; translate: 0 0; } }
 
         /* Scenes: normal sections by default; held on screen while you scroll when the story runs */

@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
+    <script>
+        // A reload keeps the old picture on the screen until Vela has drawn its first one (no black moment in between).
+        try { if (sessionStorage.getItem('vela-splash')) { var keep = document.createElement('link'); keep.rel = 'expect'; keep.href = location.href.split('#')[0] + '#vela-drawn'; keep.setAttribute('blocking', 'render'); document.head.appendChild(keep); } } catch (e) { /* storage blocked */ }
+    </script>
     <base href="../">
     <script>
         // Vela moved to vela-money.app. The old address sends you there, except someone using Vela without an account
@@ -89,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.0.2">
+    <link rel="stylesheet" href="style.css?v=5.0.3">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -2591,7 +2595,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.0.2"></script>
+    <script src="app.js?v=5.0.3"></script>
+    <script>if (window.velaStart) window.velaStart();</script>
+    <i id="vela-drawn" hidden></i>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

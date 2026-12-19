@@ -8202,3 +8202,31 @@ body.is-premium .prm-tag { display: none; }
 .game-pick { margin-top: 14px; }
 .game-pick .field-label { display: block; margin-bottom: 6px; }
 .game-list { max-height: 216px; overflow-y: auto; overscroll-behavior: contain; }
+
+/* 5.0.3 — one smooth entrance per screen, then still.
+   is-still: the screen is open; refreshing it draws the same things again without playing them again. */
+html.is-still .view.active, html.is-still .view.active > *, html.is-still .view.active .hero-stack,
+html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
+@media (min-width: 960px) {
+    /* On a computer each card moves once, as one piece (before: the page, its cards and their rows all moved on their own). */
+    .view.active, .view.active > *, .tx-list > li { animation: none; }
+    .view.pg-play > * { animation: dkGlide 0.5s var(--dk-ease) both; animation-delay: 0ms; }
+    .view.pg-play > :nth-child(2) { animation-delay: 30ms; }
+    .view.pg-play > :nth-child(3) { animation-delay: 60ms; }
+    .view.pg-play > :nth-child(4) { animation-delay: 90ms; }
+    .view.pg-play > :nth-child(5) { animation-delay: 120ms; }
+    .view.pg-play > :nth-child(n+6) { animation-delay: 150ms; }
+    .view.pg-play .day-group, .view.pg-play .chip-scroller .chip, .view.pg-play .metric-grid > *, .view.pg-play .settings-group > *,
+    .view.pg-play .prm-feat, .view.pg-play .pg-head .dk-chip, #tab-analytics.pg-play #spend-bubbles-card,
+    #tab-analytics.pg-play #spend-bubbles-card .bubble-tile, #tab-analytics.pg-play .chart-pair > section { animation: none; }
+    .desk.is-play .dk-in-a { animation: dkGlide 0.55s var(--dk-ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+    .desk.is-play .dk-pill { animation: none; }
+    .desk.is-play .dk-title .dk-chip { animation-duration: 0.4s; animation-delay: 0.1s; }
+    .desk.is-play .dk-segs i { animation-duration: 0.35s; animation-delay: calc(120ms + var(--i) * 18ms); }
+    .desk.is-play .dk-bar { animation-duration: 0.6s; animation-delay: calc(120ms + var(--i, 0) * 30ms); }
+    .desk.is-play .dk-bar i { animation-duration: 0.3s; animation-delay: calc(450ms + var(--i, 0) * 30ms); }
+    .desk.is-play .dk-empty { animation-delay: 120ms; }
+}
+/* Visible from the first moment: nothing starts from an empty screen */
+@keyframes dkGlide { from { opacity: 0.4; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .view.pg-play > *, .desk.is-play * { animation: none !important; } }

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.0.2';
+const APP_VERSION = '5.0.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1855,7 +1855,9 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
             history.replaceState({ vela: 'tab', tab, fromHome: !!st.fromHome }, '');
         }
     }
+    if (tab === 'dashboard' && currentTab !== 'dashboard') deskPlay = true;
     currentTab = tab;
+    enterScreen();
     document.body.dataset.view = tab;
     document.querySelectorAll('.tab[data-tab], .side-link[data-tab]').forEach((el) => {
         const active = el.dataset.tab === tab;
@@ -1902,7 +1904,24 @@ const renderViewBar = () => {
     bar.innerHTML = `${accountBadge(a, 'is-acc', 'account-icon')}<span class="view-bar-text"><strong>${escapeHtml(a.name)}</strong><span class="amount ${!hid && bal < 0 ? 'text-expense' : ''}">${escapeHtml(hid ? maskedMoney() : formatDisplay(bal, a.currency))}</span></span>${state.accounts.length > 1 ? `<span class="view-bar-switch">Switch${icon('i-chevron-down', 'ic ic-sm')}</span>` : ''}`;
     view.prepend(bar);
 };
+// Opening a screen plays its entrance once. A refresh (exchange rates, synced data, an edit) draws the same screen
+// again without it: before, every refresh replayed the rows and cards, which looked like the page loading many times.
+let entering = false;
+let enterTimer = 0;
+const enterScreen = () => {
+    const root = document.documentElement;
+    root.classList.remove('is-still');
+    entering = true;
+    setTimeout(() => { entering = false; }, 0);
+    clearTimeout(enterTimer);
+    enterTimer = setTimeout(() => root.classList.add('is-still'), 1100);
+};
 const renderActive = () => {
+    if (!entering) {
+        document.documentElement.classList.add('is-still');
+        document.documentElement.classList.remove('home-play');
+        document.querySelectorAll('.pg-play, .desk.is-play').forEach((el) => el.classList.remove('pg-play', 'is-play'));
+    }
     balanceMemo = new Map();
     viewTxMemo = new Map();
     try { renderActiveNow(); } finally { balanceMemo = null; viewTxMemo = null; }
@@ -7169,9 +7188,8 @@ const renderDashboard = () => {
    ========================================================================= */
 const DESK_MQ = window.matchMedia('(min-width: 960px)');
 const deskOn = () => DESK_MQ.matches;
-// The entrance animations play once per visit: not on a reload, and not again each time you change tabs.
-const seenThisVisit = (() => { try { return !!sessionStorage.getItem('vela-splash'); } catch (e) { return false; } })();
-let deskPlay = !seenThisVisit;
+// The entrance animation plays when you open Vela or come to Home, never when the screen only refreshes.
+let deskPlay = true;
 let deskPlayTimer = 0;
 // Crossing 1100 px (a window made wider or narrower): draw Home for the new size.
 DESK_MQ.addEventListener('change', () => { if (currentTab === 'dashboard') renderActive(); });
@@ -7312,7 +7330,7 @@ const renderDesk = () => {
         ['dk-spent', 'dk-bal'].forEach((id) => { delete $(id).dataset.v; });
         clearTimeout(deskPlayTimer);
         document.documentElement.classList.add('home-play');
-        deskPlayTimer = setTimeout(() => { desk.classList.remove('is-play'); document.documentElement.classList.remove('home-play'); }, 2600);
+        deskPlayTimer = setTimeout(() => { desk.classList.remove('is-play'); document.documentElement.classList.remove('home-play'); }, 1500);
     }
     $('dk-month').textContent = now.toLocaleDateString('en-US', { month: 'long' });
 
@@ -7437,17 +7455,15 @@ const renderPageHead = () => {
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#pg-pdf')) openPdfSheet(); });
 // Coming to a page on a computer: its pieces rise in one after another (once per visit, not on every refresh).
 let pgPlayTimer = 0;
-const pgPlayed = new Set();
 const playPage = (tab) => {
-    if (seenThisVisit || pgPlayed.has(tab) || !DESK_MQ.matches || tab === 'dashboard') return;
-    pgPlayed.add(tab);
+    if (!DESK_MQ.matches || tab === 'dashboard') return;
     const view = $(`tab-${tab}`);
     if (!view) return;
     document.querySelectorAll('.view.pg-play').forEach((v) => v.classList.remove('pg-play'));
     void view.offsetWidth;
     view.classList.add('pg-play');
     clearTimeout(pgPlayTimer);
-    pgPlayTimer = setTimeout(() => view.classList.remove('pg-play'), 1600);
+    pgPlayTimer = setTimeout(() => view.classList.remove('pg-play'), 1100);
 };
 
 /* =========================================================================
@@ -15522,7 +15538,7 @@ const initEvents = () => {
             } else goToActivity(d.gotoActivity);
             return;
         }
-        if (d.planTab) { planTab = d.planTab; renderPlan(); return; }
+        if (d.planTab) { planTab = d.planTab; enterScreen(); renderPlan(); return; }
         if (d.editTx) { openEditTx(d.editTx); if (d.focus && $(d.focus)) setTimeout(() => { $(d.focus).scrollIntoView({ block: 'center' }); $(d.focus).focus(); }, 380); return; }
         if (d.editGoal) { openEditGoal(d.editGoal); return; }
         if (d.depositGoal) { openDeposit(d.depositGoal); if (d.depositAmount) { $('funds-amount').value = d.depositAmount; updateFundsHint(); } return; }
@@ -15687,7 +15703,7 @@ const initEvents = () => {
         if (d.fundsMode) { setFundsMode(d.fundsMode); return; }
         if (d.activityType) { activityType = d.activityType; activityCategory = 'all'; renderActivity(); return; }
         if (d.filterCategory) { activityCategory = d.filterCategory; renderActivity(); return; }
-        if (d.activityView) { activityView = d.activityView; activityDay = null; renderActivity(); return; }
+        if (d.activityView) { activityView = d.activityView; activityDay = null; enterScreen(); renderActivity(); return; }
         if (d.calDay) { activityDay = activityDay === d.calDay ? null : d.calDay; renderActivity(); return; }
         if (d.accountFilter) { activityAccount = d.accountFilter; activityType = 'all'; activityCategory = 'all'; activityView = 'list'; goToActivity('all', true); return; }
         if (d.displayCurrency) { setDisplayCurrency(d.displayCurrency); closeSheet('modal-currency'); return; }
@@ -17602,5 +17618,8 @@ const init = () => {
     }
 };
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-else init();
+// Starts once: straight after this file (the page calls velaStart), or when the page is ready if it doesn't.
+let started = false;
+window.velaStart = () => { if (!started) { started = true; init(); } };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.velaStart);
+else window.velaStart();
