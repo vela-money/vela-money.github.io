@@ -3663,10 +3663,8 @@ html.native textarea {
     animation: none;
     mix-blend-mode: normal;
 }
-/* Phones: the new theme fades in over the old one. Opacity is animated by the graphics chip alone,
-   so it stays smooth on big, sharp screens. */
-:root.theme-fade::view-transition-new(root) { animation: themeFade 220ms ease-out both; }
-@keyframes themeFade { from { opacity: 0; } to { opacity: 1; } }
+/* The new theme runs over the old one like ink (inkSpread in app.js draws the mask). */
+:root.theme-ink::view-transition-new(root) { mask: url(#ink-mask); }
 /* While the palette changes, nothing animates its own colours (see applyTheme). */
 :root.theme-switching *,
 :root.theme-switching *::before,

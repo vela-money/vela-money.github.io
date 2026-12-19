@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.3';
+const APP_VERSION = '5.1.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1732,11 +1732,107 @@ const applyTheme = (theme) => {
     if (typeof applyCustomAccent === 'function') applyCustomAccent();
     updateThemeChrome();
     recolorCharts();
-    const done = () => root.classList.remove('theme-switching');
+    // While the ink runs they stay off until it has finished: bringing them back works out the whole page once more,
+    // which would stop the ink half way on a slower phone.
+    const done = () => { if (!root.classList.contains('theme-ink')) root.classList.remove('theme-switching'); };
     requestAnimationFrame(() => requestAnimationFrame(done));
     setTimeout(done, 400);
     // Saving (and syncing the setting) can wait until the screen has changed.
     setTimeout(saveState, 0);
+};
+
+// Liquid ink: the new theme runs over the old one from the button, with a torn, swirling edge, drops and holes.
+// Every point of the screen gets a moment at which the ink reaches it (distance, bent by noise). Each frame draws the
+// outline of the points reached so far, and a half see-through one for the thin wisps that run ahead of it. Both are
+// paths in an SVG mask over the new picture of the screen, so nothing on the page itself is worked out again.
+const inkSpread = (x0, y0, W, H) => {
+    const seed = Math.random() * 1000;
+    const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
+    const noise = (x, y) => {
+        const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
+        const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+        const top = hash(xi, yi) * (1 - a) + hash(xi + 1, yi) * a;
+        return (top * (1 - b) + (hash(xi, yi + 1) * (1 - a) + hash(xi + 1, yi + 1) * a) * b) * 2 - 1;
+    };
+    const cell = Math.max(6, Math.sqrt((W * H) / 13000));
+    const nx = Math.ceil(W / cell) + 3, ny = Math.ceil(H / cell) + 3; // one row of "never" all around closes every outline
+    const R = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0));
+    const at = new Float32Array(nx * ny), wisp = new Float32Array(nx * ny);
+    const big = Math.min(W, H) * 0.42;
+    let most = 0;
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            if (!i || !j || i === nx - 1 || j === ny - 1) { at[j * nx + i] = wisp[j * nx + i] = 9; continue; }
+            const x = (i - 1) * cell, y = (j - 1) * cell;
+            const near = Math.min(1, Math.hypot(x - x0, y - y0) / (big * 0.9)); // a small round drop first, then wilder
+            // The place is pushed around twice (swirls inside swirls), then measured from the button.
+            const ax = x / big + 1.3 * noise(x / big * 1.7, y / big * 1.7), ay = y / big + 1.3 * noise(x / big * 1.7 + 40, y / big * 1.7 + 40);
+            const dx = noise(ax * 1.6, ay * 1.6) * 0.27 + noise(ax * 5 + 9, ay * 5) * 0.12;
+            const dy = noise(ax * 1.6 + 70, ay * 1.6) * 0.27 + noise(ax * 5, ay * 5 + 30) * 0.12;
+            const d = Math.hypot(x - x0 + dx * big * near, y - y0 + dy * big * near) / R;
+            const far = Math.hypot(x - x0, y - y0), turn = Math.atan2(y - y0, x - x0);
+            const spike = noise(turn * 13 + 5, far / big * 1.4) * 0.028 + noise(turn * 31, far / big * 2.5 + 8) * 0.014; // feathers pointing away from the button
+            const thread = Math.max(0, 1 - Math.abs(noise(ax * 4.2 + 3, ay * 4.2 + 11)) * 7.5); // thin lines, like milk in water
+            const cloud = Math.max(0, noise(ax * 2.1 + 21, ay * 2.1 + 5));
+            const v = Math.max(0, d + near * (spike + 0.035 * noise(ax * 9, ay * 9) - 0.035 * thread * cloud));
+            wisp[j * nx + i] = Math.max(0, v - near * (0.15 * thread * (0.35 + cloud) + 0.03 * Math.max(0, noise(ax * 6 + 2, ay * 6))));
+            at[j * nx + i] = v;
+            if (v > most) most = v;
+        }
+    }
+    // The outline at a moment (marching squares, joined into smooth closed lines).
+    const cut = (a, b, t) => (t - a) / (b - a);
+    const draw = (at, k) => {
+        if (k <= 0) return 'M0 0';
+        const t = k * (most + 0.01);
+        const next = new Map(), px = new Map();
+        // Points sit on grid edges: key = cell corner * 2 + (0 across, 1 down)
+        const point = (i, j, down) => {
+            const key = (j * nx + i) * 2 + down;
+            if (!px.has(key)) {
+                const a = at[j * nx + i], b = down ? at[(j + 1) * nx + i] : at[j * nx + i + 1], f = cut(a, b, t);
+                px.set(key, [(i - 1 + (down ? 0 : f)) * cell, (j - 1 + (down ? f : 0)) * cell]);
+            }
+            return key;
+        };
+        for (let j = 0; j < ny - 1; j++) {
+            for (let i = 0; i < nx - 1; i++) {
+                const o = j * nx + i;
+                const c = (at[o] < t ? 8 : 0) | (at[o + 1] < t ? 4 : 0) | (at[o + nx + 1] < t ? 2 : 0) | (at[o + nx] < t ? 1 : 0);
+                if (!c || c === 15) continue;
+                const T = () => point(i, j, 0), B = () => point(i, j + 1, 0), L = () => point(i, j, 1), Rr = () => point(i + 1, j, 1);
+                // The ink is always on the same side of the line, so each point leads to exactly one other.
+                const go = (p, q) => next.set(p, q);
+                if (c === 1) go(L(), B()); else if (c === 2) go(B(), Rr()); else if (c === 3) go(L(), Rr()); else if (c === 4) go(Rr(), T());
+                else if (c === 5) { go(L(), T()); go(Rr(), B()); } else if (c === 6) go(B(), T()); else if (c === 7) go(L(), T());
+                else if (c === 8) go(T(), L()); else if (c === 9) go(T(), B()); else if (c === 10) { go(T(), Rr()); go(B(), L()); }
+                else if (c === 11) go(T(), Rr()); else if (c === 12) go(Rr(), L()); else if (c === 13) go(Rr(), B()); else go(B(), L());
+            }
+        }
+        let d = '';
+        const n1 = (v) => Math.round(v * 10) / 10;
+        while (next.size) {
+            const first = next.keys().next().value, loop = [];
+            for (let p = first; next.has(p);) { loop.push(px.get(p)); const q = next.get(p); next.delete(p); p = q; }
+            if (loop.length < 4) continue;
+            const mid = (a, b) => `${n1((a[0] + b[0]) / 2)} ${n1((a[1] + b[1]) / 2)}`;
+            d += `M${mid(loop[loop.length - 1], loop[0])}`;
+            loop.forEach((p, i) => { d += `Q${n1(p[0])} ${n1(p[1])} ${mid(p, loop[(i + 1) % loop.length])}`; });
+            d += 'Z';
+        }
+        return d || 'M0 0';
+    };
+    return (k) => [draw(at, k), draw(wisp, k)];
+};
+let inkPaths = null;
+const INK_ALL = 'M-9 -9H9999V9999H-9Z';
+const inkCut = ([full, wisps]) => {
+    if (!inkPaths) {
+        document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:fixed;left:0;top:0;pointer-events:none" aria-hidden="true"><mask id="ink-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="9999" height="9999" style="mask-type:alpha"><path fill="#fff" fill-opacity=".5"/><path fill="#fff"/></mask></svg>');
+        inkPaths = [...document.querySelectorAll('#ink-mask path')].reverse();
+    }
+    inkPaths[0].setAttribute('d', full);
+    inkPaths[1].setAttribute('d', wisps);
 };
 
 let themeSwitchNo = 0;
@@ -1744,35 +1840,46 @@ const setTheme = (theme, originEvent) => {
     if (theme === state.config.theme) return;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.startViewTransition || reduce) { applyTheme(theme); return; }
-    // The new theme spreads out in a circle from the button you tapped. Only two snapshots of the screen are
+    // The new theme spreads like ink from the button you tapped. Only two snapshots of the screen are
     // animated (per-element colour transitions are off during the switch), so it stays smooth on phones too.
-    const circle = true;
     const root = document.documentElement;
     // The animation needs the browser to draw a frame. If it can't (busy or background tab),
     // switch the theme anyway so the button never appears to do nothing.
     let applied = false;
     const run = () => { if (!applied) { applied = true; applyTheme(theme); } };
     const mine = ++themeSwitchNo;
-    root.classList.toggle('theme-fade', !circle);
-    const transition = document.startViewTransition(run);
-    setTimeout(run, 400);
-    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-fade'); };
-    transition.finished.then(cleanup, cleanup);
-    // A second tap or a background tab skips the animation (the theme is still applied): that is not an error.
-    const ready = transition.ready.then(() => true, () => false);
-    if (!circle) return;
     let x = window.innerWidth / 2;
     let y = window.innerHeight / 2;
     if (originEvent && originEvent.clientX) { x = originEvent.clientX; y = originEvent.clientY; }
-    const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const outline = inkSpread(x, y, window.innerWidth, window.innerHeight);
+    inkCut(['M0 0', 'M0 0']);
+    root.classList.add('theme-ink');
+    const transition = document.startViewTransition(run);
+    setTimeout(run, 400);
+    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-ink', 'theme-switching'); };
+    transition.finished.then(cleanup, cleanup);
+    // A second tap or a background tab skips the animation (the theme is still applied): that is not an error.
+    const ready = transition.ready.then(() => true, () => false);
     ready.then((ok) => {
         if (!ok) return;
+        const LONG = 1900;
+        let hold;
         try {
-            root.animate(
-                { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
-                { duration: 340, easing: 'cubic-bezier(0.33, 1, 0.68, 1)', pseudoElement: '::view-transition-new(root)' }
-            );
-        } catch (e) { /* the plain cross-fade is used instead */ }
+            // Keeps the two pictures on the screen while the ink runs (the mask itself is drawn each frame below).
+            hold = root.animate({ opacity: [1, 1] }, { duration: LONG * 4, pseudoElement: '::view-transition-new(root)' });
+        } catch (e) { inkCut([INK_ALL, 'M0 0']); return; }
+        let ran = 0;
+        let last = 0;
+        const step = (now) => {
+            if (mine !== themeSwitchNo) { hold.cancel(); return; }
+            ran += last ? Math.min(40, now - last) : 0; // after a busy moment the ink goes on from where it was, it never jumps
+            last = now;
+            const k = Math.min(1, ran / LONG);
+            if (k >= 1) { inkCut([INK_ALL, 'M0 0']); hold.cancel(); transition.skipTransition(); return; }
+            inkCut(outline(k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04)); // starts as a drop, then runs evenly
+            requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
     });
 };
 
