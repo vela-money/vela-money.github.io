@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.4';
+const APP_VERSION = '5.1.5';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1746,93 +1746,123 @@ const applyTheme = (theme) => {
 // outline of the points reached so far, and a half see-through one for the thin wisps that run ahead of it. Both are
 // paths in an SVG mask over the new picture of the screen, so nothing on the page itself is worked out again.
 const inkSpread = (x0, y0, W, H) => {
-    const seed = Math.random() * 1000;
-    const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
+    // Smooth noise made of slopes (Perlin's): round, flowing shapes with no squares in them.
+    const sx = new Float32Array(65536), sy = new Float32Array(65536);
+    for (let i = 0; i < 65536; i++) { const q = Math.random() * Math.PI * 2; sx[i] = Math.cos(q) * 1.5; sy[i] = Math.sin(q) * 1.5; }
     const noise = (x, y) => {
         const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
-        const a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-        const top = hash(xi, yi) * (1 - a) + hash(xi + 1, yi) * a;
-        return (top * (1 - b) + (hash(xi, yi + 1) * (1 - a) + hash(xi + 1, yi + 1) * a) * b) * 2 - 1;
+        const a = u * u * u * (u * (u * 6 - 15) + 10), b = v * v * v * (v * (v * 6 - 15) + 10);
+        const r0 = (yi & 255) << 8, r1 = ((yi + 1) & 255) << 8, c0 = xi & 255, c1 = (xi + 1) & 255;
+        const p = sx[r0 | c0] * u + sy[r0 | c0] * v, q = sx[r0 | c1] * (u - 1) + sy[r0 | c1] * v;
+        const r = sx[r1 | c0] * u + sy[r1 | c0] * (v - 1), t = sx[r1 | c1] * (u - 1) + sy[r1 | c1] * (v - 1);
+        const top = p + (q - p) * a;
+        return top + (r + (t - r) * a - top) * b;
     };
-    const cell = Math.max(6, Math.sqrt((W * H) / 13000));
+    // A fine net (about 3 px on a phone): the edge, the threads and the drops stay sharp.
+    const cell = Math.max(3, Math.sqrt((W * H) / 48000));
     const nx = Math.ceil(W / cell) + 3, ny = Math.ceil(H / cell) + 3; // one row of "never" all around closes every outline
     const R = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0));
-    const at = new Float32Array(nx * ny), wisp = new Float32Array(nx * ny);
-    const big = Math.min(W, H) * 0.42;
+    const full = new Float32Array(nx * ny), wisp = new Float32Array(nx * ny);
+    const big = Math.min(Math.min(W, H) * 0.42, 260);
     let most = 0;
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
-            if (!i || !j || i === nx - 1 || j === ny - 1) { at[j * nx + i] = wisp[j * nx + i] = 9; continue; }
-            const x = (i - 1) * cell, y = (j - 1) * cell;
-            const near = Math.min(1, Math.hypot(x - x0, y - y0) / (big * 0.9)); // a small round drop first, then wilder
-            // The place is pushed around twice (swirls inside swirls), then measured from the button.
-            const ax = x / big + 1.3 * noise(x / big * 1.7, y / big * 1.7), ay = y / big + 1.3 * noise(x / big * 1.7 + 40, y / big * 1.7 + 40);
-            const dx = noise(ax * 1.6, ay * 1.6) * 0.27 + noise(ax * 5 + 9, ay * 5) * 0.12;
-            const dy = noise(ax * 1.6 + 70, ay * 1.6) * 0.27 + noise(ax * 5, ay * 5 + 30) * 0.12;
-            const d = Math.hypot(x - x0 + dx * big * near, y - y0 + dy * big * near) / R;
+            const o = j * nx + i;
+            if (!i || !j || i === nx - 1 || j === ny - 1) { full[o] = wisp[o] = 9; continue; }
+            const x = (i - 1) * cell, y = (j - 1) * cell, gx = x / big, gy = y / big;
             const far = Math.hypot(x - x0, y - y0), turn = Math.atan2(y - y0, x - x0);
-            const spike = noise(turn * 13 + 5, far / big * 1.4) * 0.028 + noise(turn * 31, far / big * 2.5 + 8) * 0.014; // feathers pointing away from the button
-            const thread = Math.max(0, 1 - Math.abs(noise(ax * 4.2 + 3, ay * 4.2 + 11)) * 7.5); // thin lines, like milk in water
-            const cloud = Math.max(0, noise(ax * 2.1 + 21, ay * 2.1 + 5));
-            const v = Math.max(0, d + near * (spike + 0.035 * noise(ax * 9, ay * 9) - 0.035 * thread * cloud));
-            wisp[j * nx + i] = Math.max(0, v - near * (0.15 * thread * (0.35 + cloud) + 0.03 * Math.max(0, noise(ax * 6 + 2, ay * 6))));
-            at[j * nx + i] = v;
+            const near = Math.min(1, far / (big * 0.8)); // a small round drop first, then wilder
+            // The place is pushed around twice (swirls inside swirls), then measured from the button.
+            const ax = gx + 1.5 * noise(gx * 1.3, gy * 1.3) + 0.42 * noise(gx * 4.1 + 17, gy * 4.1), ay = gy + 1.5 * noise(gx * 1.3 + 40, gy * 1.3 + 40) + 0.42 * noise(gx * 4.1, gy * 4.1 + 29);
+            const dx = noise(ax * 1.3, ay * 1.3) * 0.5 + noise(ax * 3 + 9, ay * 3) * 0.24 + noise(ax * 6.5, ay * 6.5 + 60) * 0.05;
+            const dy = noise(ax * 1.3 + 70, ay * 1.3) * 0.5 + noise(ax * 3, ay * 3 + 30) * 0.24 + noise(ax * 6.5 + 90, ay * 6.5) * 0.05;
+            const d = Math.hypot(x - x0 + dx * big * near, y - y0 + dy * big * near) / R;
+            const spike = noise(turn * 9 + 5, far / big * 0.9) * 0.06 + noise(turn * 23, far / big * 1.6 + 8) * 0.035; // feathers pointing away from the button
+            const cloud = Math.max(0, noise(ax * 1.9 + 21, ay * 1.9 + 5) + 0.12);
+            const line = Math.max(0, 1 - Math.abs(noise(ax * 2.4 + 3, ay * 2.4 + 11)) * 10); // threads, like milk in water
+            const hair = Math.max(0, 1 - Math.abs(noise(ax * 4.8 + 33, ay * 4.8 + 7)) * 9); // finer ones between them
+            const v = Math.max(0, d + near * (spike - 0.17 * line * cloud - 0.07 * hair * cloud));
+            full[o] = v;
+            wisp[o] = Math.max(0, v - near * (0.11 * line * (0.12 + cloud) + 0.05 * hair * cloud));
             if (v > most) most = v;
         }
     }
-    // The outline at a moment (marching squares, joined into smooth closed lines).
-    const cut = (a, b, t) => (t - a) / (b - a);
-    const draw = (at, k) => {
-        if (k <= 0) return 'M0 0';
-        const t = k * (most + 0.01);
-        const next = new Map(), px = new Map();
-        // Points sit on grid edges: key = cell corner * 2 + (0 across, 1 down)
-        const point = (i, j, down) => {
-            const key = (j * nx + i) * 2 + down;
-            if (!px.has(key)) {
-                const a = at[j * nx + i], b = down ? at[(j + 1) * nx + i] : at[j * nx + i + 1], f = cut(a, b, t);
-                px.set(key, [(i - 1 + (down ? 0 : f)) * cell, (j - 1 + (down ? f : 0)) * cell]);
+    // The outline at a moment (marching squares, joined into closed lines). Only the squares the edge is in right now
+    // are looked at: they are kept in the order the ink reaches them, so a frame costs very little.
+    const outliner = (at) => {
+        const cells = (nx - 1) * (ny - 1), lo = new Float32Array(cells), hi = new Float32Array(cells);
+        for (let j = 0, c = 0; j < ny - 1; j++) {
+            for (let i = 0; i < nx - 1; i++, c++) {
+                const o = j * nx + i, p = at[o], q = at[o + 1], r = at[o + nx], u = at[o + nx + 1];
+                lo[c] = Math.min(p, q, r, u); hi[c] = Math.max(p, q, r, u);
             }
-            return key;
+        }
+        const STEPS = 256, scale = STEPS / (most + 0.02), start = new Uint32Array(STEPS + 2), order = new Uint32Array(cells);
+        const slot = (v) => Math.min(STEPS, Math.floor(v * scale));
+        for (let c = 0; c < cells; c++) start[slot(lo[c]) + 1]++;
+        for (let k = 1; k < STEPS + 2; k++) start[k] += start[k - 1];
+        const fill = start.slice();
+        for (let c = 0; c < cells; c++) order[fill[slot(lo[c])]++] = c;
+        const next = new Int32Array(nx * ny * 2).fill(-1), px = new Float32Array(nx * ny * 2), py = new Float32Array(nx * ny * 2);
+        let live = [], taken = 0;
+        return (k) => {
+            if (k <= 0) return 'M0 0';
+            const t = k * (most + 0.01);
+            for (const end = start[slot(t) + 1]; taken < end; taken++) live.push(order[taken]);
+            live = live.filter((c) => hi[c] >= t);
+            const made = [];
+            // Points sit on the net's lines: number = corner * 2 + (0 across, 1 down)
+            const point = (o, down) => {
+                const a = at[o], f = (t - a) / (at[o + (down ? nx : 1)] - a), n = o * 2 + down;
+                px[n] = ((o % nx) - 1 + (down ? 0 : f)) * cell;
+                py[n] = (Math.floor(o / nx) - 1 + (down ? f : 0)) * cell;
+                return n;
+            };
+            const go = (p, q) => { next[p] = q; made.push(p); }; // the ink is always on the same side, so each point leads to one other
+            for (const c of live) {
+                if (lo[c] >= t) continue;
+                const o = c + Math.floor(c / (nx - 1));
+                const m = (at[o] < t ? 8 : 0) | (at[o + 1] < t ? 4 : 0) | (at[o + nx + 1] < t ? 2 : 0) | (at[o + nx] < t ? 1 : 0);
+                if (!m || m === 15) continue;
+                const T = () => point(o, 0), B = () => point(o + nx, 0), L = () => point(o, 1), E = () => point(o + 1, 1);
+                if (m === 1) go(L(), B()); else if (m === 2) go(B(), E()); else if (m === 3) go(L(), E()); else if (m === 4) go(E(), T());
+                else if (m === 5) { go(L(), T()); go(E(), B()); } else if (m === 6) go(B(), T()); else if (m === 7) go(L(), T());
+                else if (m === 8) go(T(), L()); else if (m === 9) go(T(), B()); else if (m === 10) { go(T(), E()); go(B(), L()); }
+                else if (m === 11) go(T(), E()); else if (m === 12) go(E(), L()); else if (m === 13) go(E(), B()); else go(B(), L());
+            }
+            const out = [];
+            for (const first of made) {
+                if (next[first] < 0) continue;
+                const loop = [];
+                for (let p = first; next[p] >= 0;) { loop.push(p); const q = next[p]; next[p] = -1; p = q; }
+                const n = loop.length;
+                if (n < 6) continue; // specks
+                const r1 = (v) => Math.round(v * 10) / 10;
+                let p = loop[n - 1];
+                for (let i = 0; i < n; i++) { // curves through the middles: round like a liquid, still sharp
+                    const q = loop[i];
+                    if (!i) out.push(`M${r1((px[p] + px[q]) / 2)} ${r1((py[p] + py[q]) / 2)}`);
+                    const z = loop[(i + 1) % n];
+                    out.push(`Q${r1(px[q])} ${r1(py[q])} ${r1((px[q] + px[z]) / 2)} ${r1((py[q] + py[z]) / 2)}`);
+                    p = q;
+                }
+                out.push('Z');
+            }
+            return out.join('') || 'M0 0';
         };
-        for (let j = 0; j < ny - 1; j++) {
-            for (let i = 0; i < nx - 1; i++) {
-                const o = j * nx + i;
-                const c = (at[o] < t ? 8 : 0) | (at[o + 1] < t ? 4 : 0) | (at[o + nx + 1] < t ? 2 : 0) | (at[o + nx] < t ? 1 : 0);
-                if (!c || c === 15) continue;
-                const T = () => point(i, j, 0), B = () => point(i, j + 1, 0), L = () => point(i, j, 1), Rr = () => point(i + 1, j, 1);
-                // The ink is always on the same side of the line, so each point leads to exactly one other.
-                const go = (p, q) => next.set(p, q);
-                if (c === 1) go(L(), B()); else if (c === 2) go(B(), Rr()); else if (c === 3) go(L(), Rr()); else if (c === 4) go(Rr(), T());
-                else if (c === 5) { go(L(), T()); go(Rr(), B()); } else if (c === 6) go(B(), T()); else if (c === 7) go(L(), T());
-                else if (c === 8) go(T(), L()); else if (c === 9) go(T(), B()); else if (c === 10) { go(T(), Rr()); go(B(), L()); }
-                else if (c === 11) go(T(), Rr()); else if (c === 12) go(Rr(), L()); else if (c === 13) go(Rr(), B()); else go(B(), L());
-            }
-        }
-        let d = '';
-        const n1 = (v) => Math.round(v * 10) / 10;
-        while (next.size) {
-            const first = next.keys().next().value, loop = [];
-            for (let p = first; next.has(p);) { loop.push(px.get(p)); const q = next.get(p); next.delete(p); p = q; }
-            if (loop.length < 4) continue;
-            const mid = (a, b) => `${n1((a[0] + b[0]) / 2)} ${n1((a[1] + b[1]) / 2)}`;
-            d += `M${mid(loop[loop.length - 1], loop[0])}`;
-            loop.forEach((p, i) => { d += `Q${n1(p[0])} ${n1(p[1])} ${mid(p, loop[(i + 1) % loop.length])}`; });
-            d += 'Z';
-        }
-        return d || 'M0 0';
     };
-    return (k) => [draw(at, k), draw(wisp, k)];
+    const solid = outliner(full), thin = outliner(wisp);
+    return (k, rough) => [solid(k), rough ? null : thin(k)]; // called with a growing k; rough: leave the wisps as they are
 };
 let inkPaths = null;
 const INK_ALL = 'M-9 -9H9999V9999H-9Z';
 const inkCut = ([full, wisps]) => {
     if (!inkPaths) {
-        document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:fixed;left:0;top:0;pointer-events:none" aria-hidden="true"><mask id="ink-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="9999" height="9999" style="mask-type:alpha"><path fill="#fff" fill-opacity=".5"/><path fill="#fff"/></mask></svg>');
+        document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:fixed;left:0;top:0;pointer-events:none" aria-hidden="true"><mask id="ink-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="9999" height="9999" style="mask-type:alpha"><path fill="#fff" fill-opacity=".45"/><path fill="#fff"/></mask></svg>');
         inkPaths = [...document.querySelectorAll('#ink-mask path')].reverse();
     }
     inkPaths[0].setAttribute('d', full);
-    inkPaths[1].setAttribute('d', wisps);
+    if (wisps !== null) inkPaths[1].setAttribute('d', wisps);
 };
 
 let themeSwitchNo = 0;
@@ -1870,13 +1900,16 @@ const setTheme = (theme, originEvent) => {
         } catch (e) { inkCut([INK_ALL, 'M0 0']); return; }
         let ran = 0;
         let last = 0;
+        let pace = 16;
+        let shown = 0;
         const step = (now) => {
             if (mine !== themeSwitchNo) { hold.cancel(); return; }
-            ran += last ? Math.min(40, now - last) : 0; // after a busy moment the ink goes on from where it was, it never jumps
+            ran += last ? Math.min(50, now - last) : 0; // after a busy moment the ink goes on from where it was, it never jumps
+            if (last) pace += (Math.min(80, now - last) - pace) * 0.2;
             last = now;
             const k = Math.min(1, ran / LONG);
             if (k >= 1) { inkCut([INK_ALL, 'M0 0']); hold.cancel(); transition.skipTransition(); return; }
-            inkCut(outline(k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04)); // starts as a drop, then runs evenly
+            inkCut(outline(k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04, pace > 26 && shown++ % 3)); // starts as a drop, then runs evenly
             requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -2452,7 +2485,7 @@ const initSnow = (main) => {
         raf = 0;
         if (!wanted()) { stop(); return; }
         // 30 drawings a second is plenty for slow snow, and leaves the phone free for scrolling.
-        if (last && now - last < 30) { raf = requestAnimationFrame(frame); return; }
+        if ((last && now - last < 30) || document.documentElement.classList.contains('theme-ink')) { raf = requestAnimationFrame(frame); return; } // still while dark and light change
         const dt = Math.min(0.05, (now - (last || now)) / 1000);
         last = now;
         clock += dt;
