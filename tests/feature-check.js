@@ -27,7 +27,7 @@ export async function run() {
         return blob ? await blob.text() : '';
     };
     const T = async (name, fn) => {
-        if (window.__velaOnly && !name.toLowerCase().includes(window.__velaOnly)) return; // run-headless --only=words
+        if (window.__velaOnly && !window.__velaOnly.split("|").some((w) => name.toLowerCase().includes(w))) return; // run-headless --only=words, or "some words|other words"
         console.debug('[test] ' + name);
         try {
             // A test that never finishes fails after 45 s instead of hanging the whole run.
@@ -1194,6 +1194,35 @@ export async function run() {
         g('saveState')();
         const ok = !!btn && on && one['ca-b'] === pool && one['ca-a'] === 0 && one['ca-c'] === 0 && /Fully allocated/.test(full) && JSON.stringify(again) === JSON.stringify(split);
         return ok || `button ${!!btn}, on ${on}, pool ${pool}, one fund ${JSON.stringify(one)}, ${full}, back to split ${JSON.stringify(again)} vs ${JSON.stringify(split)}`;
+    });
+
+    await T('Allocate: raising one fund lowers the others so the total matches; funds typed by hand go down last', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []) };
+        st.config.sections = [['b', 40], ['f', 25], ['t', 10], ['u', 10]].map(([id, v]) => ({ id: `au-${id}`, name: `Fund ${id}`, mode: 'percent', value: v, currency: cur, color: 'pink', icon: 'i-wallet' }))
+            .concat({ id: 'au-s', name: 'Rest', mode: 'rest', value: 0, currency: cur, color: 'blue', icon: 'i-wallet' });
+        st.config.sectionMoves = [];
+        st.transactions.push({ id: 'au-inc', type: 'income', desc: 'Pay', amount: 30000, currency: cur, category: 'Salary', date: iso(new Date()), note: '', createdAt: 1, recurringId: null, accountId: g('viewId')() === 'all' ? (st.accounts[0] || {}).id : g('viewId')(), receipt: null });
+        g('saveState')();
+        g('openDivide')('au-inc'); await wait(400);
+        const box = (id) => document.querySelector(`[data-sec-alloc="au-${id}"]`);
+        const vals = () => ['b', 'f', 't', 'u', 's'].map((id) => Number(box(id).value || 0)).join();
+        const type = (id, ...steps) => { steps.forEach((v) => { box(id).value = v; box(id).dispatchEvent(new Event('input', { bubbles: true })); }); };
+        const leave = (id) => box(id).dispatchEvent(new Event('focusout', { bubbles: true }));
+        const got = [vals()];
+        type('b', '1', '18', '180000', '18000'); got.push(vals()); leave('b');
+        type('f', '10000'); got.push(vals()); leave('f');
+        type('t', '15000'); got.push(vals());
+        const ok1 = !$('btn-divide-ok').disabled && /Fully allocated/.test($('divide-left').textContent);
+        type('t', '99999'); leave('t'); got.push(vals());
+        g('closeSheet')('modal-divide'); await wait(200);
+        const t = s();
+        t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves);
+        t.transactions = t.transactions.filter((x) => x.id !== 'au-inc');
+        g('saveState')();
+        const sums = got.every((x) => x.split(',').reduce((a, v) => a + Number(v), 0) === 30000);
+        return (sums && ok1 && got[0] === '12000,7500,3000,3000,4500' && got[1] === '18000,5000,2000,2000,3000' && got[2].startsWith('18000,10000,') && got[4] === '0,0,30000,0,0') || JSON.stringify([got, ok1]);
     });
 
     await T('Insights "View all" opens Activity on the same period (30 days, 12 months, all time) with the same expenses total; the arrows go back to months', async () => {

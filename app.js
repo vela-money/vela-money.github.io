@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.0';
+const APP_VERSION = '5.1.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11093,6 +11093,39 @@ const renderDivide = () => {
 };
 // True when the whole amount goes to this one fund (its "All" button is then on).
 const divideAllIn = (id, pool) => !!divideJob && pool > 0 && Object.entries(divideJob.alloc || {}).every(([k, v]) => (k === id ? Math.abs((v || 0) - pool) < 0.005 : !(v > 0)));
+// Raising one fund lowers the others by the same amount, so the total always matches. Funds you haven't typed in
+// go down first, each by its share. Every key press starts again from the amounts before you began typing here,
+// so a number on its way ("1", "18", "18000") never loses what the others had.
+const lowerFunds = (alloc, ids, over) => {
+    let sum = round2(ids.reduce((a, id) => a + (alloc[id] || 0), 0));
+    const taken = Math.min(over, sum);
+    let cut = taken;
+    ids.filter((id) => alloc[id] > 0).sort((a, b) => alloc[a] - alloc[b]).forEach((id) => {
+        const v = alloc[id];
+        const others = round2(sum - v);
+        const c = round2(Math.min(cut, v, Math.max(cut - others, Math.round((v * cut) / sum))));
+        alloc[id] = round2(v - c);
+        cut = round2(cut - c);
+        sum = others;
+    });
+    return round2(over - taken);
+};
+const typeDivide = (id, typed) => {
+    const job = divideJob;
+    if (!job.hand || job.hand.alloc !== job.alloc) job.hand = { alloc: job.alloc, ids: [], now: null };
+    const h = job.hand;
+    if (h.now !== id) { h.now = id; h.start = { ...job.alloc }; h.ids = [...h.ids.filter((x) => x !== id), id]; }
+    const pool = divideNumbers().pool;
+    const next = { ...h.start, [id]: Math.min(pool, round2(Math.max(0, typed))) };
+    let over = round2(Object.values(next).reduce((a, v) => a + (v || 0), 0) - pool);
+    const others = Object.keys(next).filter((x) => x !== id);
+    if (over > 0) over = lowerFunds(next, others.filter((x) => !h.ids.includes(x)), over);
+    if (over > 0) lowerFunds(next, others.filter((x) => h.ids.includes(x)), over);
+    Object.assign(job.alloc, next);
+    document.querySelectorAll('[data-sec-alloc]').forEach((i) => { const k = i.dataset.secAlloc; if (k !== id) i.value = job.alloc[k] || ''; });
+    document.querySelectorAll('[data-sec-all]').forEach((b) => b.setAttribute('aria-pressed', String(divideAllIn(b.dataset.secAll, pool))));
+    updateDivideLeft();
+};
 const updateDivideLeft = () => {
     const job = divideJob;
     if (!job) return;
@@ -16119,7 +16152,14 @@ const initEvents = () => {
     $('section-value').addEventListener('input', updateShareTotal);
     $('modal-divide').addEventListener('input', (e) => {
         const a = e.target.dataset.secAlloc;
-        if (a && divideJob) { divideJob.alloc[a] = Math.max(0, toNumber(e.target.value, 0)); updateDivideLeft(); }
+        if (a && divideJob) typeDivide(a, toNumber(e.target.value, 0));
+    });
+    // Leaving a fund's box: it shows what it really gets (never more than there is), and the next edit starts fresh.
+    $('modal-divide').addEventListener('focusout', (e) => {
+        const a = e.target.dataset.secAlloc;
+        if (!a || !divideJob) return;
+        if (divideJob.hand) divideJob.hand.now = null;
+        e.target.value = divideJob.alloc[a] || '';
     });
     $('divide-keep').addEventListener('click', () => { divideKeepRest = !divideKeepRest; updateDivideLeft(); });
     // "All" on a fund: the whole amount goes to that one fund. Tap it again for the plan's split.
