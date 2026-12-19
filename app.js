@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '4.98.2';
+const APP_VERSION = '4.99.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1218,6 +1218,7 @@ const normalizeState = (raw) => {
             id: u.id ? String(u.id) : 'local',
             email: u.email ? String(u.email) : null,
             full_name: u.full_name ? String(u.full_name) : null,
+            named: u.named !== false, phone: u.phone ? String(u.phone).slice(0, 20) : null, phone_ok: u.phone_ok === true, about_done: u.about_done === true,
             avatar_url: u.avatar_url ? String(u.avatar_url) : null
         } : null;
         base.auth.isMock = raw.auth.isMock !== false;
@@ -1597,6 +1598,7 @@ const hideSheet = (id) => {
     if (idx !== -1) openSheets.splice(idx, 1);
     if (!openSheets.length) document.body.classList.remove('sheet-open');
     if (id === 'modal-look' || id === 'modal-premium') lookSheetClosed(id);
+    if (id === 'modal-about') aboutClosed();
     if (id === 'modal-pin' && pinAfter && !(state.config.lock && state.config.lock.enabled)) {
         // Closed without choosing a PIN while setting up: the app asks again (required); the website moves on.
         pinAfter = null;
@@ -12528,6 +12530,11 @@ const updateUserProfileUI = () => {
     }
     const nameInput = $('profile-username');
     if (nameInput && document.activeElement !== nameInput) nameInput.value = user && user.full_name ? user.full_name : '';
+    if ($('btn-about')) {
+        $('btn-about').hidden = !cloud;
+        $('about-phone').textContent = cloud && user.phone ? user.phone : 'Add your phone number';
+        $('about-state').textContent = !cloud || !user.phone ? 'Add' : user.phone_ok ? 'Verified' : 'Not verified';
+    }
     const logout = $('btn-auth-logout');
     if (logout) {
         logout.className = cloud ? 'btn btn-danger btn-block' : 'btn btn-primary btn-block';
@@ -12590,6 +12597,7 @@ const saveProfileChanges = async () => {
     if (!name) { fieldError($('profile-username'), 'Enter a display name.'); return; }
     if (!state.auth.user) state.auth.user = { id: 'local', email: null, full_name: null, avatar_url: null };
     state.auth.user.full_name = name;
+    state.auth.user.named = true;
     saveState();
     updateUserProfileUI();
     if (canSync()) {
@@ -13122,15 +13130,20 @@ const finishSession = async (user) => {
     try { localStorage.setItem(LAST_USER_KEY, user.id); } catch (e) { /* storage blocked */ }
 
     const meta = user.user_metadata || {};
-    let fullName = meta.full_name || meta.name || (user.email ? user.email.split('@')[0] : 'Vela user');
+    const mailName = user.email ? user.email.split('@')[0] : 'Vela user';
+    let fullName = meta.vela_name || meta.full_name || meta.name || mailName;
+    let profileRead = false;
     let avatarUrl = meta.avatar_url || meta.picture || null;
     try {
-        const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', user.id).maybeSingle();
+        const { data: profile, error } = await supabaseClient.from('profiles').select('*').eq('id', user.id).maybeSingle();
+        profileRead = !error;
         if (profile) { fullName = profile.full_name || profile.username || fullName; avatarUrl = profile.avatar_url || avatarUrl; }
     } catch (err) { /* profile is optional */ }
 
     const sameUserAgain = previousCloudUser === user.id;
-    state.auth.user = { id: user.id, email: user.email || null, phone: user.phone || null, full_name: fullName, avatar_url: avatarUrl };
+    state.auth.user = { id: user.id, email: user.email || null, phone: user.phone ? `+${String(user.phone).replace(/^\+/, '')}` : meta.vela_phone || null, phone_ok: !!user.phone && !!user.phone_confirmed_at,
+        // A name that is only the start of the email (or nothing) was never chosen. Not read (offline): don't ask now.
+        named: !profileRead || !!meta.vela_name || (fullName !== mailName && fullName !== 'Vela user'), about_done: !profileRead || !!meta.vela_about, full_name: fullName, avatar_url: avatarUrl };
     state.auth.isMock = false;
     // A phone that wasn't signed in to this account has nothing of its own to push except entries made as a guest.
     // Never let its default settings (budget, currency, accounts) overwrite what the account already has.
@@ -13158,6 +13171,8 @@ const finishSession = async (user) => {
         processRecurring();
         scheduleReminders();
         if (wasGuestWithData) showToast('Signed in. Your data on this device is now synced.', 'success');
+        // An account without a name, or never asked for a phone number: once Home is there and nothing else is open.
+        setTimeout(() => { if (!openSheets.length && !document.documentElement.classList.contains('is-locked') && !document.hidden) askAboutIfNeeded(); }, 1800);
     } else {
         saveState();
         showAuth(2);
@@ -13490,8 +13505,8 @@ const guessCountry = () => {
     const cur = state.config && state.config.currency;
     return CUR_COUNTRY[cur] || 'LK';
 };
-const fillCountries = () => {
-    const sel = $('ph-country');
+const fillCountries = (p = 'ph') => {
+    const sel = $(`${p}-country`);
     if (sel.dataset.filled) return;
     let names = null;
     try { names = new Intl.DisplayNames([navigator.language || 'en', 'en'], { type: 'region' }); } catch (e) { /* old phone: codes only */ }
@@ -13501,15 +13516,15 @@ const fillCountries = () => {
     const mine = guessCountry();
     sel.innerHTML = list.map((x) => `<option value="${x.c}" data-dial="+${x.d}"${x.c === mine ? ' selected' : ''}>${flag(x.c)} ${escapeHtml(x.n)} (+${x.d})</option>`).join('');
     sel.dataset.filled = '1';
-    showDial();
+    showDial(p);
 };
 // The closed picker shows just the flag and code; the open list shows full country names.
-const showDial = () => {
-    const sel = $('ph-country');
+const showDial = (p = 'ph') => {
+    const sel = $(`${p}-country`);
     const o = sel.options[sel.selectedIndex];
-    $('ph-dial').textContent = o ? `${o.textContent.split(' ')[0]} ${o.dataset.dial}` : '+';
+    $(`${p}-dial`).textContent = o ? `${o.textContent.split(' ')[0]} ${o.dataset.dial}` : '+';
 };
-const dialCode = () => { const o = $('ph-country').options[$('ph-country').selectedIndex]; return o ? o.dataset.dial : '+94'; };
+const dialCode = (p = 'ph') => { const o = $(`${p}-country`).options[$(`${p}-country`).selectedIndex]; return o ? o.dataset.dial : '+94'; };
 const toE164 = (cc, raw) => {
     let d = String(raw || '').replace(/[^\d+]/g, '');
     if (d.startsWith('+')) return /^\+\d{8,15}$/.test(d) ? d : '';
@@ -13623,6 +13638,115 @@ const phoneVerify = async () => {
         $('ph-otp').classList.remove('checking');
     }
 };
+/* ---- About you: the name and phone number of an account. Asked once after an account is made, and on a later sign-in
+   when the account still has no name of its own (only the start of the email) or was never asked for a number.
+   The number is optional. It is kept in the person's own sign-in record, and is checked with an SMS code when the
+   server can send SMS (the same switch as phone sign-in); until then it is kept as "Not verified". ---- */
+const about = { then: null, step: 'form', e164: '', timer: 0 };
+const aboutKey = () => `VELA_ABOUT_${state.auth.user ? state.auth.user.id : ''}`;
+const needAbout = () => canSync() && !!state.auth.user && (state.auth.user.named ? !state.auth.user.about_done && !storage.get(aboutKey()) : storage.get(aboutKey()) !== todayISO()); // no name: once a day at most
+const aboutShowStep = (step) => {
+    about.step = step;
+    $('ab-step-form').hidden = step !== 'form';
+    $('ab-step-code').hidden = step !== 'code';
+    $('btn-ab-go').textContent = step === 'form' ? 'Save' : 'Verify';
+    $('btn-ab-later').textContent = step === 'form' ? 'Not now' : 'Verify later';
+};
+const openAbout = async (then = null) => {
+    const u = state.auth.user;
+    if (!u || !canSync()) { if (then) then(); return; }
+    about.then = then;
+    fillCountries('ab');
+    $('ab-name').value = u.full_name || '';
+    $('ab-number').value = u.phone || '';
+    $('ab-code').value = '';
+    $('ab-msg').textContent = '';
+    paintOtp($('ab-otp'), $('ab-code'));
+    aboutShowStep('form');
+    const hint = () => { $('ab-hint').textContent = phoneAuthOn ? 'Optional. We text a 6-digit code to check it is yours.' : 'Optional. Vela can\u2019t send SMS codes yet, so the number is kept as not verified.'; };
+    hint();
+    openOrSwap('modal-about');
+    if (phoneAuthOn === null) { await checkPhoneAuth(); hint(); }
+};
+// Closed in any way (saved, Not now, swiped down): what was waiting for it goes on.
+const aboutClosed = () => {
+    if (state.auth.user) storage.set(aboutKey(), todayISO());
+    const t = about.then;
+    about.then = null;
+    if (t) setTimeout(t, 350);
+};
+const askAboutIfNeeded = (then = null) => {
+    if (!needAbout()) { if (then) then(); return; }
+    openAbout(then);
+};
+const aboutSave = async () => {
+    const name = $('ab-name').value.trim().replace(/\s+/g, ' ');
+    if (name.length < 2) { fieldError($('ab-name'), 'Type your name.'); return; }
+    const typed = $('ab-number').value.trim();
+    const e164 = typed ? toE164(dialCode('ab'), typed) : '';
+    if (typed && !e164) { fieldError($('ab-number'), 'That number doesn\u2019t look right. Type it like 77 123 4567, or leave it empty.'); return; }
+    await withBusy($('btn-ab-go'), async () => {
+        const u = state.auth.user;
+        const same = !!e164 && e164 === u.phone && u.phone_ok;
+        try {
+            const { error: pErr } = await supabaseClient.from('profiles').upsert({ id: u.id, full_name: name, username: name, updated_at: new Date().toISOString() });
+            if (pErr) throw pErr;
+            const { error } = await supabaseClient.auth.updateUser({ data: { vela_name: name, vela_phone: e164 || null, vela_about: true } });
+            if (error) throw error;
+        } catch (err) {
+            console.warn('About you not saved:', err);
+            fieldError($('ab-name'), 'Couldn\u2019t save. Check the internet and try again.');
+            return;
+        }
+        Object.assign(u, { full_name: name, named: true, about_done: true, phone: e164 || null, phone_ok: same });
+        saveState();
+        updateUserProfileUI();
+        renderActive();
+        if (e164 && !same && phoneAuthOn) { await aboutSendCode(e164); return; }
+        closeSheet('modal-about');
+        showToast(e164 && !same ? 'Saved. The number is not verified yet.' : 'Saved', 'success');
+    });
+};
+const aboutSendCode = async (e164) => {
+    const { error } = await supabaseClient.auth.updateUser({ phone: e164 });
+    if (error) {
+        fieldError($('ab-number'), /already|registered|exists/i.test(error.message || '') ? 'Another Vela account already uses this number.' : phoneError(error));
+        return false;
+    }
+    about.e164 = e164;
+    $('ab-sent').textContent = `We sent a 6-digit code to ${maskPhone(e164)}.`;
+    $('ab-code').value = '';
+    $('ab-msg').textContent = '';
+    aboutShowStep('code');
+    paintOtp($('ab-otp'), $('ab-code'));
+    clearInterval(about.timer);
+    const until = Date.now() + 60000;
+    const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        $('btn-ab-resend').disabled = left > 0;
+        $('btn-ab-resend').textContent = left > 0 ? `Send again in ${left}s` : 'Send again';
+        if (left <= 0) clearInterval(about.timer);
+    };
+    tick();
+    about.timer = setInterval(tick, 1000);
+    setTimeout(() => $('ab-code').focus(), 120);
+    return true;
+};
+const aboutVerify = async () => {
+    const code = paintOtp($('ab-otp'), $('ab-code'));
+    const msg = (text) => { $('ab-msg').textContent = text; $('ab-msg').dataset.error = 'true'; };
+    if (code.length !== 6) { msg('Type all 6 digits.'); return; }
+    await withBusy($('btn-ab-go'), async () => {
+        const { error } = await supabaseClient.auth.verifyOtp({ phone: about.e164, token: code, type: 'phone_change' });
+        if (error) { msg(phoneError(error)); $('ab-code').value = ''; paintOtp($('ab-otp'), $('ab-code')); $('ab-code').focus(); return; }
+        Object.assign(state.auth.user, { phone: about.e164, phone_ok: true });
+        saveState();
+        updateUserProfileUI();
+        clearInterval(about.timer);
+        closeSheet('modal-about');
+        showToast('Phone number verified', 'success');
+    });
+};
 const setAuthMode = (mode) => {
     const signin = mode === 'signin';
     $('btn-toggle-signin').setAttribute('aria-pressed', String(signin));
@@ -13657,7 +13781,7 @@ const completeOnboarding = async () => {
         scheduleReminders();
         const next = () => { if (!state.config.tourDone) startTour(); else showToast("You're all set. Tap + to add your first entry.", 'success'); };
         // A new account first locks Vela with a PIN (and fingerprint), then hears about Premium once, then the tour.
-        setTimeout(() => showProtect(() => showPremiumWelcome(next)), 500);
+        setTimeout(() => askAboutIfNeeded(() => showProtect(() => showPremiumWelcome(next))), 500);
         sendVelaMail('welcome');
     });
 };
@@ -15934,6 +16058,12 @@ const initEvents = () => {
     $('btn-google-login').addEventListener('click', (e) => { if (!needConsent()) withBusy(e.currentTarget, handleGoogleSignIn); });
     $('btn-phone-login').addEventListener('click', () => { if (!needConsent()) openPhoneSignIn(); });
     $('btn-ph-go').addEventListener('click', () => { if (phone.step === 'number') phoneSend(); else phoneVerify(); });
+    $('btn-about').addEventListener('click', () => openAbout());
+    $('ab-country').addEventListener('change', () => { showDial('ab'); $('ab-number').focus(); });
+    $('btn-ab-go').addEventListener('click', () => (about.step === 'form' ? aboutSave() : aboutVerify()));
+    $('btn-ab-later').addEventListener('click', () => closeSheet('modal-about'));
+    $('btn-ab-resend').addEventListener('click', () => aboutSendCode(about.e164));
+    $('ab-code').addEventListener('input', () => { if (paintOtp($('ab-otp'), $('ab-code')).length === 6) aboutVerify(); });
     $('ph-country').addEventListener('change', () => { showDial(); $('ph-number').focus(); });
     $('ph-number').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); phoneSend(); } });
     $('ph-code').addEventListener('input', () => { if (paintOtp().length === 6) phoneVerify(); else { $('ph-msg').textContent = ''; $('ph-otp').classList.remove('ok'); } });

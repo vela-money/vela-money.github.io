@@ -89,7 +89,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=4.98.2">
+    <link rel="stylesheet" href="style.css?v=4.99.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -549,6 +549,11 @@
                                 <button class="btn btn-secondary" type="button" id="btn-save-profile">Save</button>
                             </div>
                         </div>
+                        <button class="row-btn mfa-row" type="button" id="btn-about" hidden>
+                            <span class="row-icon tint"><svg class="ic"><use href="#i-phone"/></svg></span>
+                            <span class="row-label"><span>Phone number</span><span id="about-phone">Add your phone number</span></span>
+                            <span class="mfa-state" id="about-state">Add</span>
+                        </button>
                         <button class="row-btn mfa-row" type="button" id="btn-mfa" data-action="toggle-mfa" hidden>
                             <span class="row-icon tint"><svg class="ic"><use href="#i-lock"/></svg></span>
                             <span class="row-label"><span>Two-step verification</span><span>A code from an authenticator app when you sign in</span></span>
@@ -1214,6 +1219,42 @@
             </div>
             <div class="sheet-foot">
                 <button type="button" class="btn btn-primary btn-block" id="btn-ph-go">Send code</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-about" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="about-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="about-title">About you</h2><button type="button" class="icon-btn" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-body">
+                <div class="ph-step" id="ab-step-form">
+                    <div class="field">
+                        <label class="field-label" for="ab-name">Your name</label>
+                        <input type="text" id="ab-name" class="input" autocomplete="name" maxlength="60" placeholder="Your name">
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="ab-number">Phone number</label>
+                        <div class="ph-number-row">
+                            <label class="ph-cc"><span id="ab-dial" aria-hidden="true">+94</span><select id="ab-country" aria-label="Country"></select></label>
+                            <input type="tel" id="ab-number" class="input ph-number" inputmode="tel" autocomplete="tel" placeholder="77 123 4567" maxlength="20" aria-describedby="ab-hint">
+                        </div>
+                        <span class="field-hint" id="ab-hint"></span>
+                    </div>
+                </div>
+                <div class="ph-step" id="ab-step-code" hidden>
+                    <p class="card-sub" id="ab-sent"></p>
+                    <div class="otp" id="ab-otp">
+                        <input type="text" id="ab-code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="6-digit code">
+                        <div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                    </div>
+                    <p class="otp-msg" id="ab-msg" role="status"></p>
+                    <div class="ph-links"><button type="button" class="link-btn" id="btn-ab-resend" disabled>Send again</button></div>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" id="btn-ab-later">Not now</button>
+                <button type="button" class="btn btn-primary" id="btn-ab-go">Save</button>
             </div>
         </div>
     </div>
@@ -2492,7 +2533,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=4.98.2"></script>
+    <script src="app.js?v=4.99.0"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {

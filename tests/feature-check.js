@@ -4377,6 +4377,48 @@ export async function run() {
         return (onTop && mfaAbove && said) || `approval on top ${onTop} (top is ${top && (top.id || top.className)}), code box above ${mfaAbove}, says use the code ${said}`;
     });
 
+    await T('About you: an account without a name is asked for name and phone; saved to the account; unverified without SMS, checked with a code when SMS is on', async () => {
+        const keepUser = s().auth.user; const keepMock = s().auth.isMock; const keepOn = g('phoneAuthOn');
+        const sent = { profile: null, data: null, phone: null, otp: null };
+        const real = g('supabaseClient');
+        window.__aboutReal = real;
+        window.__aboutFake = { from: () => ({ upsert: async (row) => { sent.profile = row; return { error: null }; }, select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }),
+            auth: { updateUser: async (x) => { if (x.data) sent.data = x.data; if (x.phone) sent.phone = x.phone; return { error: null }; }, verifyOtp: async (x) => { sent.otp = x; return x.token === '123456' ? { error: null } : { error: { message: 'Token has expired or is invalid' } }; } } };
+        let out;
+        try {
+            (0, eval)('supabaseClient = window.__aboutFake; phoneAuthOn = false');
+            s().auth.user = { id: 'about-u', email: 'kamal88@example.com', full_name: 'kamal88', named: false, about_done: false, phone: null, phone_ok: false, avatar_url: null };
+            s().auth.isMock = false;
+            const asks = g('needAbout')();
+            let went = 0;
+            g('askAboutIfNeeded')(() => { went++; }); await wait(400);
+            const open = g('isSheetOpen')('modal-about') && /not verified/.test($('ab-hint').textContent);
+            $('ab-name').value = ''; $('btn-ab-go').click(); await wait(100);
+            const needsName = sent.profile === null;
+            $('ab-name').value = 'Kamal Perera'; $('ab-country').value = 'LK'; $('ab-number').value = '077 123 4567';
+            $('btn-ab-go').click(); await wait(900);
+            const u = s().auth.user;
+            const saved = !!sent.profile && sent.profile.full_name === 'Kamal Perera' && sent.data.vela_phone === '+94771234567' && u.phone === '+94771234567' && !u.phone_ok && sent.phone === null && !g('needAbout')() && went === 1 && $('about-state').textContent === 'Not verified';
+            // SMS is on: the same number is sent a code, a wrong one is refused, the right one verifies it.
+            (0, eval)('phoneAuthOn = true');
+            g('openAbout')(); await wait(400);
+            $('btn-ab-go').click(); await wait(500);
+            const asked = sent.phone === '+94771234567' && !$('ab-step-code').hidden;
+            $('ab-code').value = '000000'; await g('aboutVerify')();
+            const refused = !u.phone_ok && $('ab-msg').textContent !== '';
+            $('ab-code').value = '123456'; await g('aboutVerify')(); await wait(600);
+            const verified = s().auth.user.phone_ok && sent.otp.type === 'phone_change' && $('about-state').textContent === 'Verified' && !g('isSheetOpen')('modal-about');
+            out = (asks && open && needsName && saved && asked && refused && verified) || `asks ${asks}, open ${open}, name needed ${needsName}, saved ${saved} (${JSON.stringify(sent)}, went ${went}), code asked ${asked}, wrong refused ${refused}, verified ${verified}`;
+        } finally {
+            if (g('isSheetOpen')('modal-about')) await close('modal-about');
+            (0, eval)('supabaseClient = window.__aboutReal');
+            window.__aboutOn = keepOn; (0, eval)('phoneAuthOn = window.__aboutOn');
+            localStorage.removeItem('VELA_ABOUT_about-u');
+            s().auth.user = keepUser; s().auth.isMock = keepMock; s().sync = {}; g('saveState')(); g('updateUserProfileUI')();
+        }
+        return out;
+    });
+
     await T('PDPA: sign-in needs the privacy tick; Vela AI asks once before sending anything to Google', async () => {
         localStorage.removeItem('vela-privacy-consent');
         localStorage.removeItem('vela-ai-consent');
