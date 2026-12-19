@@ -1,6 +1,6 @@
 {
-  "appId": "io.github.dinsara0611.vela",
-  "appName": "Vela",
+  "appId": "app.velamoney",
+  "appName": "Vela Money",
   "webDir": "www",
   "android": {
     "backgroundColor": "#000000",

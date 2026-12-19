@@ -91,8 +91,8 @@ export function layout(o: {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:${FONT};">
 <tr><td align="center" style="padding:0 0 18px;">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="background:#ffffff;border-radius:16px;padding:9px;box-shadow:0 6px 18px rgba(76,29,149,0.18);"><img src="${ICON}" width="30" height="30" alt="Vela" style="display:block;border:0;"></td>
-    <td style="padding-left:10px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:${INK};">Vela</td>
+    <td style="background:#ffffff;border-radius:16px;padding:9px;box-shadow:0 6px 18px rgba(76,29,149,0.18);"><img src="${ICON}" width="30" height="30" alt="Vela Money" style="display:block;border:0;"></td>
+    <td style="padding-left:10px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:${INK};">Vela Money</td>
   </tr></table>
 </td></tr>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-radius:28px;overflow:hidden;">

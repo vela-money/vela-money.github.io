@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Vela – Expenses & Savings",
-  "short_name": "Vela",
+  "name": "Vela Money",
+  "short_name": "Vela Money",
   "description": "Track spending, income, budgets, bills, savings and accounts in any currency.",
   "start_url": "./app/",
   "scope": "./",
@@ -30,8 +30,8 @@
   "related_applications": [
     {
       "platform": "play",
-      "id": "io.github.dinsara0611.vela",
-      "url": "https://play.google.com/store/apps/details?id=io.github.dinsara0611.vela"
+      "id": "app.velamoney",
+      "url": "https://play.google.com/store/apps/details?id=app.velamoney"
     }
   ],
   "prefer_related_applications": false

@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Vela</string>
-    <string name="title_activity_main">Vela</string>
-    <string name="package_name">io.github.dinsara0611.vela</string>
+    <string name="app_name">Vela Money</string>
+    <string name="title_activity_main">Vela Money</string>
+    <string name="package_name">app.velamoney</string>
     <string name="custom_url_scheme">io.github.dinsara0611.vela</string>
     <!-- Vela's website: lets Chrome on the phone see that this app is installed ("Open app" instead of "Install app") -->
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://vela-money.app\"}}]</string>

@@ -424,7 +424,7 @@
              Notification access to Vela, and Vela only reads the bank apps the user picked. -->
         <service
             android:name=".BankNotificationListener"
-            android:label="Vela bank app tracking"
+            android:label="Vela Money bank app tracking"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -433,37 +433,37 @@
         </service>
 
         <!-- Home-screen widgets: balances, budget, bills, goals, recent (each with a button that hides the amounts) and quick add. -->
-        <receiver android:name=".BalanceWidget" android:exported="false" android:label="Vela balances">
+        <receiver android:name=".BalanceWidget" android:exported="false" android:label="Vela Money balances">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/balance_widget_info" />
         </receiver>
-        <receiver android:name=".BudgetWidget" android:exported="false" android:label="Vela budget">
+        <receiver android:name=".BudgetWidget" android:exported="false" android:label="Vela Money budget">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/budget_widget_info" />
         </receiver>
-        <receiver android:name=".BillsWidget" android:exported="false" android:label="Vela bills coming">
+        <receiver android:name=".BillsWidget" android:exported="false" android:label="Vela Money bills coming">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/bills_widget_info" />
         </receiver>
-        <receiver android:name=".GoalsWidget" android:exported="false" android:label="Vela goals">
+        <receiver android:name=".GoalsWidget" android:exported="false" android:label="Vela Money goals">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/goals_widget_info" />
         </receiver>
-        <receiver android:name=".RecentWidget" android:exported="false" android:label="Vela recent">
+        <receiver android:name=".RecentWidget" android:exported="false" android:label="Vela Money recent">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/recent_widget_info" />
         </receiver>
-        <receiver android:name=".QuickAddWidget" android:exported="false" android:label="Vela quick add">
+        <receiver android:name=".QuickAddWidget" android:exported="false" android:label="Vela Money quick add">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

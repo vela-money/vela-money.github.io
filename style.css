@@ -8250,3 +8250,9 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 /* 5.1.6: report an AI answer */
 .ai-report { display: block; margin-top: 10px; min-height: 32px; padding: 4px 0; font-size: var(--fs-xs); color: var(--text-2); }
 .ai-report:disabled { opacity: 0.7; }
+
+/* 5.1.7: the name is Vela Money; it stays on one line everywhere */
+.vp-name, .vp-name b, .sidebar-brand .gradient-text, .splash-title, .auth-card-name { white-space: nowrap; }
+@media (max-width: 959px) { body.is-premium .vp-name { font-size: 11px; gap: 4px; } body.is-premium .vp-name .vp-word { padding: 2px 5px; font-size: 8.5px; } }
+@media (max-width: 395px) { body.is-premium .vp-name .vp-word { display: none; } }
+@media (max-width: 380px) { .splash-title { font-size: 24px; } }

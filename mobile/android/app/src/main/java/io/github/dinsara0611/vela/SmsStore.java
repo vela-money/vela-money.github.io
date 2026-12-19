@@ -144,7 +144,7 @@ final class SmsStore {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
         Notification hidden = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_vela).setColor(0xFF9B51E0)
-            .setContentTitle("Vela").setContentText("Money moved between your accounts. Unlock to see it.").build();
+            .setContentTitle("Vela Money").setContentText("Money moved between your accounts. Unlock to see it.").build();
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_vela)
             .setColor(0xFF9B51E0)
@@ -442,7 +442,7 @@ final class SmsStore {
                 : money + " taken out at an ATM from " + info.bank;
             Notification hidden = new NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_vela).setColor(0xFF9B51E0)
-                .setContentTitle("Vela").setContentText("A bank transaction was recorded. Unlock to see it.").build();
+                .setContentTitle("Vela Money").setContentText("A bank transaction was recorded. Unlock to see it.").build();
             Intent see = new Intent(ctx, MainActivity.class);
             see.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             see.putExtra("velaRecorded", id);
@@ -465,7 +465,7 @@ final class SmsStore {
         Notification publicVersion = new NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_vela)
             .setColor(0xFF9B51E0)
-            .setContentTitle("Vela")
+            .setContentTitle("Vela Money")
             .setContentText("Bank transaction detected. Unlock to review.")
             .build();
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)

@@ -56,8 +56,8 @@ final class VelaIcon {
             java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList("LauncherDefault", "LauncherXmas", "LauncherLight", "LauncherMidnight", "LauncherOcean", "LauncherSunset"));
             for (String k : COLORS) all.add("LauncherC" + Character.toUpperCase(k.charAt(0)) + k.substring(1));
             // Turn the wanted one on first, then the others off: there is always a way to open Vela.
-            set(pm, new ComponentName(c, c.getPackageName() + "." + want), true);
-            for (String a : all) if (!a.equals(want)) set(pm, new ComponentName(c, c.getPackageName() + "." + a), false);
+            set(pm, new ComponentName(c, VelaIcon.class.getPackage().getName() + "." + want), true);
+            for (String a : all) if (!a.equals(want)) set(pm, new ComponentName(c, VelaIcon.class.getPackage().getName() + "." + a), false);
         } catch (Exception e) {
             // Icon unchanged: nothing else depends on it.
         }

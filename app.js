@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.6';
+const APP_VERSION = '5.1.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2008,7 +2008,7 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
     });
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `tab-${tab}`));
     $('page-title').textContent = TAB_TITLES[tab];
-    document.title = tab === 'dashboard' ? 'Vela · Money' : `${TAB_TITLES[tab]} · Vela`;
+    document.title = tab === 'dashboard' ? 'Vela Money' : `${TAB_TITLES[tab]} · Vela Money`;
     window.scrollTo(0, 0);
     const prevTab = playPage.last;
     renderActive();
@@ -2154,7 +2154,7 @@ const widgetData = () => {
         const accs = accAll.slice(0, 4).map(({ v, ...r }) => ({ ...r, share: Math.round((Math.abs(v) / accTop) * 100) }));
         const total = netWorth();
         const balances = {
-            title: state.accounts.length > 1 ? 'All accounts' : ((state.accounts[0] || {}).name || 'Vela'),
+            title: state.accounts.length > 1 ? 'All accounts' : ((state.accounts[0] || {}).name || 'Vela Money'),
             big: money(total), minus: total < -0.004,
             rows: state.accounts.length > 1 ? accs : [],
             count: state.accounts.length === 1 ? '1 account' : `${state.accounts.length} accounts`
@@ -3284,7 +3284,7 @@ const renderPremium = () => {
     const method = PREMIUM_METHODS.find((m) => m.id === (d ? d.method : premiumPick.method)) || PREMIUM_METHODS[0];
     const hero = `<div class="premium-hero">
             <span class="premium-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
-            <p class="premium-kicker">${d ? (d.paid ? 'Vela' : 'Demo on') : 'Vela'}</p>
+            <p class="premium-kicker">${d ? (d.paid ? 'Vela Money' : 'Demo on') : 'Vela Money'}</p>
             <h3 class="premium-name">Premium</h3>
             <p class="premium-tag">${d ? (d.paid ? 'Everything in Vela is on' : 'Everything in Vela, nothing charged') : 'Your money tracks itself'}</p>
         </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium.</span></p>` : ''}`;
@@ -6687,9 +6687,9 @@ const ntfRestrictedHelp = (s) => {
     const step = (n, done, html) => `<li class="bank-step${done ? ' is-done' : ''}"><span class="bank-step-n">${done ? '✓' : n}</span><span>${html}</span></li>`;
     return `<span><strong>Android blocks notification access for Vela because it wasn't installed from Google Play</strong> (a “Restricted setting”). Vela can't change this for you, but you can allow it once:</span>
         <ol class="bank-steps">
-            ${step(1, tried, 'Tap <em>Open Notification access</em>, tap <em>Vela</em> and try to switch it on. Android says it’s restricted: tap <em>OK</em>. This makes the next option appear.')}
+            ${step(1, tried, 'Tap <em>Open Notification access</em>, tap <em>Vela Money</em> and try to switch it on. Android says it’s restricted: tap <em>OK</em>. This makes the next option appear.')}
             ${step(2, false, 'Tap <em>Open App info</em>, then <em>⋮</em> (top right) › <em>Allow restricted settings</em>, and confirm with your PIN or fingerprint.')}
-            ${step(3, false, 'Come back, tap <em>Open Notification access</em> again, switch on <em>Vela</em> and tap <em>Allow</em>.')}
+            ${step(3, false, 'Come back, tap <em>Open Notification access</em> again, switch on <em>Vela Money</em> and tap <em>Allow</em>.')}
         </ol>
         <span class="bank-step-btns"><button type="button" class="btn btn-secondary btn-sm" data-bank-fix="ntf">Open Notification access</button><button type="button" class="btn btn-secondary btn-sm" data-bank-fix="app">Open App info</button><button type="button" class="btn btn-ghost btn-sm" data-bank-fix="check">Check again</button></span>`;
 };
@@ -6790,7 +6790,7 @@ const enableNotifTracking = async (on) => {
     setSwitch($('switch-ntf'), false);
     showConfirm({
         title: 'Read your bank apps’ transaction alerts?',
-        message: `Android will ask you to give Vela “Notification access”. With it, Android lets an app see the notifications on your phone, so only allow it if you’re comfortable.\n\nWhat Vela does with it: it reads notifications from ${found.map((a) => a.name).join(', ')} only (you can untick any of them), ignores every other app and any codes, OTPs or login alerts, keeps only what’s needed for a transaction, encrypted on this phone, and never sends it anywhere. SMS tracking keeps working as before; when the SMS and the app report the same payment, Vela adds it once.\n\nNext: in the screen that opens, turn on Vela.`,
+        message: `Android will ask you to give Vela “Notification access”. With it, Android lets an app see the notifications on your phone, so only allow it if you’re comfortable.\n\nWhat Vela does with it: it reads notifications from ${found.map((a) => a.name).join(', ')} only (you can untick any of them), ignores every other app and any codes, OTPs or login alerts, keeps only what’s needed for a transaction, encrypted on this phone, and never sends it anywhere. SMS tracking keeps working as before; when the SMS and the app report the same payment, Vela adds it once.\n\nNext: in the screen that opens, turn on Vela Money.`,
         confirmLabel: 'I agree, open settings',
         cancelLabel: 'Not now',
         danger: false,
@@ -6800,7 +6800,7 @@ const enableNotifTracking = async (on) => {
             const ln = nativePlugin('LocalNotifications');
             if (ln) await ensureNotifPermission(ln, true);
             await refreshBankStatus();
-            if (!s.notifAccess) plugin.openNotificationAccess().catch(() => showToast('Open Android Settings › Notifications › Notification access (Device & app notifications), and turn on Vela.', 'info'));
+            if (!s.notifAccess) plugin.openNotificationAccess().catch(() => showToast('Open Android Settings › Notifications › Notification access (Device & app notifications), and turn on Vela Money.', 'info'));
             else { showToast('Bank app tracking is on', 'success'); scanSms(); }
         }
     });
@@ -13060,7 +13060,7 @@ const signedIn = () => !!(state.auth.user && !state.auth.isMock);
 // On a phone's browser, Vela shows its Android app first (Google Play soon); "Use Vela in the browser" is remembered.
 const GET_APP_KEY = 'VELA_USE_WEB';
 const PLAY_LIVE = false; // switch to true when Vela is approved on Google Play (the website has the same switch)
-const PLAY_URL = 'https://play.google.com/store/apps/details?id=io.github.dinsara0611.vela';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=app.velamoney';
 const showGetApp = (force = false) => {
     const box = $('get-app');
     if (!box || isNative() || !window.matchMedia('(max-width: 767px)').matches) return;
@@ -15468,7 +15468,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
     doc.setTextColor(...ink);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
-    doc.text('Vela', L + 17, 20.5);
+    doc.text('Vela Money', L + 17, 20.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...gray);
@@ -15667,7 +15667,7 @@ const exportPdf = async (pick = { kind: 'month', y: activityMonth.y, m: activity
         if (i > 1) {
             logo(L, 8, 7);
             doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...ink);
-            doc.text('Vela', L + 9.5, 13);
+            doc.text('Vela Money', L + 9.5, 13);
             doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...gray);
             doc.text(`${isYear ? 'Annual' : 'Monthly'} Money Statement - ${title} - ${ref}`, R, 13, { align: 'right' });
             doc.setDrawColor(...line); doc.line(L, 17, R, 17);

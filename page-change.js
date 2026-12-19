@@ -105,7 +105,7 @@
         var href = url.href, app = /^\/app\/(index\.html)?$/.test(url.pathname);
         // On an Android phone with Vela installed, open the app itself; without it, Android opens Vela on the web instead
         if (app && /Android/i.test(navigator.userAgent)) {
-            href = 'intent://open#Intent;scheme=io.github.dinsara0611.vela;package=io.github.dinsara0611.vela;S.browser_fallback_url=' + encodeURIComponent(href) + ';end';
+            href = 'intent://open#Intent;scheme=io.github.dinsara0611.vela;package=app.velamoney;S.browser_fallback_url=' + encodeURIComponent(href) + ';end';
             toApp = true;
         }
         if (!app) { // fetched while the animation plays, so the next page is ready when it ends

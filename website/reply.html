@@ -4,7 +4,7 @@
 <script>if (location.hostname === 'vela-money.github.io') location.replace('https://vela-money.app' + location.pathname + location.search + location.hash);</script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Reply · Vela</title>
+    <title>Reply · Vela Money</title>
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
     <meta name="theme-color" content="#f6f2fb">
@@ -65,11 +65,13 @@
         .empty a { color: var(--violet); font-weight: 700; }
         @media (max-width: 560px) { .msg { max-width: 92%; } .send span { display: none; } .send { width: 54px; padding: 0; justify-content: center; } .head .ref { display: none; } }
         @media (prefers-reduced-motion: reduce) { .msg, .typing i { animation: none; } }
-    </style>
+        .brand { white-space: nowrap; }
+    @media (max-width: 400px) { .nav .brand { font-size: 1rem; gap: 6px; } }
+</style>
 </head>
 <body>
     <div class="top">
-        <a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(124,58,237,0.35)" stroke="#7c3aed" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#17122e" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela</a>
+        <a class="brand" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(124,58,237,0.35)" stroke="#7c3aed" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#17122e" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela Money</a>
         <span class="tag">Team reply</span>
     </div>
     <main>
@@ -94,7 +96,7 @@
         post({ action: 'check', t: t }).then(function (res) {
             if (!res.ok || !res.j.thread) { bad('It may have expired (links work for 30 days). Answer from Gmail instead: press Reply on the email.'); return; }
             var th = res.j.thread, first = th.name.split(' ')[0];
-            document.title = 'Reply to ' + first + ' · Vela';
+            document.title = 'Reply to ' + first + ' · Vela Money';
             thread.insertAdjacentHTML('afterbegin', '<div class="head"><span class="av">' + esc(first.charAt(0).toUpperCase()) + '</span><span><b>' + esc(th.name) + '</b><small>' + esc(th.topic) + '</small></span><span class="ref">Ref ' + esc(th.ref) + '</span></div>');
             log.innerHTML = '<span class="day">Message from the Contact page</span><div class="msg them"><span class="who">' + esc(first) + ' wrote</span><span class="subj">' + esc(th.subject) + '</span>' + esc(th.message) + '</div>';
             thread.insertAdjacentHTML('beforeend', '<div class="compose"><form id="f"><label for="txt" style="position:absolute;left:-9999px">Your reply</label><textarea id="txt" rows="2" maxlength="6000" placeholder="Write your reply to ' + esc(first) + '…"></textarea><button class="send" id="go" type="submit"><span>Send</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><p class="hint">' + esc(first) + ' gets this as an email from Vela, with their message quoted. They can write back by replying.</p><p class="note" id="note" role="status"></p></div>');
@@ -112,7 +114,7 @@
                 post({ action: 'reply', t: t, text: text }).then(function (r) {
                     typing.remove();
                     if (r.ok && r.j.ok) {
-                        log.insertAdjacentHTML('beforeend', '<div class="msg me"><span class="who">You · Vela team</span>' + esc(text) + '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sent to ' + esc(r.j.to || first) + '</span></div>');
+                        log.insertAdjacentHTML('beforeend', '<div class="msg me"><span class="who">You · Vela Money team</span>' + esc(text) + '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Sent to ' + esc(r.j.to || first) + '</span></div>');
                         txt.value = ''; grow();
                     } else {
                         note.textContent = r.j.error === 'bad_link' ? 'This link has expired. Answer from Gmail instead.' : r.j.error === 'slow_down' ? 'Too many replies in a short time. Try again in a little while.' : 'Your reply didn’t send. Try again.';

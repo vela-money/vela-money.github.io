@@ -72,7 +72,7 @@ public class WidgetUnlockActivity extends AppCompatActivity {
         });
         prompt.authenticate(new BiometricPrompt.PromptInfo.Builder()
             .setTitle("Show your amounts")
-            .setSubtitle("Vela widget")
+            .setSubtitle("Vela Money widget")
             .setAllowedAuthenticators(AUTH)
             .build());
     }

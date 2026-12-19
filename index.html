@@ -53,7 +53,7 @@
         if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('anim'); try { if (sessionStorage.getItem('vela-seen')) document.documentElement.classList.add('seen'); sessionStorage.setItem('vela-seen', '1'); } catch (e) { /* storage blocked */ } addEventListener('pagereveal', function (e) { if (e.viewTransition) document.documentElement.classList.add('from-page'); });
         document.documentElement.classList.add('js');
     </script>
-<script src="/page-change.js?v=1"></script>
+<script src="/page-change.js?v=2"></script>
     <style>
         @property --turn { syntax: '<angle>'; inherits: false; initial-value: -14deg; }
         :root {
@@ -635,6 +635,8 @@
             .btn-app { padding: 0 12px 0 10px; gap: 6px; font-size: .84rem; margin-left: 4px; }
         }
         @media (max-width: 370px) { .btn-app span { display: none; } .btn-app { padding: 0 12px; } }
+    .brand { white-space: nowrap; }
+    @media (max-width: 400px) { .nav .brand { font-size: 1rem; gap: 6px; } }
 </style>
 <script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/app/*"}}]}, "eagerness": "moderate"}]}</script>
 </head>
@@ -642,8 +644,8 @@
     <div class="progress" id="progress" aria-hidden="true"></div>
     <header class="nav">
         <div class="nav-pill">
-            <a class="brand" href="#top" aria-label="Vela, back to top">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#4a4366" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela</a>
+            <a class="brand" href="#top" aria-label="Vela Money, back to top">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#4a4366" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela Money</a>
             <a class="text" href="features">Features</a>
             <a class="text" href="pricing">Pricing</a>
             <a class="text" href="about">About</a>
@@ -970,7 +972,7 @@
 
     <footer>
         <div class="wrap">
-            <span>Vela · Powered by Zyton Labs</span>
+            <span>Vela Money · Powered by Zyton Labs</span>
             <nav aria-label="Footer">
                 <a href="about">About Vela</a>
                 <a href="features">Features</a>
@@ -1393,14 +1395,14 @@
 // "Get the app" on an Android phone: opens Vela if it's installed; if not, Google Play (once Vela is live there),
 // until then the "Coming soon to Google Play" screen. Chrome tells whether Vela is installed: "Open app" or "Install app".
 (function () {
-    var PKG = 'io.github.dinsara0611.vela';
+    var PKG = 'app.velamoney', LINK = 'io.github.dinsara0611.vela';
     var PLAY_LIVE = false; // switch to true when Vela is approved on Google Play
     if (!/Android/i.test(navigator.userAgent)) return;
     var buttons = document.querySelectorAll('.btn-app');
     var say = function (t) { buttons.forEach(function (a) { var s = a.querySelector('span'); if (s) s.textContent = t; a.setAttribute('aria-label', t === 'Open app' ? 'Open the Vela app' : 'Install the Vela app'); }); };
     buttons.forEach(function (a) {
         var fallback = PLAY_LIVE ? 'https://play.google.com/store/apps/details?id=' + PKG : new URL(a.getAttribute('href'), location.href).href;
-        a.href = 'intent://open#Intent;scheme=' + PKG + ';package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+        a.href = 'intent://open#Intent;scheme=' + LINK + ';package=' + PKG + ';S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
     });
     say('Install app');
     if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (apps) {
