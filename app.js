@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.1';
+const APP_VERSION = '5.1.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1856,6 +1856,7 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
         }
     }
     if (tab === 'dashboard' && currentTab !== 'dashboard') deskPlay = true;
+    clearSwapRoom();
     currentTab = tab;
     enterScreen();
     document.body.dataset.view = tab;
@@ -1916,12 +1917,64 @@ const enterScreen = () => {
     clearTimeout(enterTimer);
     enterTimer = setTimeout(() => root.classList.add('is-still'), 1100);
 };
+const standStill = () => {
+    document.documentElement.classList.add('is-still');
+    document.documentElement.classList.remove('home-play');
+    document.querySelectorAll('.pg-play, .desk.is-play').forEach((el) => el.classList.remove('pg-play', 'is-play'));
+};
+// A tab, filter or month inside a screen: only what's under it changes. The buttons stay exactly where they are under
+// your finger (before, shorter content made the page jump up) and the new content rises in once.
+// bar: the row of buttons that must not move. parts: what changes. from: how see-through the new content starts.
+let swapRoom = null; // empty room under short content, so the page has no reason to jump; goes as you scroll up
+const clearSwapRoom = () => { if (swapRoom) { swapRoom.view.style.marginBottom = ''; swapRoom = null; } };
+// How much the screen's content is too short for the page to stay at y (rest: the height of everything around it).
+const fitSwapRoom = () => {
+    const { view, rest, y } = swapRoom;
+    const room = Math.ceil(y + window.innerHeight - rest - view.offsetHeight);
+    if (room <= 0 || y <= 0) clearSwapRoom();
+    else view.style.marginBottom = `${room}px`;
+};
+// Cards off the screen get their real height a moment later (content-visibility): measure again before it is shown.
+const swapSizes = window.ResizeObserver ? new ResizeObserver(() => {
+    if (!swapRoom) return;
+    const { y } = swapRoom;
+    fitSwapRoom();
+    if (Math.abs(window.scrollY - y) > 0.5) window.scrollTo({ top: y, behavior: 'instant' });
+}) : null;
+const swapIn = (bar, parts, draw, { from = 0.2, show = false } = {}) => {
+    const view = $(`tab-${currentTab}`);
+    const anchor = view && view.querySelector(bar);
+    if (!anchor) { draw(); return; }
+    standStill();
+    const root = document.documentElement;
+    const before = anchor.getBoundingClientRect().top;
+    let y = window.scrollY;
+    const spare = root.scrollHeight + window.innerHeight;
+    clearSwapRoom();
+    view.style.marginBottom = `${spare}px`;
+    draw();
+    const now = anchor.getBoundingClientRect().top;
+    y = Math.max(0, y + now - (show && before < 80 ? 80 : before));
+    swapRoom = { view, y, rest: root.scrollHeight - spare - view.offsetHeight };
+    fitSwapRoom();
+    if (swapSizes) { swapSizes.disconnect(); swapSizes.observe(view); }
+    if (Math.abs(window.scrollY - y) > 0.5) window.scrollTo({ top: y, behavior: 'instant' });
+    if (reduceMotion() || !view.animate) return;
+    [...view.querySelectorAll(parts)].filter((el) => el.offsetHeight).slice(0, 8).forEach((el, i) => {
+        el.animate([{ opacity: from, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 320, delay: i * 25, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' });
+    });
+};
+window.addEventListener('scroll', () => {
+    if (!swapRoom) return;
+    swapRoom.y = window.scrollY;
+    fitSwapRoom();
+}, { passive: true });
+const swapPlan = (sub, show = false) => swapIn('.plan-tabs', '#plan-content > *', () => { planTab = sub; renderPlan(); }, { show });
+const swapActivity = (bar, change) => swapIn(bar, '#activity-calendar, #activity-entries > *', () => { change(); renderActivity(); });
+const swapInsights = (bar, draw) => swapIn(bar, '.segmented ~ section, .metric-grid, .chart-pair', draw, { from: 0.5 });
 const renderActive = () => {
-    if (!entering) {
-        document.documentElement.classList.add('is-still');
-        document.documentElement.classList.remove('home-play');
-        document.querySelectorAll('.pg-play, .desk.is-play').forEach((el) => el.classList.remove('pg-play', 'is-play'));
-    }
+    if (!entering) standStill();
     balanceMemo = new Map();
     viewTxMemo = new Map();
     try { renderActiveNow(); } finally { balanceMemo = null; viewTxMemo = null; }
@@ -2100,7 +2153,7 @@ const renderActiveScreen = () => {
 
 const goToPlan = (sub) => {
     planTab = sub;
-    if (currentTab === 'plan') renderPlan();
+    if (currentTab === 'plan') swapPlan(sub, true);
     else switchTab('plan');
 };
 
@@ -11093,7 +11146,7 @@ const renderDivide = () => {
 };
 // True when the whole amount goes to this one fund (its "All" button is then on).
 const divideAllIn = (id, pool) => !!divideJob && pool > 0 && Object.entries(divideJob.alloc || {}).every(([k, v]) => (k === id ? Math.abs((v || 0) - pool) < 0.005 : !(v > 0)));
-// Raising one fund lowers the others by the same amount, so the total always matches. Funds you haven't typed in
+// Raising one fund lowers the others by the same amount, and lowering one raises them, so the total always matches. Funds you haven't typed in
 // go down first, each by its share. Every key press starts again from the amounts before you began typing here,
 // so a number on its way ("1", "18", "18000") never loses what the others had.
 const lowerFunds = (alloc, ids, over) => {
@@ -11110,6 +11163,20 @@ const lowerFunds = (alloc, ids, over) => {
     });
     return round2(over - taken);
 };
+// Shares an amount between funds by what they have now (all empty: by the plan, then equally).
+const raiseFunds = (alloc, ids, more) => {
+    const plan = planSplit(divideNumbers().pool).split;
+    const weigh = [(id) => alloc[id] || 0, (id) => plan[id] || 0, () => 1].find((f) => ids.some((id) => f(id) > 0));
+    const list = ids.filter((id) => weigh(id) > 0).map((id) => [id, weigh(id)]).sort((a, b) => a[1] - b[1]);
+    let sum = list.reduce((a, [, v]) => a + v, 0);
+    let left = more;
+    list.forEach(([id, v], i) => {
+        const add = i === list.length - 1 ? left : Math.min(left, Math.round((left * v) / sum));
+        alloc[id] = round2((alloc[id] || 0) + add);
+        left = round2(left - add);
+        sum -= v;
+    });
+};
 const typeDivide = (id, typed) => {
     const job = divideJob;
     if (!job.hand || job.hand.alloc !== job.alloc) job.hand = { alloc: job.alloc, ids: [], now: null };
@@ -11117,10 +11184,18 @@ const typeDivide = (id, typed) => {
     if (h.now !== id) { h.now = id; h.start = { ...job.alloc }; h.ids = [...h.ids.filter((x) => x !== id), id]; }
     const pool = divideNumbers().pool;
     const next = { ...h.start, [id]: Math.min(pool, round2(Math.max(0, typed))) };
-    let over = round2(Object.values(next).reduce((a, v) => a + (v || 0), 0) - pool);
+    const total = (o) => round2(Object.values(o).reduce((a, v) => a + (v || 0), 0));
+    let over = round2(total(next) - pool);
+    const less = divideKeepRest ? 0 : round2(Math.min(pool, total(h.start)) - total(next));
     const others = Object.keys(next).filter((x) => x !== id);
     if (over > 0) over = lowerFunds(next, others.filter((x) => !h.ids.includes(x)), over);
     if (over > 0) lowerFunds(next, others.filter((x) => h.ids.includes(x)), over);
+    if (less > 0) {
+        // Money taken from this fund goes to the ones you haven't typed in, else to the "what's left" fund, else to all others.
+        const free = others.filter((x) => !h.ids.includes(x));
+        const restId = (divFunds().find((x) => x.mode === 'rest' && x.id !== id) || {}).id;
+        raiseFunds(next, free.length ? free : restId ? [restId] : others, less);
+    }
     Object.assign(job.alloc, next);
     document.querySelectorAll('[data-sec-alloc]').forEach((i) => { const k = i.dataset.secAlloc; if (k !== id) i.value = job.alloc[k] || ''; });
     document.querySelectorAll('[data-sec-all]').forEach((b) => b.setAttribute('aria-pressed', String(divideAllIn(b.dataset.secAll, pool))));
@@ -11138,8 +11213,8 @@ const updateDivideLeft = () => {
     el.textContent = left < -0.004 ? `Over-allocated by ${formatCurrency(-left, dcur())}. Lower an amount.`
         : left > 0.004 ? (divideKeepRest || !rest ? `${formatCurrency(left, dcur())} stays unallocated (not in any fund).` : `${formatCurrency(left, dcur())} unallocated: it goes to ${rest.name} as the remainder.`)
             : 'Fully allocated.';
-    $('divide-keep-row').hidden = !(left > 0.004);
-    setSwitch($('divide-keep'), divideKeepRest || !rest);
+    $('divide-keep-row').hidden = false; // on: lowering a fund leaves that money out instead of raising the others
+    setSwitch($('divide-keep'), divideKeepRest || (!rest && left > 0.004));
     $('btn-divide-ok').disabled = left < -0.004;
     const parts = divFunds().map((x) => [x, (job.alloc[x.id] || 0) + (n.fills.find((f) => f.to === x.id) || { amount: 0 }).amount + (x.mode === 'rest' && left > 0 && !divideKeepRest ? left : 0)]);
     $('divide-bar').innerHTML = secStackBar(parts).replace(/data-grow="([\d.]+)"/g, 'style="width:$1%" data-w="$1"').replace(/style="--cat:([^"]+)" style="width/g, 'style="--cat:$1;width');
@@ -15651,7 +15726,7 @@ const initEvents = () => {
             } else goToActivity(d.gotoActivity);
             return;
         }
-        if (d.planTab) { planTab = d.planTab; enterScreen(); renderPlan(); return; }
+        if (d.planTab) { if (d.planTab !== planTab) swapPlan(d.planTab); return; }
         if (d.editTx) { openEditTx(d.editTx); if (d.focus && $(d.focus)) setTimeout(() => { $(d.focus).scrollIntoView({ block: 'center' }); $(d.focus).focus(); }, 380); return; }
         if (d.editGoal) { openEditGoal(d.editGoal); return; }
         if (d.depositGoal) { openDeposit(d.depositGoal); if (d.depositAmount) { $('funds-amount').value = d.depositAmount; updateFundsHint(); } return; }
@@ -15709,7 +15784,7 @@ const initEvents = () => {
             (d.bankFix === 'ntf' && pl.openNotificationAccess ? pl.openNotificationAccess() : pl.openAppSettings()).catch(() => {});
             return;
         }
-        if (d.activityStatus) { activityStatus = d.activityStatus; renderActivity(); return; }
+        if (d.activityStatus) { swapActivity('#activity-status', () => { activityStatus = d.activityStatus; }); return; }
         if (d.statusFilter) { activityStatus = d.statusFilter; activityType = 'all'; activityCategory = 'all'; activityView = 'list'; switchTab('activity'); return; }
         if (d.txKind) { txKindTouched = true; setTxKind(d.txKind); return; }
         if (d.txStatus) { setTxStatus(d.txStatus === 'waiting'); return; }
@@ -15814,10 +15889,10 @@ const initEvents = () => {
         if (d.billType) { setBillType(d.billType); return; }
         if (d.debtDir) { setDebtDir(d.debtDir); return; }
         if (d.fundsMode) { setFundsMode(d.fundsMode); return; }
-        if (d.activityType) { activityType = d.activityType; activityCategory = 'all'; renderActivity(); return; }
-        if (d.filterCategory) { activityCategory = d.filterCategory; renderActivity(); return; }
-        if (d.activityView) { activityView = d.activityView; activityDay = null; enterScreen(); renderActivity(); return; }
-        if (d.calDay) { activityDay = activityDay === d.calDay ? null : d.calDay; renderActivity(); return; }
+        if (d.activityType) { swapActivity('.segmented-full', () => { activityType = d.activityType; activityCategory = 'all'; }); return; }
+        if (d.filterCategory) { swapActivity('#activity-chips', () => { activityCategory = d.filterCategory; }); return; }
+        if (d.activityView) { swapActivity('.month-nav', () => { activityView = d.activityView; activityDay = null; }); return; }
+        if (d.calDay) { swapIn('#activity-calendar', '#activity-entries > *', () => { activityDay = activityDay === d.calDay ? null : d.calDay; renderActivity(); }); return; }
         if (d.accountFilter) { activityAccount = d.accountFilter; activityType = 'all'; activityCategory = 'all'; activityView = 'list'; goToActivity('all', true); return; }
         if (d.displayCurrency) { setDisplayCurrency(d.displayCurrency); closeSheet('modal-currency'); return; }
         if (d.addCurrency) { addCurrency(d.addCurrency); return; }
@@ -15826,8 +15901,7 @@ const initEvents = () => {
         if (d.smsPickAcc) { pickSmsAccount(d.smsPickAcc); return; }
         if (d.insightsScope) {
             try { localStorage.setItem(INSIGHTS_ALL_KEY, d.insightsScope === 'all' ? '1' : '0'); } catch (e) { /* storage blocked */ }
-            renderViewBar();
-            renderAnalytics();
+            swapInsights('#insights-scope', () => { renderViewBar(); renderAnalytics(); });
             haptic();
             return;
         }
@@ -16063,18 +16137,19 @@ const initEvents = () => {
 
     let searchTimer = null;
     $('activity-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderActivity, 140); });
+    const drawMonth = () => swapActivity('.month-nav', () => {});
     $('month-prev').addEventListener('click', () => {
-        if (activityRange) { activityRange = null; const n = new Date(); activityMonth = { y: n.getFullYear(), m: n.getMonth() }; renderActivity(); return; }
+        if (activityRange) { activityRange = null; const n = new Date(); activityMonth = { y: n.getFullYear(), m: n.getMonth() }; drawMonth(); return; }
         const d = new Date(activityMonth.y, activityMonth.m - 1, 1);
         activityMonth = { y: d.getFullYear(), m: d.getMonth() };
-        renderActivity();
+        drawMonth();
     });
     $('month-next').addEventListener('click', () => {
-        if (activityRange) { activityRange = null; const n = new Date(); activityMonth = { y: n.getFullYear(), m: n.getMonth() }; renderActivity(); return; }
+        if (activityRange) { activityRange = null; const n = new Date(); activityMonth = { y: n.getFullYear(), m: n.getMonth() }; drawMonth(); return; }
         const d = new Date(activityMonth.y, activityMonth.m + 1, 1);
         if (d > new Date()) return;
         activityMonth = { y: d.getFullYear(), m: d.getMonth() };
-        renderActivity();
+        drawMonth();
     });
 
     document.querySelectorAll('.chart-time-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -16083,8 +16158,7 @@ const initEvents = () => {
         renderTrendChart();
     }));
     document.querySelectorAll('.range-btn').forEach((btn) => btn.addEventListener('click', () => {
-        analyticsRange = btn.dataset.analyticsRange;
-        renderAnalytics();
+        swapInsights('.segmented:not(.insights-scope)', () => { analyticsRange = btn.dataset.analyticsRange; renderAnalytics(); });
     }));
 
     $('btn-save-rate').addEventListener('click', () => {

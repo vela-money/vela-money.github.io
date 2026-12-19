@@ -8232,3 +8232,19 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 /* Visible from the first moment: nothing starts from an empty screen */
 @keyframes dkGlide { from { opacity: 0.4; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .view.pg-play > *, .desk.is-play * { animation: none !important; } }
+
+/* 5.1.2 — phones: opening a screen plays one movement (before: the whole screen faded in from nothing while its pieces
+   and every row in it moved too, which looked like a reload and was heavy on long lists). */
+@media (max-width: 959px) {
+    .view.active { animation: none; }
+    .view.active > * { animation: pieceIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .view.active > *:nth-child(2) { animation-delay: 25ms; }
+    .view.active > *:nth-child(3) { animation-delay: 50ms; }
+    .view.active > *:nth-child(4) { animation-delay: 75ms; }
+    .view.active > *:nth-child(5) { animation-delay: 100ms; }
+    .view.active > *:nth-child(n+6) { animation-delay: 125ms; }
+    .tx-list > li:nth-child(n+9), .day-group:nth-child(n+4) .tx-list > li { animation: none; }
+    html.is-still .view.active > *, html.is-still .tx-list > li { animation: none; }
+}
+@keyframes pieceIn { from { opacity: 0.25; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .view.active > *, .tx-list > li { animation: none; } }

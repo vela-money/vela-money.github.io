@@ -1225,6 +1225,37 @@ export async function run() {
         return (sums && ok1 && got[0] === '12000,7500,3000,3000,4500' && got[1] === '18000,5000,2000,2000,3000' && got[2].startsWith('18000,10000,') && got[4] === '0,0,30000,0,0') || JSON.stringify([got, ok1]);
     });
 
+    await T('Allocate: lowering a fund or making it zero raises the others; "Keep the rest unallocated" leaves the money out', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []) };
+        st.config.sections = [['b', 40], ['f', 25], ['t', 10], ['u', 10]].map(([id, v]) => ({ id: `av-${id}`, name: `Fund ${id}`, mode: 'percent', value: v, currency: cur, color: 'pink', icon: 'i-wallet' }))
+            .concat({ id: 'av-s', name: 'Rest', mode: 'rest', value: 0, currency: cur, color: 'blue', icon: 'i-wallet' });
+        st.config.sectionMoves = [];
+        st.transactions.push({ id: 'av-inc', type: 'income', desc: 'Pay', amount: 30000, currency: cur, category: 'Salary', date: iso(new Date()), note: '', createdAt: 1, recurringId: null, accountId: g('viewId')() === 'all' ? (st.accounts[0] || {}).id : g('viewId')(), receipt: null });
+        g('saveState')();
+        g('openDivide')('av-inc'); await wait(400);
+        const box = (id) => document.querySelector(`[data-sec-alloc="av-${id}"]`);
+        const vals = () => ['b', 'f', 't', 'u', 's'].map((id) => Number(box(id).value || 0)).join();
+        const type = (id, ...steps) => { steps.forEach((v) => { box(id).value = v; box(id).dispatchEvent(new Event('input', { bubbles: true })); }); box(id).dispatchEvent(new Event('focusout', { bubbles: true })); };
+        const got = [];
+        type('b', '18000'); type('f', '2', '2000'); type('t', '5000'); got.push(vals());
+        type('u', ''); got.push(vals());
+        type('s', '0'); got.push(vals());
+        const sums = got.every((x) => x.split(',').reduce((a, v) => a + Number(v), 0) === 30000);
+        $('divide-keep').click();
+        const before = vals();
+        type('b', '1000'); const kept = vals();
+        const others = before.split(',').slice(1).join() === kept.split(',').slice(1).join() && kept.startsWith('1000,');
+        $('divide-keep').click();
+        g('closeSheet')('modal-divide'); await wait(200);
+        const t = s();
+        t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves);
+        t.transactions = t.transactions.filter((x) => x.id !== 'av-inc');
+        g('saveState')();
+        return (sums && others && got[0].startsWith('18000,2000,5000,') && got[1] === '18000,2000,5000,0,5000') || JSON.stringify([got, before, kept]);
+    });
+
     await T('Insights "View all" opens Activity on the same period (30 days, 12 months, all time) with the same expenses total; the arrows go back to months', async () => {
         const res = {};
         for (const r of ['30', '12m', 'all']) {
@@ -2221,11 +2252,11 @@ export async function run() {
         const btn = !$('tx-allocate').hidden;
         $('tx-allocate').click(); await wait(800);
         const opened = g('openSheets').includes('modal-divide');
+        $('divide-keep').click(); await wait(50); // keep the rest out: the others don't go up
         document.querySelectorAll('[data-sec-alloc]').forEach((i) => { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
         const first = document.querySelector(`[data-sec-alloc="${needs.id}"]`);
         first.value = '10000'; first.dispatchEvent(new Event('input', { bubbles: true }));
         const keepShown = !$('divide-keep-row').hidden;
-        $('divide-keep').click(); await wait(50);
         g('confirmDivide')(); await wait(300);
         const added = sum() - before;
         // Choosing Freelance makes the next one offered.
