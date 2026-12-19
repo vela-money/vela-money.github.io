@@ -23,9 +23,9 @@ const json = (body: unknown, status = 200) =>
 
 const APP_URL = "https://vela-money.app/app/";
 function welcome(name: string) {
-  const hi = name ? `Welcome to Vela, ${name}` : "Welcome to Vela";
+  const hi = name ? `Welcome to Vela Money, ${name}` : "Welcome to Vela Money";
   return {
-    subject: name ? `Welcome to Vela, ${name}. Your account is ready` : "Welcome to Vela. Your account is ready",
+    subject: name ? `Welcome to Vela Money, ${name}. Your account is ready` : "Welcome to Vela Money. Your account is ready",
     text: `${hi}\n\nYour account is ready. Vela shows what came in, what went out and what's left each month.\n\n- Add a payment with the + button\n- Let Vela read your bank SMS (Android) so payments add themselves\n- Set a monthly budget and see how you're doing\n\nOpen Vela: ${APP_URL}\n\nYour entries are saved to your account, so they're there on every phone and computer you sign in on.`,
     html: layout({
       preheader: "Your account is ready. Here's how to get started.",
@@ -39,7 +39,7 @@ function welcome(name: string) {
       ]),
       button: ["Open Vela", APP_URL],
       button2: ["How it works", SITE + "website/#sort"],
-      foot: "Your entries are saved to your account, so they're there on every phone and computer you sign in on.<br>Didn't make a Vela account? You can ignore this email.",
+      foot: "Your entries are saved to your account, so they're there on every phone and computer you sign in on.<br>Didn't make a Vela Money account? You can ignore this email.",
     }),
   };
 }
@@ -75,7 +75,7 @@ function life(name: string) {
     subject: name ? `Thank you, ${name}: Vela Premium is yours for life` : "Thank you: Vela Premium is yours for life",
     text: `Thank you${name ? `, ${name}` : ""}\n\nYou helped Vela from the very start. As a thank-you, your account has Vela Premium for life. Nothing to pay, ever.\n\n- Bank alerts recorded for you\n- Vela AI: ask about your money in plain words\n- PDF reports and spreadsheet export\n- Receipt photos, unlimited goals and funds\n- Your own colours and font\n\nIt's already on. Open Vela and sign in with this email: Settings shows "Vela Premium - On for life".\n${APP_URL}\n\nWith thanks,\nDinsara, Zyton Labs`,
     html: layout({
-      preheader: "A thank-you from Vela: Premium for life, nothing to pay.",
+      preheader: "A thank-you from Vela Money: Premium for life, nothing to pay.",
       badge: "Premium for life",
       title: name ? `Thank you, ${name}` : "Thank you",
       subtitle: "You helped Vela from the very start. As a thank-you, your account has <b>Vela Premium for life</b>. Nothing to pay, ever.",

@@ -14,7 +14,7 @@ export async function sendMail(m: { to: string; bcc?: string; replyTo?: string; 
   const from = (Deno.env.get("MAIL_FROM") ?? "").trim();
   const gmail = (Deno.env.get("CONTACT_GMAIL") ?? "").trim();
   const pass = (Deno.env.get("CONTACT_GMAIL_PASS") ?? "").replace(/\s+/g, "");
-  const replyTo = m.replyTo || (gmail ? `Vela <${gmail}>` : undefined);
+  const replyTo = m.replyTo || (gmail ? `Vela Money <${gmail}>` : undefined);
   if (key && from) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -27,7 +27,7 @@ export async function sendMail(m: { to: string; bcc?: string; replyTo?: string; 
   if (!gmail || !pass) throw new Error("mail_not_configured");
   const c = new SMTPClient({ connection: { hostname: "smtp.gmail.com", port: 465, tls: true, auth: { username: gmail, password: pass } } });
   try {
-    await c.send({ from: `Vela <${gmail}>`, to: m.to, ...(m.bcc ? { bcc: m.bcc } : {}), ...(replyTo ? { replyTo } : {}), subject: m.subject, content: m.text, html: m.html });
+    await c.send({ from: `Vela Money <${gmail}>`, to: m.to, ...(m.bcc ? { bcc: m.bcc } : {}), ...(replyTo ? { replyTo } : {}), subject: m.subject, content: m.text, html: m.html });
   } finally {
     try { await c.close(); } catch { /* ignore */ }
   }
@@ -114,7 +114,7 @@ ${buttons}
 <tr><td style="padding:22px 18px 0;font-size:12.5px;line-height:1.65;color:${MUTED};text-align:center;">
   ${o.foot}
   <div style="padding-top:14px;">${link("Website", SITE)} &nbsp;&middot;&nbsp; ${link("Privacy", SITE + "privacy")} &nbsp;&middot;&nbsp; ${link("Terms", SITE + "terms")} &nbsp;&middot;&nbsp; ${link("Contact", SITE + "website/contact")}</div>
-  <div style="padding-top:12px;font-size:12px;color:#a39cb8;">You get this email because of your Vela account. Vela is made by <strong style="color:${VIOLET};">Zyton Labs</strong>, Sri Lanka.</div>
+  <div style="padding-top:12px;font-size:12px;color:#a39cb8;">You get this email because of your Vela Money account. Vela Money is made by <strong style="color:${VIOLET};">Zyton Labs</strong>, Sri Lanka.</div>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }

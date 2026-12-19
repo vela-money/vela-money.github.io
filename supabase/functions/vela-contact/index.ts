@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     const answerHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td bgcolor="#f3edff" style="background:#f3edff;border-radius:18px;padding:18px 20px;"><div style="font-size:12px;font-weight:700;color:#7c3aed;padding-bottom:8px;">The Vela team</div><div style="font-size:15.5px;line-height:1.7;color:#17122b;">${esc(answer).replace(/\n/g, "<br>")}</div></td></tr></table>`;
     const mail = {
       subject: `Re: ${th.s} (Ref ${th.r})`,
-      text: `Hi ${firstR},\n\n${answer}\n\nThe Vela team\n\n---\nYou wrote (${th.r}):\n${th.s}\n${th.m}\n\nReply to this email to write back.`,
+      text: `Hi ${firstR},\n\n${answer}\n\nThe Vela Money team\n\n---\nYou wrote (${th.r}):\n${th.s}\n${th.m}\n\nReply to this email to write back.`,
       html: layout({
         preheader: answer.slice(0, 120),
         badge: `Ref ${th.r}`,
@@ -142,7 +142,7 @@ Deno.serve(async (req) => {
     html: layout({
       preheader: `${name}: ${subject}`,
       badge: "New message",
-      title: `${name} wrote to Vela`,
+      title: `${name} wrote to Vela Money`,
       subtitle: `Press <b>Reply to ${esc(first)}</b> to answer on Vela's reply page. ${esc(first)} gets it as a Vela email.`,
       body: rows([["From", esc(name)], ["Email", `<a href="${esc(mailto)}" style="color:#6d28d9;text-decoration:none;">${esc(email)}</a>`], ["Topic", esc(topic)], ["Reference", esc(ref)]]) +
         quote(subject, message),
@@ -152,12 +152,12 @@ Deno.serve(async (req) => {
   };
   const toPerson = {
     subject: `We got your message (Ref ${ref})`,
-    text: `Hi ${first},\n\nThanks for writing to Vela. We got your message and we'll reply to this email address soon, usually within 1 to 2 days.\n\nYour reference: ${ref}\n\n${topic}: ${subject}\n${message}\n\nPlease don't send passwords, PINs, codes or card numbers by email. Vela will never ask for them.\n\nThe Vela team\n${SITE}`,
+    text: `Hi ${first},\n\nThanks for writing to Vela Money. We got your message and we'll reply to this email address soon, usually within 1 to 2 days.\n\nYour reference: ${ref}\n\n${topic}: ${subject}\n${message}\n\nPlease don't send passwords, PINs, codes or card numbers by email. Vela will never ask for them.\n\nThe Vela Money team\n${SITE}`,
     html: layout({
       preheader: "Thanks for writing. We'll reply soon, usually within 1 to 2 days.",
       badge: `Ref ${ref}`,
       title: `Thanks, ${first}. We got your message.`,
-      subtitle: "A real person on the Vela team reads every message.",
+      subtitle: "A real person on the Vela Money team reads every message.",
       body: para(`Here's a copy of what you sent. If you want to add something, just reply to this email.`) +
         quote(subject, message) +
         steps("What happens next", [
@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
         ]),
       button: ["Open Vela", SITE + "app/"],
       button2: ["Read the FAQ", SITE + "website/contact#faq"],
-      foot: "Please don't send passwords, PINs, codes or card numbers by email. Vela will never ask for them.<br>Didn't write to Vela? You can ignore this email.",
+      foot: "Please don't send passwords, PINs, codes or card numbers by email. Vela will never ask for them.<br>Didn't write to Vela Money? You can ignore this email.",
     }),
   };
 
@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
   // 1. The team's copy first: the page waits only for this one.
   const team = smtp();
   try {
-    await team.send({ from: `Vela Contact <${GMAIL}>`, to: TO, replyTo: `${name} <${email}>`, subject: toTeam.subject, content: toTeam.text, html: toTeam.html });
+    await team.send({ from: `Vela Money Contact <${GMAIL}>`, to: TO, replyTo: `${name} <${email}>`, subject: toTeam.subject, content: toTeam.text, html: toTeam.html });
   } catch (err) {
     console.error("Contact mail failed", String(err).slice(0, 300));
     return json({ error: "send_failed" }, 502);
