@@ -4378,7 +4378,7 @@ export async function run() {
         return (onTop && mfaAbove && said) || `approval on top ${onTop} (top is ${top && (top.id || top.className)}), code box above ${mfaAbove}, says use the code ${said}`;
     });
 
-    await T('About you: an account without a name is asked for name and phone; saved to the account; unverified without SMS, checked with a code when SMS is on', async () => {
+    await T('About you: an account without a name is asked for name and phone; a number is kept only after the right SMS code, fake ones are refused', async () => {
         const keepUser = s().auth.user; const keepMock = s().auth.isMock; const keepOn = g('phoneAuthOn');
         const sent = { profile: null, data: null, phone: null, otp: null };
         const real = g('supabaseClient');
@@ -4393,20 +4393,22 @@ export async function run() {
             const asks = g('needAbout')();
             let went = 0;
             g('askAboutIfNeeded')(() => { went++; }); await wait(400);
-            const open = g('isSheetOpen')('modal-about') && /not verified/.test($('ab-hint').textContent);
+            const open = g('isSheetOpen')('modal-about') && $('ab-phone').hidden;
             $('ab-name').value = ''; $('btn-ab-go').click(); await wait(100);
             const needsName = sent.profile === null;
             $('ab-name').value = 'Kamal Perera'; $('ab-country').value = 'LK'; $('ab-number').value = '077 123 4567';
             $('btn-ab-go').click(); await wait(900);
             const u = s().auth.user;
-            const saved = !!sent.profile && sent.profile.full_name === 'Kamal Perera' && sent.data.vela_phone === '+94771234567' && u.phone === '+94771234567' && !u.phone_ok && sent.phone === null && !g('needAbout')() && went === 1 && $('about-state').textContent === 'Not verified';
+            const saved = !!sent.profile && sent.profile.full_name === 'Kamal Perera' && !sent.data.vela_phone && !u.phone && !u.phone_ok && sent.phone === null && !g('needAbout')() && went === 1 && $('btn-about').hidden;
             // SMS is on: the same number is sent a code, a wrong one is refused, the right one verifies it.
             (0, eval)('phoneAuthOn = true');
             g('openAbout')(); await wait(400);
-            $('btn-ab-go').click(); await wait(500);
-            const asked = sent.phone === '+94771234567' && !$('ab-step-code').hidden;
+            let fakes = !$('ab-phone').hidden;
+            for (const bad of ['0777777777', '0112345678', '0791234567', '12']) { $('ab-number').value = bad; $('btn-ab-go').click(); await wait(80); fakes = fakes && sent.phone === null; }
+            $('ab-number').value = '077 318 2946'; $('btn-ab-go').click(); await wait(500);
+            const asked = fakes && sent.phone === '+94773182946' && !$('ab-step-code').hidden && !s().auth.user.phone;
             $('ab-code').value = '000000'; await g('aboutVerify')();
-            const refused = !u.phone_ok && $('ab-msg').textContent !== '';
+            const refused = !u.phone && !u.phone_ok && $('ab-msg').textContent !== '';
             $('ab-code').value = '123456'; await g('aboutVerify')(); await wait(600);
             const verified = s().auth.user.phone_ok && sent.otp.type === 'phone_change' && $('about-state').textContent === 'Verified' && !g('isSheetOpen')('modal-about');
             out = (asks && open && needsName && saved && asked && refused && verified) || `asks ${asks}, open ${open}, name needed ${needsName}, saved ${saved} (${JSON.stringify(sent)}, went ${went}), code asked ${asked}, wrong refused ${refused}, verified ${verified}`;
@@ -4414,7 +4416,7 @@ export async function run() {
             if (g('isSheetOpen')('modal-about')) await close('modal-about');
             (0, eval)('supabaseClient = window.__aboutReal');
             window.__aboutOn = keepOn; (0, eval)('phoneAuthOn = window.__aboutOn');
-            localStorage.removeItem('VELA_ABOUT_about-u');
+            localStorage.removeItem('VELA_ABOUT_about-u'); localStorage.removeItem('VELA_ABOUT_about-u_PHONE');
             s().auth.user = keepUser; s().auth.isMock = keepMock; s().sync = {}; g('saveState')(); g('updateUserProfileUI')();
         }
         return out;

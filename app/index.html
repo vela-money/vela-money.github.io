@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.0.3">
+    <link rel="stylesheet" href="style.css?v=5.0.4">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -1238,7 +1238,7 @@
                         <label class="field-label" for="ab-name">Your name</label>
                         <input type="text" id="ab-name" class="input" autocomplete="name" maxlength="60" placeholder="Your name">
                     </div>
-                    <div class="field">
+                    <div class="field" id="ab-phone" hidden>
                         <label class="field-label" for="ab-number">Phone number</label>
                         <div class="ph-number-row">
                             <label class="ph-cc"><span id="ab-dial" aria-hidden="true">+94</span><select id="ab-country" aria-label="Country"></select></label>
@@ -2595,7 +2595,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.0.3"></script>
+    <script src="app.js?v=5.0.4"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

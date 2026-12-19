@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.0.3';
+const APP_VERSION = '5.0.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -12551,9 +12551,10 @@ const updateUserProfileUI = () => {
     const nameInput = $('profile-username');
     if (nameInput && document.activeElement !== nameInput) nameInput.value = user && user.full_name ? user.full_name : '';
     if ($('btn-about')) {
-        $('btn-about').hidden = !cloud;
-        $('about-phone').textContent = cloud && user.phone ? user.phone : 'Add your phone number';
-        $('about-state').textContent = !cloud || !user.phone ? 'Add' : user.phone_ok ? 'Verified' : 'Not verified';
+        const proven = cloud && !!user.phone && user.phone_ok;
+        $('btn-about').hidden = !proven && !(cloud && phoneAuthOn); // no SMS codes yet: nothing to add
+        $('about-phone').textContent = proven ? user.phone : 'Add and verify your number';
+        $('about-state').textContent = proven ? 'Verified' : 'Add';
     }
     const logout = $('btn-auth-logout');
     if (logout) {
@@ -12788,6 +12789,7 @@ const checkPhoneAuth = async () => {
         } catch (e) { return; /* offline: ask again next time */ }
     }
     btn.hidden = !phoneAuthOn;
+    updateUserProfileUI();
 };
 const authServerReachable = async () => {
     try {
@@ -13161,7 +13163,7 @@ const finishSession = async (user) => {
     } catch (err) { /* profile is optional */ }
 
     const sameUserAgain = previousCloudUser === user.id;
-    state.auth.user = { id: user.id, email: user.email || null, phone: user.phone ? `+${String(user.phone).replace(/^\+/, '')}` : meta.vela_phone || null, phone_ok: !!user.phone && !!user.phone_confirmed_at,
+    state.auth.user = { id: user.id, email: user.email || null, phone: user.phone ? `+${String(user.phone).replace(/^\+/, '')}` : null, phone_ok: !!user.phone && !!user.phone_confirmed_at, // only the server's own proof counts
         // A name that is only the start of the email (or nothing) was never chosen. Not read (offline): don't ask now.
         named: !profileRead || !!meta.vela_name || (fullName !== mailName && fullName !== 'Vela user'), about_done: !profileRead || !!meta.vela_about, full_name: fullName, avatar_url: avatarUrl };
     state.auth.isMock = false;
@@ -13707,7 +13709,7 @@ const openPhoneSignIn = () => {
 };
 const phoneSend = async () => {
     const e164 = toE164(dialCode(), $('ph-number').value);
-    if (!e164) { fieldError($('ph-number'), 'Type your mobile number, like 77 123 4567.'); return; }
+    if (!e164 || fakeNumber(e164)) { fieldError($('ph-number'), 'Type your mobile number, like 77 123 4567.'); return; }
     const name = $('ph-name').value.trim();
     await withBusy($('btn-ph-go'), async () => {
         const { error } = await supabaseClient.auth.signInWithOtp({ phone: e164, options: name ? { data: { full_name: name, username: name } } : {} });
@@ -13754,17 +13756,23 @@ const phoneVerify = async () => {
 };
 /* ---- About you: the name and phone number of an account. Asked once after an account is made, and on a later sign-in
    when the account still has no name of its own (only the start of the email) or was never asked for a number.
-   The number is optional. It is kept in the person's own sign-in record, and is checked with an SMS code when the
-   server can send SMS (the same switch as phone sign-in); until then it is kept as "Not verified". ---- */
+   The number is optional, and only a proven one is ever kept: it is saved by the server when the 6-digit code sent to
+   it by SMS comes back right. While the server can't send SMS (the same switch as phone sign-in), no number is asked. ---- */
 const about = { then: null, step: 'form', e164: '', timer: 0 };
 const aboutKey = () => `VELA_ABOUT_${state.auth.user ? state.auth.user.id : ''}`;
-const needAbout = () => canSync() && !!state.auth.user && (state.auth.user.named ? !state.auth.user.about_done && !storage.get(aboutKey()) : storage.get(aboutKey()) !== todayISO()); // no name: once a day at most
+const needAbout = () => canSync() && !!state.auth.user && (state.auth.user.named ? phoneAuthOn === true && !state.auth.user.phone_ok && !storage.get(`${aboutKey()}_PHONE`) : storage.get(aboutKey()) !== todayISO()); // no name: once a day at most; the number: once
+// Numbers nobody can own: one digit repeated, or counting up or down. (A real but wrong number never gets the code back.)
+const fakeNumber = (e164) => {
+    const d = e164.replace(/\D/g, '').slice(-7);
+    if (/^(\d)\1+$/.test(d) || '01234567890123456789'.includes(d) || '98765432109876543210'.includes(d)) return true;
+    return /^\+94/.test(e164) && !/^\+947[0-8]\d{7}$/.test(e164); // Sri Lankan mobiles: 070 to 078 and 7 more digits
+};
 const aboutShowStep = (step) => {
     about.step = step;
     $('ab-step-form').hidden = step !== 'form';
     $('ab-step-code').hidden = step !== 'code';
     $('btn-ab-go').textContent = step === 'form' ? 'Save' : 'Verify';
-    $('btn-ab-later').textContent = step === 'form' ? 'Not now' : 'Verify later';
+    $('btn-ab-later').textContent = step === 'form' ? 'Not now' : 'Change number';
 };
 const openAbout = async (then = null) => {
     const u = state.auth.user;
@@ -13777,19 +13785,23 @@ const openAbout = async (then = null) => {
     $('ab-msg').textContent = '';
     paintOtp($('ab-otp'), $('ab-code'));
     aboutShowStep('form');
-    const hint = () => { $('ab-hint').textContent = phoneAuthOn ? 'Optional. We text a 6-digit code to check it is yours.' : 'Optional. Vela can\u2019t send SMS codes yet, so the number is kept as not verified.'; };
-    hint();
+    const showPhone = () => { $('ab-phone').hidden = phoneAuthOn !== true; };
+    $('ab-hint').textContent = 'Optional. We text a 6-digit code to it. The number is saved only when the code is right.';
+    showPhone();
     openOrSwap('modal-about');
-    if (phoneAuthOn === null) { await checkPhoneAuth(); hint(); }
+    if (phoneAuthOn === null) { await checkPhoneAuth(); showPhone(); }
 };
 // Closed in any way (saved, Not now, swiped down): what was waiting for it goes on.
 const aboutClosed = () => {
-    if (state.auth.user) storage.set(aboutKey(), todayISO());
+    if (state.auth.user) { storage.set(aboutKey(), todayISO()); if (phoneAuthOn) storage.set(`${aboutKey()}_PHONE`, '1'); }
+    clearInterval(about.timer);
+    about.e164 = '';
     const t = about.then;
     about.then = null;
     if (t) setTimeout(t, 350);
 };
-const askAboutIfNeeded = (then = null, first = false) => {
+const askAboutIfNeeded = async (then = null, first = false) => {
+    if (phoneAuthOn === null && canSync()) await checkPhoneAuth();
     if (!needAbout()) { if (then) then(); return; }
     $('about-count').hidden = !first;
     openAbout(then);
@@ -13797,29 +13809,29 @@ const askAboutIfNeeded = (then = null, first = false) => {
 const aboutSave = async () => {
     const name = $('ab-name').value.trim().replace(/\s+/g, ' ');
     if (name.length < 2) { fieldError($('ab-name'), 'Type your name.'); return; }
-    const typed = $('ab-number').value.trim();
+    const typed = phoneAuthOn ? $('ab-number').value.trim() : '';
     const e164 = typed ? toE164(dialCode('ab'), typed) : '';
-    if (typed && !e164) { fieldError($('ab-number'), 'That number doesn\u2019t look right. Type it like 77 123 4567, or leave it empty.'); return; }
+    if (typed && (!e164 || fakeNumber(e164))) { fieldError($('ab-number'), 'That number doesn\u2019t look right. Type it like 77 123 4567, or leave it empty.'); return; }
     await withBusy($('btn-ab-go'), async () => {
         const u = state.auth.user;
         const same = !!e164 && e164 === u.phone && u.phone_ok;
         try {
             const { error: pErr } = await supabaseClient.from('profiles').upsert({ id: u.id, full_name: name, username: name, updated_at: new Date().toISOString() });
             if (pErr) throw pErr;
-            const { error } = await supabaseClient.auth.updateUser({ data: { vela_name: name, vela_phone: e164 || null, vela_about: true } });
+            const { error } = await supabaseClient.auth.updateUser({ data: { vela_name: name, vela_phone: null, vela_about: true } });
             if (error) throw error;
         } catch (err) {
             console.warn('About you not saved:', err);
             fieldError($('ab-name'), 'Couldn\u2019t save. Check the internet and try again.');
             return;
         }
-        Object.assign(u, { full_name: name, named: true, about_done: true, phone: e164 || null, phone_ok: same });
+        Object.assign(u, { full_name: name, named: true, about_done: true });
         saveState();
         updateUserProfileUI();
         renderActive();
-        if (e164 && !same && phoneAuthOn) { await aboutSendCode(e164); return; }
+        if (e164 && !same) { await aboutSendCode(e164); return; }
         closeSheet('modal-about');
-        showToast(e164 && !same ? 'Saved. The number is not verified yet.' : 'Saved', 'success');
+        showToast('Saved', 'success');
     });
 };
 const aboutSendCode = async (e164) => {
@@ -13829,6 +13841,7 @@ const aboutSendCode = async (e164) => {
         return false;
     }
     about.e164 = e164;
+    about.wrong = 0;
     $('ab-sent').textContent = `We sent a 6-digit code to ${maskPhone(e164)}.`;
     $('ab-code').value = '';
     $('ab-msg').textContent = '';
@@ -13853,7 +13866,11 @@ const aboutVerify = async () => {
     if (code.length !== 6) { msg('Type all 6 digits.'); return; }
     await withBusy($('btn-ab-go'), async () => {
         const { error } = await supabaseClient.auth.verifyOtp({ phone: about.e164, token: code, type: 'phone_change' });
-        if (error) { msg(phoneError(error)); $('ab-code').value = ''; paintOtp($('ab-otp'), $('ab-code')); $('ab-code').focus(); return; }
+        if (error) {
+            about.wrong = (about.wrong || 0) + 1;
+            if (about.wrong >= 5) { clearInterval(about.timer); aboutShowStep('form'); fieldError($('ab-number'), 'Too many wrong codes. Check the number and ask for a new code.'); return; }
+            msg(phoneError(error)); $('ab-code').value = ''; paintOtp($('ab-otp'), $('ab-code')); $('ab-code').focus(); return;
+        }
         Object.assign(state.auth.user, { phone: about.e164, phone_ok: true });
         saveState();
         updateUserProfileUI();
@@ -16275,7 +16292,7 @@ const initEvents = () => {
     $('del-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btn-del-go').click(); } });
     $('ab-country').addEventListener('change', () => { showDial('ab'); $('ab-number').focus(); });
     $('btn-ab-go').addEventListener('click', () => (about.step === 'form' ? aboutSave() : aboutVerify()));
-    $('btn-ab-later').addEventListener('click', () => closeSheet('modal-about'));
+    $('btn-ab-later').addEventListener('click', () => (about.step === 'code' ? aboutShowStep('form') : closeSheet('modal-about')));
     $('btn-ab-resend').addEventListener('click', () => aboutSendCode(about.e164));
     $('ab-code').addEventListener('input', () => { if (paintOtp($('ab-otp'), $('ab-code')).length === 6) aboutVerify(); });
     $('ph-country').addEventListener('change', () => { showDial(); $('ph-number').focus(); });
