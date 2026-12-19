@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.2';
+const APP_VERSION = '5.1.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11415,7 +11415,41 @@ const openFundCheck = () => {
     $('fund-check-body').innerHTML = html;
     openOrSwap('modal-fund-check');
 };
+// The account this sheet works on: the fund's own one, or (a fund for every account) the account you're looking at.
+// Without it, money added while looking at a bank stayed "not tied to one account" and that bank's figures never moved.
+const secMoveAcc = (fund) => {
+    const accs = fundAccs(fund);
+    if (accs.length) return accs.length === 1 ? accs[0] : null;
+    return fund && viewAccountObj() ? viewId() : null;
+};
+// Money put into funds for every account by hand, without an account, that this account has room for (newest first).
+const untiedAdds = (accId) => {
+    let free = accountFreeMoney(accId);
+    const por = fundPortions();
+    const open = {};
+    return secMoves().filter((m) => m.kind === 'add' && m.to && !m.from && !m.accountId && secById(m.to) && !fundAccs(secById(m.to)).length).reverse().filter((m) => {
+        const v = toDisplay(m.amount, m.currency);
+        if (open[m.to] === undefined) open[m.to] = (por[m.to] || {})[''] || 0;
+        if (!(v > 0.004) || v > open[m.to] + 0.004 || v > free + 0.004) return false;
+        open[m.to] -= v; free -= v;
+        return true;
+    });
+};
+const tieAdds = () => {
+    const a = viewAccountObj();
+    const list = a ? untiedAdds(a.id) : [];
+    if (!list.length) return;
+    const ids = new Set(list.map((m) => m.id));
+    state.config.sectionMoves = secMoves().map((m) => (ids.has(m.id) ? { ...m, accountId: a.id } : m));
+    if (!commitState('That')) return;
+    haptic('MEDIUM');
+    showToast(`Counted in ${a.name}. Not in a fund: ${formatCurrency(accountFreeMoney(a.id), dcur())}.`, 'success');
+    if (openSheets.includes('modal-section-view')) renderSectionView();
+    renderActive();
+};
 const fundFreeAll = (fund) => {
+    const own = secMoveAcc(fund);
+    if (own) return Math.max(0, accountFreeMoney(own));
     const accs = fundAccs(fund);
     if (accs.length === 1) return Math.max(0, accountFreeMoney(accs[0]));
     if (accs.length > 1) return round2(accs.reduce((a, id) => a + Math.max(0, accountFreeMoney(id)), 0));
@@ -11445,9 +11479,12 @@ const updateSecMoveHint = () => {
     const cur = dcur();
     const fund = secById(mode === 'add' ? $('sec-move-to').value : $('sec-move-from').value);
     if (!fund) { $('sec-move-hint').textContent = ''; return; }
-    const acc = fundAccs(fund).length === 1 && state.accounts.find((a) => a.id === fundAccs(fund)[0]);
+    const acc = state.accounts.find((a) => a.id === secMoveAcc(fund));
+    const free = acc ? Math.max(0, accountFreeMoney(acc.id, bal)) : 0;
+    const typed = Math.max(0, toNumber($('sec-move-amount').value, 0));
     $('sec-move-hint').textContent = mode === 'add'
-        ? (acc ? `Sets money aside from ${acc.name}: ${formatCurrency(Math.max(0, accountFreeMoney(acc.id, bal)), cur)} is free (not in a fund). The account balance itself doesn't change.` : 'Sets money aside for this fund (an opening balance, or extra money you put away).')
+        ? (acc ? (typed > 0 && typed <= free + 0.004 ? `${acc.name}, not in a fund: ${formatCurrency(free, cur)} now, ${formatCurrency(Math.max(0, free - typed), cur)} after this. ${fund.name} goes up to ${formatCurrency((bal[fund.id] || 0) + typed, cur)}.`
+            : `${acc.name} has ${formatCurrency(free, cur)} not in a fund. What you add comes out of that${typed > 0 ? ', and this is more than it has' : ''}. The account balance itself doesn't change.`) : 'Sets money aside for this fund (an opening balance, or extra money you put away).')
         : mode === 'out' ? `${fund.name} has ${formatCurrency(bal[fund.id] || 0, cur)}. Taken-out money is free to spend again; it stays in your account.`
             : `${fund.name} has ${formatCurrency(bal[fund.id] || 0, cur)}. Moving between funds doesn't change your accounts.`;
 };
@@ -11477,8 +11514,8 @@ const submitSecMove = () => {
     if (from && amount > (bal[from] || 0) + 0.004) return fieldError($('sec-move-amount'), shortfallText(bal[from] || 0, amount));
     if (mode === 'add') {
         const fund = secById(to);
-        if (split) { /* checked per account above */ } else if (fund && fundAccs(fund).length === 1) {
-            const free = accountFreeMoney(fundAccs(fund)[0], bal);
+        if (split) { /* checked per account above */ } else if (secMoveAcc(fund)) {
+            const free = accountFreeMoney(secMoveAcc(fund), bal);
             if (amount > free + 0.004) return fieldError($('sec-move-amount'), shortfallText(free, amount));
         } else if (fund) {
             const free = round2(netWorth() - secList().reduce((a, x) => a + Math.max(0, bal[x.id] || 0), 0));
@@ -11488,15 +11525,28 @@ const submitSecMove = () => {
     const token = secMoveToken;
     secMoveToken = null;
     const kind = mode === 'add' ? 'add' : mode === 'out' ? 'out' : 'move';
-    const oneAcc = (() => { const f = secById(from || to); return f && fundAccs(f).length === 1 ? fundAccs(f)[0] : null; })();
-    const parts = split ? split.map((x) => ({ acc: x.acc, amount: x.amount })) : [{ acc: oneAcc, amount }];
+    const oneAcc = secMoveAcc(secById(from || to));
+    let parts = split ? split.map((x) => ({ acc: x.acc, amount: x.amount })) : [{ acc: oneAcc, amount }];
+    if (!split && from && !fundAccs(secById(from)).length) {
+        // Out of a fund for every account: first what it holds in the account you're looking at, then what isn't tied
+        // to one, then the others. Each piece keeps its account, so no account gains or loses by it.
+        const por = fundPortions()[from] || {};
+        const toAccs = to ? fundAccs(secById(to)) : [];
+        let rest = amount;
+        parts = [oneAcc || '', '', ...Object.keys(por).sort((a, b) => por[b] - por[a])].filter((k, i, l) => l.indexOf(k) === i).map((k) => {
+            const v = round2(Math.min(rest, Math.max(0, por[k] || 0)));
+            rest = round2(rest - v);
+            return { acc: !toAccs.length || toAccs.includes(k) ? k : null, amount: v };
+        }).filter((x) => x.amount > 0);
+        if (rest > 0) parts.push({ acc: null, amount: rest });
+    }
     state.config.sectionMoves = [...secMoves(), ...parts.map((x) => ({ id: generateId(), date, kind, incomeId: null, from, to, amount: x.amount, currency: dcur(), ...(x.acc ? { accountId: x.acc } : {}), ...(note ? { note: note.slice(0, 120) } : {}) }))];
     if (!commitState('That')) { secMoveToken = token; return false; }
     haptic('MEDIUM');
     closeSheet('modal-sec-move');
     const after = sectionBalances();
     const f = secById(to || from);
-    showToast(mode === 'add' ? `${formatCurrency(amount, dcur())} added to ${f.name}. Now ${formatCurrency(after[f.id], dcur())}.`
+    showToast(mode === 'add' ? `${formatCurrency(amount, dcur())} added to ${f.name}. Now ${formatCurrency(after[f.id], dcur())}.${!split && oneAcc ? ` Not in a fund: ${formatCurrency(accountFreeMoney(oneAcc), dcur())}.` : ''}`
         : mode === 'out' ? `${formatCurrency(amount, dcur())} taken out of ${f.name}. Now ${formatCurrency(after[f.id], dcur())}.`
             : `${formatCurrency(amount, dcur())} moved from ${secById(from).name} to ${secById(to).name}`, 'success');
     if (openSheets.includes('modal-section-view')) renderSectionView();
@@ -11954,7 +12004,12 @@ const planSectionsHtml = () => {
         const free = round2(inAcc - held);
         return `<div class="fund-check" data-state="${free < -0.004 ? 'over' : 'ok'}">
                 ${row(`In ${escapeHtml(viewing.name)}`, inAcc)}${row('In its funds', held)}${row('Not in a fund', free, free < 0 ? 'text-expense' : '')}
-                ${free < -0.004 ? `<p class="field-hint text-expense">Its funds hold ${escapeHtml(formatCurrency(-free, cur))} more than the account has. Take some out, or record the missing income.</p>` : '<p class="field-hint">Funds are part of this account\'s money set aside for a purpose, not extra money.</p>'}</div>`;
+                ${free < -0.004 ? `<p class="field-hint text-expense">Its funds hold ${escapeHtml(formatCurrency(-free, cur))} more than the account has. Take some out, or record the missing income.</p>` : '<p class="field-hint">Funds are part of this account\'s money set aside for a purpose, not extra money.</p>'}
+                ${(() => {
+            const loose = untiedAdds(viewing.id);
+            const sum = loose.reduce((a, m) => a + toDisplay(m.amount, m.currency), 0);
+            return loose.length ? `<div class="fund-reconcile" data-state="free">${icon('i-info', 'ic ic-sm')}<span>${escapeHtml(formatCurrency(sum, cur))} you added by hand isn't counted in an account yet.</span><button type="button" class="btn btn-secondary btn-xs" data-action="fund-tie">Count it in ${escapeHtml(viewing.name)}</button></div>` : '';
+        })()}</div>`;
     })()}
             <div class="row-actions" style="margin-top:var(--sp-3)">
                 <button type="button" class="btn btn-primary btn-sm" data-action="sec-add-money">${icon('i-plus', 'ic ic-sm')} Add</button>
@@ -15858,6 +15913,7 @@ const initEvents = () => {
         }
         if (d.action === 'sec-save') { submitSection(); return; }
         if (d.action === 'sec-delete') { deleteSection(); return; }
+        if (d.action === 'fund-tie') { tieAdds(); return; }
         if (d.action === 'fund-check') { openFundCheck(); return; }
         if (d.action === 'sec-unassigned') { openUnassigned(); return; }
         if (d.action === 'sec-unassigned-ok') { saveUnassigned(); return; }
@@ -16208,7 +16264,8 @@ const initEvents = () => {
     initFundHold();
     initTxHold();
     ['sec-move-from', 'sec-move-to'].forEach((id) => $(id).addEventListener('change', () => { updateSecMoveHint(); renderSecSplit(); updateAllFreeBtn(); }));
-    $('sec-move-all').addEventListener('click', fillAllFree);
+    $('sec-move-all').addEventListener('click', () => { fillAllFree(); updateSecMoveHint(); });
+    $('sec-move-amount').addEventListener('input', updateSecMoveHint);
     $('sec-move-split').addEventListener('input', (e) => {
         if (e.target && e.target.id === 'sec-split-all') {
             const parts = splitByShares(secMoveFund(), round2(Math.max(0, toNumber(e.target.value, 0))));

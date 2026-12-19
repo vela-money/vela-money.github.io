@@ -1256,6 +1256,39 @@ export async function run() {
         return (sums && others && got[0].startsWith('18000,2000,5000,') && got[1] === '18000,2000,5000,0,5000') || JSON.stringify([got, before, kept]);
     });
 
+    await T('Fund for every account: money added while looking at a bank counts in that bank; older loose money is counted with one tap; taking out stays in step', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []), accs: JSON.stringify(st.accounts), view: g('viewId')() };
+        st.accounts.push({ id: 'tie-a', name: 'Tie Bank', kind: 'bank', currency: cur, opening: 10000, createdAt: 0 }, { id: 'tie-b', name: 'Other Bank', kind: 'bank', currency: cur, opening: 500000, createdAt: 0 });
+        st.config.sections = [{ id: 'tie-s', name: 'Tie Savings', mode: 'rest', value: 0, currency: cur, color: 'green', icon: 'i-wallet' }, { id: 'tie-f', name: 'Tie Food', mode: 'manual', value: 0, currency: cur, color: 'pink', icon: 'i-wallet' }];
+        st.config.sectionMoves = [{ id: 'tie-1', kind: 'add', to: 'tie-s', from: null, amount: 2900, currency: cur, date: iso(new Date()) }];
+        g('saveState')();
+        g('setViewAccount')('tie-a'); g('goToPlan')('sections'); await wait(400);
+        const free = () => g('accountFreeMoney')('tie-a');
+        const got = [free()];
+        const b = document.querySelector('#plan-content [data-action="fund-tie"]');
+        const offer = !!b && /2,900/.test(b.parentElement.textContent);
+        if (b) b.click(); await wait(200);
+        got.push(free());
+        g('openSecMove')('tie-s', 'add'); await wait(300);
+        const all = $('sec-move-all').textContent;
+        $('sec-move-amount').value = '2900'; $('sec-move-amount').dispatchEvent(new Event('input', { bubbles: true }));
+        const hint = $('sec-move-hint').textContent;
+        g('submitSecMove')(); await wait(300);
+        got.push(free());
+        g('openSecMove')('tie-s', 'move'); await wait(300); $('sec-move-to').value = 'tie-f'; $('sec-move-amount').value = '800'; g('submitSecMove')(); await wait(300);
+        got.push(free());
+        g('openSecMove')('tie-f', 'out'); await wait(300); $('sec-move-amount').value = '300'; g('submitSecMove')(); await wait(300);
+        got.push(free(), g('sectionBalances')()['tie-s'], g('sectionBalances')()['tie-f']);
+        g('openSecMove')('tie-s', 'add'); await wait(300); $('sec-move-amount').value = '9000';
+        const refused = g('submitSecMove')() === false || g('openSheets').includes('modal-sec-move'); g('closeSheet')('modal-sec-move'); await wait(300);
+        const t = s();
+        t.accounts = JSON.parse(keep.accs); t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves);
+        g('saveState')(); g('setViewAccount')(keep.view); g('switchTab')('dashboard'); await wait(200);
+        return (got.join() === '10000,7100,4200,4200,4500,5000,500' && offer && /7,100/.test(all) && /4,200/.test(hint) && refused) || JSON.stringify([got, offer, all, hint, refused]);
+    });
+
     await T('Insights "View all" opens Activity on the same period (30 days, 12 months, all time) with the same expenses total; the arrows go back to months', async () => {
         const res = {};
         for (const r of ['30', '12m', 'all']) {
