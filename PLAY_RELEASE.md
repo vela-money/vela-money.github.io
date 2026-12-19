@@ -1,5 +1,7 @@
 # Putting Vela on Google Play
 
+The newest full guide with every answer and the pictures is owner/Vela-Play-Store-guide.pdf (not in git) and store/LISTING.md.
+
 Why: on your phone, Android treats SMS access for an app installed from a file or a computer as a
 "Restricted setting". Apps from Google Play don't get that block. But Google Play itself only lets an
 app read SMS after Google approves a **Permissions Declaration** for it. So there are two steps:
@@ -40,7 +42,7 @@ Play Console › **Create app** › name **Vela**, English, **App**, **Free**, a
 | Section | Answer |
 |---|---|
 | Privacy policy | `https://vela-money.app/privacy.html` |
-| App access | All features available without special access. Sign-in is optional (email or Google). |
+| App access | Restricted: Vela needs an account. Give Google a test account made only for them. |
 | Ads | No ads |
 | Content rating | Category **Utility/Productivity**, answer No to everything |
 | Target audience | 18 and over |

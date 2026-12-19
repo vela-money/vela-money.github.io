@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.5';
+const APP_VERSION = '5.1.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -10055,6 +10055,46 @@ const aiVisual = (q) => {
     }
     return '';
 };
+// Google Play asks every app with AI answers for a way to report one without leaving the app. The report goes to the
+// Vela team through the same contact service as the website, and only after the person says yes.
+const CONTACT_URL = 'https://qtgkbpfqrcczrdmhglhq.supabase.co/functions/v1/vela-contact';
+const aiReports = new Map();
+const sendAiReport = async (id) => {
+    const item = aiReports.get(id);
+    const u = state.auth.user;
+    if (!item || !u || !u.email) return;
+    const message = `Reported Vela AI answer (app ${APP_VERSION})\n\nQuestion:\n${item.q.slice(0, 600)}\n\nAnswer:\n${item.a.slice(0, 2500)}`;
+    const body = JSON.stringify({ name: (u.user_metadata && u.user_metadata.full_name) || 'Vela user', email: u.email, topic: 'problem', subject: 'Reported AI answer', message });
+    const btn = document.querySelector(`[data-ai-report="${id}"]`);
+    if (btn) btn.disabled = true;
+    try {
+        let res;
+        try {
+            res = await fetch(CONTACT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        } catch (e) {
+            // The service answers the website's address only; from inside the Android app the report is sent without reading the answer.
+            await fetch(CONTACT_URL, { method: 'POST', mode: 'no-cors', body });
+        }
+        if (res && !res.ok) throw new Error(String(res.status));
+        aiReports.delete(id);
+        if (btn) btn.textContent = 'Reported. Thank you.';
+        showToast('Report sent to the Vela team', 'success');
+    } catch (e) {
+        if (btn) btn.disabled = false;
+        showToast('The report wasn\'t sent. Check your connection and try again.', 'error');
+    }
+};
+const askAiReport = (id) => {
+    if (!aiReports.has(id)) return;
+    showConfirm({
+        title: 'Report this answer?',
+        message: 'For an answer that is offensive, harmful or wrong. The Vela team gets your question, this answer and your email address. Nothing else from your entries is sent.',
+        confirmLabel: 'Send report',
+        cancelLabel: 'Cancel',
+        danger: false,
+        onConfirm: () => sendAiReport(id)
+    });
+};
 const aiAsk = async (text) => {
     aiBusy = true;
     $('bot-send').disabled = true;
@@ -10066,8 +10106,10 @@ const aiAsk = async (text) => {
         const drafts = (Array.isArray(data && data.drafts) ? data.drafts : []).map(draftFromAi).filter(Boolean);
         const reply = String((data && data.text) || '').trim();
         typing.remove();
+        const reportId = reply ? generateId() : '';
+        if (reply) aiReports.set(reportId, { q: text, a: reply });
         botSay((reply ? aiText(reply) : (drafts.length ? (drafts.length > 1 ? 'Here they are. Tap Add on each one to save.' : 'Here it is. Tap Add to save.') : "Sorry, I don't have an answer for that."))
-            + drafts.map((d) => draftCard(d)).join('') + (drafts.length ? '' : aiVisual(text)));
+            + drafts.map((d) => draftCard(d)).join('') + (drafts.length ? '' : aiVisual(text)) + (reply ? `<button type="button" class="link-btn ai-report" data-ai-report="${reportId}">Report this answer</button>` : ''));
         const note = drafts.length ? ` [Prepared for the user to add: ${drafts.map((d) => `${d.desc} ${formatCurrency(d.amount, d.currency)} (${d.type}, ${d.date})`).join('; ')}]` : '';
         aiHistory.push({ role: 'user', text }, { role: 'model', text: (reply || 'Prepared entries.') + note });
     } catch (err) {
@@ -16053,6 +16095,7 @@ const initEvents = () => {
         }
         if (d.action === 'sec-save') { submitSection(); return; }
         if (d.action === 'sec-delete') { deleteSection(); return; }
+        if (d.aiReport) { askAiReport(d.aiReport); return; }
         if (d.action === 'fund-tie') { tieAdds(); return; }
         if (d.action === 'fund-check') { openFundCheck(); return; }
         if (d.action === 'sec-unassigned') { openUnassigned(); return; }

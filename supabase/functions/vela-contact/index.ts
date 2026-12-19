@@ -18,7 +18,7 @@ const TO = (Deno.env.get("CONTACT_TO") ?? "").trim() || GMAIL;
 const DAILY_LIMIT = 150; // all visitors together, so spam can't use up the Gmail allowance
 const PER_VISITOR = 4; // messages per visitor per hour
 
-const ALLOWED = ["https://vela-money.app", "https://vela-money.github.io", "http://localhost:5510"];
+const ALLOWED = ["https://vela-money.app", "https://vela-money.github.io", "https://localhost", "http://localhost:5510"]; // https://localhost: the Android app
 const cors = (req: Request) => {
   const o = req.headers.get("Origin") ?? "";
   return {

@@ -8246,3 +8246,7 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 }
 @keyframes pieceIn { from { opacity: 0.25; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .view.active > *, .tx-list > li { animation: none; } }
+
+/* 5.1.6: report an AI answer */
+.ai-report { display: block; margin-top: 10px; min-height: 32px; padding: 4px 0; font-size: var(--fs-xs); color: var(--text-2); }
+.ai-report:disabled { opacity: 0.7; }
