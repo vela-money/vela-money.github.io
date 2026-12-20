@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.5.2';
+const APP_VERSION = '5.5.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1608,20 +1608,8 @@ const hideSheet = (id) => {
     }
     if (id === 'modal-premium' && tourAfterPremium) { const n = tourAfterPremium; tourAfterPremium = null; setTimeout(n, 350); }
 };
-// Look sheet closed without Premium: offer Premium to keep the colour; Premium closed without starting it: Vela's
-// own look comes back.
-const lookSheetClosed = (id) => {
-    if (!lookTrying) return;
-    if (premiumDemo()) { lookTrying = false; return; }
-    if (id === 'modal-look' && lookIsCustom()) {
-        setTimeout(() => { if (lookTrying && !isSheetOpen('modal-look') && !isSheetOpen('modal-premium')) { openPremium(); showToast('Start Premium to keep this look.', 'info'); } }, 320);
-        return;
-    }
-    if (id === 'modal-look' && isSheetOpen('modal-premium')) return;
-    lookTrying = false;
-    applyLook();
-    if (lookIsCustom()) showToast('Back to Vela\u2019s look. What you picked comes back when Premium is on.', 'info');
-};
+// Customize closed: what was only previewed there is forgotten.
+const lookSheetClosed = (id) => { if (id === 'modal-look' && !isSheetOpen('modal-look')) lookTried = {}; };
 
 const openSheet = (id) => {
     if (isSheetOpen(id)) return;
@@ -2202,7 +2190,7 @@ const THEME_ANIMS = [
 ];
 const FREE_ANIMS = ['circle', 'fade']; // the others are Premium
 // The one used now: the choice with Premium (Liquid ink until another is picked); without it Circle or Soft fade.
-const themeAnim = () => { const want = lookLocked() && !FREE_ANIMS.includes(look.anim) ? 'circle' : look.anim || (premiumDemo() ? 'ink' : 'circle'); return THEME_ANIMS.find((a) => a[0] === want) || THEME_ANIMS[0]; };
+const themeAnim = () => { const tried = lookLocked() && lookTried.anim; const want = tried || (lookLocked() && !FREE_ANIMS.includes(look.anim) ? 'circle' : look.anim || (premiumDemo() ? 'ink' : 'circle')); return THEME_ANIMS.find((a) => a[0] === want) || THEME_ANIMS[0]; };
 // Safari can't use an SVG mask on these pictures of the screen: there the outline cuts them directly (without the see-through front).
 const CUT_DIRECT = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Android|Edg/.test(navigator.userAgent);
 
@@ -3956,13 +3944,16 @@ const customVars = (hex) => {
 };
 const CUSTOM_VAR_KEYS = Object.keys(customVars('#9b51e0').dark);
 // The sign-in screen always shows Vela's main colour: a person's own colour only shows once they are signed in.
-// Colour and font are Vela Premium. Without Premium they can be tried while the Look sheet is open (and while the
-// Premium sheet it leads to is open); closing that without starting Premium puts Vela's own look back. The choice is
-// kept, so it comes back once Premium is on, and goes again when Premium ends. Text size and Home cards stay free.
-let lookTrying = false;
-const lookLocked = () => !lookTrying && !premiumDemo();
+// Color, font, animations (but two) and the app icon are Vela Premium. Without Premium each one carries a lock; tapping it
+// shows it on the Customize page only (lookTried), the app itself stays as it is. A choice saved while Premium was on is
+// kept, and comes back with Premium. Text size and Home cards are free.
+let lookTried = {}; // { accent, custom, font, anim, icon } previewed now, never saved
+const lookLocked = () => !premiumDemo();
+const lookShown = () => {
+    if (premiumDemo()) return { accent: look.accent, custom: look.custom, font: look.font, anim: themeAnim()[0], icon: lookIcon };
+    return { accent: 'violet', custom: null, font: 'vela', anim: themeAnim()[0], icon: lookIcon, ...lookTried };
+};
 const LOOK_ON_KEY = 'vela-look-on';
-const lookIsCustom = () => look.accent !== 'violet' || look.font !== 'vela' || (!!look.anim && !FREE_ANIMS.includes(look.anim));
 const lookPlain = () => { const c = $('auth-overlay-container'); return document.documentElement.classList.contains('needs-auth') || !!(c && c.classList.contains('active')); };
 const applyCustomAccent = () => {
     const root = document.documentElement;
@@ -4079,17 +4070,60 @@ const lookIconSvg = ([, , [a, b], white]) => {
     return `<svg viewBox="0 0 108 108" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="108" height="108" fill="url(#${id})"/><g transform="translate(32.4 31.5) scale(1.875)"><path d="M8.5 6 L8.5 18 L4 17 Z" ${left} stroke-width="1.5" stroke-linejoin="round"/><path d="M9.5 4 L9.5 20" stroke="${mast}" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="${right}" stroke="${right}" stroke-width="1.5" stroke-linejoin="round"/></g></svg>`;
 };
 let lookTab = 'color'; // the part of Customize that shows
+// The preview of a locked color or font: only the Customize page wears it.
+const lookTriedHex = () => (lookTried.accent === 'custom' ? lookTried.custom : (LOOK_ACCENTS.find((x) => x[0] === lookTried.accent) || [])[2]) || null;
+const lookTriedKey = () => { // "My color" of the icon: the color previewed now, or the app's own
+    if (!lookTriedHex()) return lookLocked() ? 'violet' : colorIconKey();
+    if (lookTried.accent !== 'custom') return lookTried.accent;
+    const keep = [look.accent, look.custom];
+    look.accent = 'custom'; look.custom = lookTried.custom;
+    const k = colorIconKey();
+    [look.accent, look.custom] = keep;
+    return k;
+};
+const lookTriedNames = () => [
+    lookTried.accent && (lookTried.accent === 'custom' ? 'Your own color' : (LOOK_ACCENTS.find((x) => x[0] === lookTried.accent) || [])[1]),
+    lookTried.font && `${(LOOK_FONTS.find((f) => f[0] === lookTried.font) || [])[1]} font`,
+    lookTried.anim && (THEME_ANIMS.find((x) => x[0] === lookTried.anim) || [])[1],
+    lookTried.icon && `${lookTried.icon === 'color' ? 'My color' : (LOOK_ICONS.find((x) => x[0] === lookTried.icon) || [])[1]} icon`
+].filter(Boolean);
+const lookPagePreview = () => {
+    const page = document.querySelector('#modal-look .sheet');
+    CUSTOM_VAR_KEYS.concat('--font-display', '--font-body').forEach((k) => page.style.removeProperty(k));
+    const hex = lookTriedHex();
+    if (hex) {
+        Object.entries(customVars(hex)[state.config.theme === 'light' ? 'light' : 'dark']).forEach(([k, v]) => page.style.setProperty(k, v));
+        const two = (LOOK_ACCENTS.find((x) => x[0] === lookTried.accent) || [])[3];
+        if (two) page.style.setProperty('--primary-grad', `linear-gradient(135deg, ${hex}, ${two})`);
+    }
+    const fam = lookTried.font && (LOOK_FONTS.find((f) => f[0] === lookTried.font) || [])[3];
+    if (fam) ['--font-display', '--font-body'].forEach((k) => page.style.setProperty(k, fam));
+};
+// A locked item was tapped: preview it (true). The free ones, and everything with Premium, are really chosen (false).
+const lookPreview = (what, value, free) => {
+    if (!lookLocked()) return false;
+    if (free) { delete lookTried[what]; return false; }
+    lookTried[what] = value;
+    haptic();
+    renderLook();
+    return true;
+};
 const renderLook = () => {
     const body = $('look-body');
     if (!body) return;
     const pressed = (on) => `aria-pressed="${on ? 'true' : 'false'}"`;
-    const swatch = ([k, name, c, c2]) => `<button type="button" class="swatch" style="--cat:${c2 ? `linear-gradient(135deg, ${c}, ${c2})` : c}" data-look-accent="${k}" ${pressed(look.accent === k)} aria-label="${name}" title="${name}"></button>`;
+    const show = lookShown();
+    const free = !premiumDemo();
+    const lock = free ? `<i class="look-lock" aria-hidden="true">${icon('i-lock', 'ic')}</i>` : '';
+    const say = free ? ', part of Premium: preview' : '';
+    const pill = free ? '<span class="look-pill">Premium</span>' : '';
+    const swatch = ([k, name, c, c2]) => `<button type="button" class="swatch" style="--cat:${c2 ? `linear-gradient(135deg, ${c}, ${c2})` : c}" data-look-accent="${k}" ${pressed(show.accent === k)} aria-label="${name}${k === 'violet' ? '' : say}" title="${name}">${k === 'violet' ? '' : lock}</button>`;
     const accents = LOOK_ACCENTS.filter((a) => !a[3]).map(swatch).join('');
     const grads = LOOK_ACCENTS.filter((a) => a[3]).map(swatch).join('');
-    const mine = look.custom || '#9b51e0';
+    const mine = show.custom || look.custom || '#9b51e0';
     const [mh, , ml] = hexHsl(mine);
-    const customHtml = `<p class="look-sub">Your own color</p>
-        <div class="look-custom${look.accent === 'custom' ? ' is-on' : ''}">
+    const customHtml = `<p class="look-sub">Your own color${pill}</p>
+        <div class="look-custom${show.accent === 'custom' ? ' is-on' : ''}">
             <span class="look-custom-dot" style="background:${mine}" aria-hidden="true"></span>
             <div class="look-sliders">
                 <input type="range" class="look-hue" id="look-hue" min="0" max="359" value="${Math.round(mh)}" aria-label="Color">
@@ -4099,14 +4133,14 @@ const renderLook = () => {
         <button type="button" class="btn btn-secondary look-photo-btn" data-look-photo>${icon('i-image', 'ic ic-sm')}Take the color from a photo</button>
         <input type="file" id="look-photo" accept="image/*" hidden>`;
     const sizes = LOOK_SIZES.map(([k, name]) => `<button type="button" data-look-size="${k}" ${pressed(look.size === k)}>${name}</button>`).join('');
-    const fonts = LOOK_FONTS.map(([k, name, sub, fam]) => `<button type="button" class="look-font" data-look-font="${k}" ${pressed(look.font === k)}><strong style="font-family:${fam}">${name} 1,250</strong><span>${sub}</span></button>`).join('');
-    const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
-        <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(lookIcon === ic[0])}>${lookIconSvg(ic)}${ic[1]}</button>`).join('')}<button type="button" class="look-icon" data-look-icon="color" ${pressed(lookIcon.startsWith('c_'))}>${lookIconSvg(['color', '', colorIconColors(colorIconKey()), true])}My color</button></div>
+    const fonts = LOOK_FONTS.map(([k, name, sub, fam]) => `<button type="button" class="look-font" data-look-font="${k}" ${pressed(show.font === k)}>${k === 'vela' ? '' : lock}<strong style="font-family:${fam}">${name} 1,250</strong><span>${sub}</span></button>`).join('');
+    const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon${pill}</h3>
+        <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(show.icon === ic[0])}>${ic[0] === 'vela' ? '' : lock}${lookIconSvg(ic)}${ic[1]}</button>`).join('')}<button type="button" class="look-icon" data-look-icon="color" ${pressed(show.icon === 'color' || (show.icon || '').startsWith('c_'))}>${lock}${lookIconSvg(['color', '', colorIconColors(lookTriedKey()), true])}My color</button></div>
         <p class="look-note">My color follows the color you choose above. The new icon shows on your home screen after you leave Vela. Some phones move it to the app list; add it back to the home screen from there. In December the Vela icon wears a Santa hat.</p></section>` : '';
     const now = themeAnim();
     const anims = THEME_ANIMS.map((x) => {
-        const free = FREE_ANIMS.includes(x[0]);
-        return `<button type="button" class="look-anim" data-look-anim="${x[0]}" ${pressed(now[0] === x[0])}><span class="look-anim-top">${animPreview(x)}${premiumDemo() || !free ? '' : '<small>Free</small>'}<i class="look-tick" aria-hidden="true">${icon('i-check', 'ic ic-sm')}</i></span><b>${x[1]}</b><em>${x[5]}</em></button>`;
+        const open = FREE_ANIMS.includes(x[0]);
+        return `<button type="button" class="look-anim" data-look-anim="${x[0]}" ${pressed(now[0] === x[0])}><span class="look-anim-top">${animPreview(x)}${!free ? '' : open ? '<small>Free</small>' : `<small class="is-premium">${icon('i-lock', 'ic')}Premium</small>`}<i class="look-tick" aria-hidden="true">${icon('i-check', 'ic ic-sm')}</i></span><b>${x[1]}</b><em>${x[5]}</em></button>`;
     }).join('');
     const n = look.order.length;
     const home = look.order.map((k, i) => {
@@ -4117,31 +4151,37 @@ const renderLook = () => {
             <button class="icon-btn" type="button" data-look-move="${k}" data-dir="1" aria-label="Move ${escapeHtml(def[2])} down" ${i === n - 1 ? 'disabled' : ''}>${icon('i-chevron-down', 'ic ic-sm')}</button>
             <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
     }).join('');
-    const color = look.accent === 'custom' ? 'Your own color' : (LOOK_ACCENTS.find((x) => x[0] === look.accent) || LOOK_ACCENTS[0])[1];
-    const font = (LOOK_FONTS.find((f) => f[0] === look.font) || LOOK_FONTS[0])[1];
+    const color = show.accent === 'custom' ? 'Your own color' : (LOOK_ACCENTS.find((x) => x[0] === show.accent) || LOOK_ACCENTS[0])[1];
+    const font = (LOOK_FONTS.find((f) => f[0] === show.font) || LOOK_FONTS[0])[1];
+    const iconOf = show.icon && (show.icon === 'color' || show.icon.startsWith('c_') ? ['color', 'My color', colorIconColors(lookTriedKey()), true] : LOOK_ICONS.find((x) => x[0] === show.icon));
+    const trying = free && Object.keys(lookTried).length > 0;
     const tabs = [['color', 'i-palette', 'Color'], ['anim', 'i-moon', 'Animation'], ['text', 'i-edit', 'Text'], ['icon', 'i-image', 'App icon'], ['home', 'i-home', 'Home']].filter((t) => t[0] !== 'icon' || icons);
     if (!tabs.some((t) => t[0] === lookTab)) lookTab = 'color';
     const panels = {
-        color: `<section class="look-card"><h3 class="look-h">Pick a color</h3><div class="swatch-grid look-swatches">${accents}</div></section>
-            <section class="look-card"><h3 class="look-h">Gradients</h3><div class="swatch-grid look-swatches">${grads}</div></section>
+        color: `<section class="look-card"><h3 class="look-h">Pick a color${pill}</h3><div class="swatch-grid look-swatches">${accents}</div></section>
+            <section class="look-card"><h3 class="look-h">Gradients${pill}</h3><div class="swatch-grid look-swatches">${grads}</div></section>
             <section class="look-card">${customHtml}<p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>`,
-        anim: `<section class="look-card is-plain"><h3 class="look-h">Dark and light animation</h3><p class="look-note">How the screen changes between dark and light. Tap one to choose it and see it.</p><div class="look-anims">${anims}</div></section>`,
+        anim: `<section class="look-card is-plain"><h3 class="look-h">Dark and light animation</h3><p class="look-note">How the screen changes between dark and light. ${free ? 'Circle and Soft fade are free. Tap any other one to preview it.' : 'Tap one to choose it and see it.'}</p><div class="look-anims">${anims}</div></section>`,
         text: `<section class="look-card"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
-            <section class="look-card"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>`,
+            <section class="look-card"><h3 class="look-h">Font${pill}</h3><div class="look-fonts">${fonts}</div></section>`,
         icon: icons.replace('look-sec', 'look-card'),
         home: `<section class="look-card"><h3 class="look-h">Home</h3><p class="look-note">Move cards up or down, or turn off the ones you don\u2019t use. Cards with nothing to show stay hidden anyway.</p><ul class="look-home">${home}</ul></section>`
     };
-    const keep = premiumDemo() ? '' : `<button type="button" class="look-keep" data-look-keep>${icon('i-lock', 'ic ic-sm')}<span><b>Keep it with Premium</b><small>Try everything here. Circle, Soft fade, text size and Home cards are free.</small></span>${icon('i-chevron', 'ic ic-sm')}</button>`;
+    const keep = !free || trying ? '' : `<button type="button" class="look-keep" data-look-keep>${icon('i-lock', 'ic ic-sm')}<span><b>Unlock everything with Premium</b><small>Tap anything with a lock to preview it here. Text size, Home cards, Circle and Soft fade are free.</small></span>${icon('i-chevron', 'ic ic-sm')}</button>`;
+    // A preview on: a bar at the bottom says so, with the way to keep it and the way out.
+    const bar = !trying ? '' : `<div class="look-bar" role="status"><span>${icon('i-eye', 'ic ic-sm')}<b>Preview</b><small>${escapeHtml(lookTriedNames().join(', '))}</small></span><button type="button" class="look-bar-x" data-look-stop>Stop</button><button type="button" class="look-bar-go" data-look-keep>${icon('i-lock', 'ic ic-sm')}Unlock</button></div>`;
     const was = body.querySelector('.look-panel');
     body.innerHTML = `<div class="look-side"><section class="look-hero">
-            <span class="look-hero-pic">${animPreview(now, 'hero')}</span>
-            <div class="look-hero-text"><p>Your Vela</p><h3>${escapeHtml(now[1])}</h3>
+            <span class="look-hero-pic">${animPreview(now, 'hero')}${iconOf ? `<i class="look-hero-icon">${lookIconSvg(iconOf)}</i>` : ''}</span>
+            <div class="look-hero-text"><p>${trying ? `<span class="look-hero-tag">${icon('i-eye', 'ic')}Preview</span>` : 'Your Vela'}</p><h3>${escapeHtml(now[1])}</h3>
                 <ul><li><i style="background:var(--primary-grad, var(--primary))"></i>${escapeHtml(color)}</li><li><b>Aa</b>${escapeHtml(font)}</li></ul>
                 <button type="button" class="look-try" data-look-try>${icon(state.config.theme === 'light' ? 'i-moon' : 'i-sun', 'ic ic-sm')}Full screen</button></div>
         </section>${keep}</div>
         <div class="look-main"><div class="look-tabs" role="group" aria-label="What to change">${tabs.map(([k, ic, name]) => `<button type="button" data-look-tab="${k}" ${pressed(lookTab === k)}>${icon(ic, 'ic ic-sm')}<span>${name}</span></button>`).join('')}</div>
         <div class="look-panel${was && was.dataset.tab === lookTab ? '' : ' is-new'}" data-tab="${lookTab}">${panels[lookTab]}</div>
-        <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button></div>`;
+        <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button></div>${bar}`;
+    body.classList.toggle('is-trying', trying);
+    lookPagePreview(show);
     animPreviews();
 };
 const openLook = async (tab) => {
@@ -4150,7 +4190,7 @@ const openLook = async (tab) => {
     const plugin = nativePlugin('AppIcon');
     lookIcon = null;
     animsShown = false;
-    if (!premiumDemo()) { lookTrying = true; applyLook(); }
+    lookTried = {};
     if (plugin) { try { lookIcon = (await plugin.get()).icon || 'vela'; } catch (e) { lookIcon = null; /* older app build */ } }
     renderLook();
     openSheet('modal-look');
@@ -4169,10 +4209,15 @@ const lookClick = async (e) => {
         return;
     }
     if (d.lookKeep !== undefined) { premiumWhy = 'Your own look'; premiumStep = -1; renderPremium(); openOrSwap('modal-premium'); return; }
+    if (d.lookStop !== undefined) { lookTried = {}; haptic(); renderLook(); return; }
+    if (d.lookAccent && lookPreview('accent', d.lookAccent, d.lookAccent === 'violet')) return;
+    if (d.lookFont && lookPreview('font', d.lookFont, d.lookFont === 'vela')) return;
+    if (d.lookAnim) { animPicked = d.lookAnim; if (lookPreview('anim', d.lookAnim, FREE_ANIMS.includes(d.lookAnim))) return; }
+    if (d.lookIcon && lookPreview('icon', d.lookIcon, d.lookIcon === 'vela')) return;
     if (d.lookAccent) look.accent = d.lookAccent;
     else if (d.lookSize) look.size = d.lookSize;
     else if (d.lookFont) look.font = d.lookFont;
-    else if (d.lookAnim) { look.anim = d.lookAnim; animPicked = d.lookAnim; }
+    else if (d.lookAnim) look.anim = d.lookAnim;
     else if (d.lookTry !== undefined) { haptic(); setTheme(state.config.theme === 'light' ? 'dark' : 'light', e); setTimeout(() => { if (isSheetOpen('modal-look')) renderLook(); }, themeAnim()[2] + 500); return; }
     else if (d.lookPhoto !== undefined) { $('look-photo').click(); return; }
     else if (d.lookHome) look.off = look.off.includes(d.lookHome) ? look.off.filter((k) => k !== d.lookHome) : look.off.concat(d.lookHome);
@@ -4183,12 +4228,13 @@ const lookClick = async (e) => {
         [look.order[i], look.order[j]] = [look.order[j], look.order[i]];
     } else if (d.lookReset !== undefined) {
         look = lookDefaults();
+        lookTried = {};
         if (lookIcon && lookIcon !== 'vela') { try { lookIcon = (await nativePlugin('AppIcon').set({ icon: 'vela' })).icon; } catch (err) { /* icon stays */ } }
         showToast('Back to Vela\u2019s look', 'success');
     } else if (d.lookIcon) {
         const plugin = nativePlugin('AppIcon');
         if (!plugin) return;
-        if (d.lookIcon !== 'vela' && needPremium('Your own app icon')) return; // Vela's own icon is always free to go back to
+        if (lookIcon === d.lookIcon) { renderLook(); return; }
         try {
             lookIcon = (await plugin.set({ icon: d.lookIcon === 'color' ? `c_${colorIconKey()}` : d.lookIcon })).icon;
             showToast('New icon set. It shows after you leave Vela.', 'success');
@@ -4263,16 +4309,24 @@ const lookSliderHex = () => hslHex(Number($('look-hue').value), 82, Number($('lo
 document.addEventListener('input', (e) => {
     if (e.target.id !== 'look-hue' && e.target.id !== 'look-light') return;
     $('look-light').style.setProperty('--hue', $('look-hue').value);
+    if (lookLocked()) { // only a preview: the page follows the finger, the app does not change
+        Object.assign(lookTried, { accent: 'custom', custom: lookSliderHex() });
+        const dot = document.querySelector('#look-body .look-custom-dot');
+        if (dot) dot.style.background = lookTried.custom;
+        lookPagePreview();
+        return;
+    }
     setCustomColor(lookSliderHex(), false);
 });
 document.addEventListener('change', async (e) => {
-    if (e.target.id === 'look-hue' || e.target.id === 'look-light') { setCustomColor(lookSliderHex(), true); return; }
+    if (e.target.id === 'look-hue' || e.target.id === 'look-light') { if (!lookPreview('accent', 'custom', false)) setCustomColor(lookSliderHex(), true); return; }
     if (e.target.id !== 'look-photo') return;
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
     const hex = await photoColor(file);
     if (!hex) { showToast('No clear color in this photo. Try one with more color in it.', 'warning'); return; }
+    if (lookLocked()) { lookTried.custom = hex; lookPreview('accent', 'custom', false); return; }
     setCustomColor(hex, true);
     showToast('Vela now uses the color from your photo', 'success');
 });
@@ -15119,7 +15173,7 @@ const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) 
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = [
     { v: '5.5.0', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Never miss an update', text: 'When a new Vela is ready, the app tells you, with what is new in it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
-    { v: '5.3.1', art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: '18 ways to go dark or light', text: 'Fire, Galaxy, Fireworks, Neon portal and more. The whole screen plays it when you change the theme.', note: 'Circle and Soft fade are free. Try all of them now.', go: ['See them', () => openLook('anim')] },
+    { v: '5.3.1', art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: '18 ways to go dark or light', text: 'Fire, Galaxy, Fireworks, Neon portal and more. The whole screen plays it when you change the theme.', note: 'Circle and Soft fade are free. Preview all of them now.', go: ['See them', () => openLook('anim')] },
     { v: '5.3.1', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Make Vela yours', text: 'Customize Vela is a full page now. Pick a color, a font and your Home cards, and watch it change.', go: ['Customize', () => openLook('color')] },
     { v: '5.1.9', art: 'funds', tint: '#12b981', tint2: '#2b7bff', title: 'Put loose money in a fund', text: 'Money that is not in a fund has its own button. One tap, and it goes where you choose.', go: ['Open Funds', () => goToPlan('sections')] },
     { v: '5.1.8', art: 'email', tint: '#7c3aed', tint2: '#db2777', title: 'Change your email', text: 'A code to the new email and one to the old. Your account and your data stay the same.', go: ['Open Settings', () => switchTab('settings')] },

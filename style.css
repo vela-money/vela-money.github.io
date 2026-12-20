@@ -8523,3 +8523,33 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 .prm-sec { margin: 10px 4px 0; font-family: var(--font-display); font-size: 1.35rem; letter-spacing: -0.02em; }
 #tab-premium .prm { display: flex; flex-direction: column; gap: 16px; }
 @media (min-width: 960px) { .prm-feats.is-free { grid-template-columns: repeat(3, minmax(0, 1fr)); } .prm-feats.is-free .prm-feat { min-height: 132px; } }
+
+/* Customize Vela without Premium: a lock on what is Premium, and a preview that only this page wears */
+.look-h, .look-sub { display: flex; align-items: center; gap: 10px; }
+.look-pill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-family: var(--font-body, inherit); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0; }
+#look-body .swatch { position: relative; }
+.look-lock { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: rgba(10, 8, 18, 0.62); color: #fff; pointer-events: none; }
+.look-lock .ic { width: 11px; height: 11px; }
+.look-font .look-lock { top: auto; right: 10px; bottom: 10px; width: 22px; height: 22px; }
+.look-font, .look-icon { position: relative; }
+.look-icon .look-lock .ic, .look-icon .look-lock svg { width: 12px; height: 12px; border-radius: 0; box-shadow: none; }
+.look-anim small.is-premium { display: inline-flex; align-items: center; gap: 4px; background: rgba(10, 8, 18, 0.78); color: #fff; }
+.look-anim small .ic { width: 11px; height: 11px; }
+.look-hero-pic { position: relative; }
+.look-hero-icon { position: absolute; left: -10px; bottom: -8px; width: 46px; height: 46px; }
+.look-hero-icon svg { width: 100%; height: 100%; border-radius: 26%; box-shadow: 0 0 0 3px #07060c, 0 10px 22px -6px rgba(0, 0, 0, 0.7); }
+.look-hero-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; background: #fff; color: #17122b; font-weight: 700; font-size: var(--fs-xs); }
+.look-hero-tag .ic { width: 14px; height: 14px; }
+#modal-look .sheet { font-family: var(--font-body, inherit); }
+#modal-look .sheet button, #modal-look .look-h { font-family: inherit; }
+#modal-look .sheet-title, #modal-look .look-hero-text h3 { font-family: var(--font-display); }
+.look-bar { position: sticky; bottom: calc(var(--safe-bottom, 0px) + 4px); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 999px; color: #fff; background: #15111f; border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 22px 44px -14px rgba(0, 0, 0, 0.7); }
+.look-bar > span { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.look-bar > span .ic { grid-row: span 2; }
+.look-bar b { font-size: var(--fs-sm); line-height: 1.2; }
+.look-bar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: rgba(255, 255, 255, 0.78); }
+.look-bar button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.look-bar-x { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.look-bar-go { background: var(--primary-grad, #fff); color: #fff; }
+.look-bar button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (min-width: 960px) { .look-bar { grid-column: 1 / -1; justify-self: center; width: min(100%, 560px); bottom: 16px; } }

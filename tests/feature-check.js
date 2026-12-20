@@ -1845,7 +1845,7 @@ export async function run() {
         const calm = { x: 120, y: 40, W: 375, H: 812 };
         let out;
         try {
-            st.config.premiumDemo = null; (0, eval)('look.anim = null; lookTrying = false');
+            st.config.premiumDemo = null; (0, eval)('look.anim = null; lookTried = {}');
             const free = kind() === 'circle';
             (0, eval)("look.anim = 'wave'"); const stillFree = kind() === 'circle';
             (0, eval)("look.anim = 'fade'"); const fadeFree = kind() === 'fade';
@@ -1963,12 +1963,43 @@ export async function run() {
             let iconSet = '';
             window.Capacitor = { isNativePlatform: () => true, Plugins: { AppIcon: { set: async (x) => { iconSet = x.icon; return x; } } } };
             const b = document.createElement('button'); b.dataset.lookIcon = 'ocean'; $('look-body').appendChild(b);
-            b.click(); await wait(200); const iconWhy = g('isSheetOpen')('modal-premium') && iconSet === '';
+            b.click(); await wait(200); const iconWhy = iconSet === '' && g('lookShown')().icon === 'ocean' && !!document.querySelector('.look-bar');
             window.Capacitor = keep.cap; for (const id of [...g('openSheets')]) await close(id);
             out = (lists && five === 'More than 3 funds' && none && three && fourth === 'More than 3 funds' && ai === 'Vela AI' && pdf === 'PDF reports' && csv === 'Spreadsheet export' && iconWhy) || JSON.stringify({ lists, five, none, three, fourth, ai, pdf, csv, iconWhy, iconSet });
         } finally {
             window.Capacitor = keep.cap; for (const id of [...g('openSheets')]) await close(id);
             s().config.premiumDemo = keep.demo; s().config.sections = JSON.parse(keep.secs); g('saveState')();
+        }
+        return out;
+    });
+
+    await T('Customize without Premium: locks on Premium items, a tap previews on that page only, nothing is saved, Stop and closing end it; with Premium it is really chosen', async () => {
+        const st = s(); const keep = { demo: st.config.premiumDemo, look: localStorage.getItem('vela-look') };
+        const root = document.documentElement; const page = document.querySelector('#modal-look .sheet'); const click = async (q) => { document.querySelector(`#look-body ${q}`).click(); await wait(150); };
+        let out;
+        try {
+            st.config.premiumDemo = null; (0, eval)('look = lookDefaults()'); g('applyLook')(); localStorage.removeItem('vela-look');
+            g('openLook')(); await wait(400);
+            const locks = document.querySelectorAll('#look-body .swatch .look-lock').length === document.querySelectorAll('#look-body .swatch').length - 1 && !document.querySelector('[data-look-accent="violet"] .look-lock');
+            await click('[data-look-accent="teal"]');
+            const color = !!page.style.getPropertyValue('--primary') && !root.hasAttribute('data-accent') && (0, eval)('look.accent') === 'violet' && document.querySelector('[data-look-accent="teal"]').getAttribute('aria-pressed') === 'true' && /Teal/.test(document.querySelector('.look-bar').textContent);
+            await click('[data-look-tab="text"]'); await click('[data-look-font="rounded"]');
+            const font = /Nunito/.test(page.style.getPropertyValue('--font-body')) && !root.hasAttribute('data-font');
+            await click('[data-look-tab="anim"]'); const tags = document.querySelectorAll('#look-body .look-anim small.is-premium').length === 16;
+            await click('[data-look-anim="fire"]'); const anim = g('themeAnim')()[0] === 'fire' && (0, eval)('look.anim') === null;
+            const saved = JSON.parse(localStorage.getItem('vela-look') || '{}'); const clean = !saved.accent || (saved.accent === 'violet' && saved.font === 'vela' && !saved.anim);
+            await click('[data-look-stop]'); const stopped = !document.querySelector('.look-bar') && !page.style.getPropertyValue('--primary') && g('themeAnim')()[0] === 'circle';
+            await click('[data-look-anim="fade"]'); const free = (0, eval)('look.anim') === 'fade' && !document.querySelector('.look-bar');
+            await click('[data-look-anim="galaxy"]'); await close('modal-look'); await wait(200); const ended = g('themeAnim')()[0] === 'fade' && !g('isSheetOpen')('modal-premium');
+            s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
+            g('openLook')(); await wait(400); const none = !document.querySelector('#look-body .look-lock, #look-body .look-pill, #look-body .look-keep');
+            await click('[data-look-accent="teal"]'); const real = (0, eval)('look.accent') === 'teal' && JSON.parse(localStorage.getItem('vela-look')).accent === 'teal' && (g('lookPlain')() || root.getAttribute('data-accent') === 'teal') && !document.querySelector('.look-bar');
+            out = (locks && color && font && tags && anim && clean && stopped && free && ended && none && real) || JSON.stringify({ locks, color, font, tags, anim, clean, saved, stopped, free, ended, none, real });
+        } finally {
+            if (g('isSheetOpen')('modal-look')) await close('modal-look');
+            s().config.premiumDemo = keep.demo;
+            if (keep.look === null) localStorage.removeItem('vela-look'); else localStorage.setItem('vela-look', keep.look);
+            (0, eval)('look = loadLook()'); g('applyLook')(); g('saveState')();
         }
         return out;
     });
