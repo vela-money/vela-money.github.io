@@ -8515,3 +8515,11 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 .art-update u { display: block; height: 10px; margin-top: 18px; border-radius: 9px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
 .art-update em { display: block; height: 100%; border-radius: inherit; background: #fff; transform-origin: 0 50%; animation: storyBar 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
 @media (prefers-reduced-motion: reduce) { .update-card { transition: none; } .update-pic *, .art-update em { animation: none; } }
+
+/* Premium page: what is free for everyone, next to what Premium adds */
+.prm-free { display: inline-block; align-self: flex-start; margin-left: auto; padding: 2px 10px; border-radius: 999px; background: #22c55e; color: #04220f; font-size: var(--fs-xs); font-weight: 700; }
+.premium-grid li { position: relative; }
+.premium-grid .prm-free { position: absolute; top: 12px; right: 12px; margin: 0; }
+.prm-sec { margin: 10px 4px 0; font-family: var(--font-display); font-size: 1.35rem; letter-spacing: -0.02em; }
+#tab-premium .prm { display: flex; flex-direction: column; gap: 16px; }
+@media (min-width: 960px) { .prm-feats.is-free { grid-template-columns: repeat(3, minmax(0, 1fr)); } .prm-feats.is-free .prm-feat { min-height: 132px; } }

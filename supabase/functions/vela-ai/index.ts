@@ -55,6 +55,22 @@ const countQuestion = async (userId: string): Promise<number | null> => {
     return null;
   }
 };
+// Vela AI is part of Premium: the account must have a row in vela_premium that has not ended ('life' never ends).
+// If the table can't be read right now, the question goes through (the daily limit still counts).
+const hasPremium = async (userId: string): Promise<boolean> => {
+  if (!SB_URL || !SB_SERVICE) return true;
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/vela_premium?user_id=eq.${encodeURIComponent(userId)}&select=plan,paid_until`, {
+      headers: { apikey: SB_SERVICE, Authorization: `Bearer ${SB_SERVICE}` },
+    });
+    if (!res.ok) return true;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return true;
+    return rows.some((r) => r.plan === "life" || Date.parse(r.paid_until) > Date.now());
+  } catch {
+    return true;
+  }
+};
 // Safe hint about which key the server holds: first 5 characters and the length, never the key.
 const KEY_HINT = KEY ? `server key starts "${KEY.slice(0, 5)}", ${KEY.length} characters, code v${CODE_VERSION}` : `no key, code v${CODE_VERSION}`;
 
@@ -120,6 +136,7 @@ Deno.serve(async (req) => {
 
   const userId = userIdFrom(req);
   if (!userId) return json({ error: "not_signed_in" }, 401);
+  if (!(await hasPremium(userId))) return json({ error: "premium_only" }, 403);
   const left = await countQuestion(userId);
   if (left === -1) return json({ error: "daily_limit", limit: DAILY_LIMIT }, 429);
 

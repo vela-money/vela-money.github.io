@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.5.1';
+const APP_VERSION = '5.5.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -3463,30 +3463,37 @@ const PREMIUM_METHODS = [
 const PREMIUM_FEATURES = [
     ['i-bank', '#22c55e', 'Automatic bank tracking', 'SMS and bank app alerts recorded by themselves'],
     ['i-bot', '#b17aff', 'Vela AI', 'Ask about your money in plain words'],
-    ['i-cloud', '#38bdf8', 'Sync and daily backup', 'The same money on every phone'],
     ['i-download', '#f59e0b', 'Reports and export', 'Monthly PDF report and spreadsheet'],
     ['i-camera', '#f472b6', 'Receipt photos', 'The bill kept with each entry'],
     ['i-chart', '#a78bfa', 'All six widgets', 'Balance, budget, bills and more'],
-    ['i-target', '#2dd4bf', 'Funds and goals', 'Save for anything, as many as you like'],
-    ['i-globe', '#60a5fa', 'Trips and currencies', 'Learns your bank\'s foreign card charge'],
-    ['i-bell', '#fb923c', 'Bill reminders', 'Before every bill and subscription'],
-    ['i-pie', '#e879f9', 'Insights', 'Where your money goes, month by month'],
-    ['i-fingerprint', '#94a3b8', 'App lock', 'PIN or fingerprint, amounts hidden'],
-    ['i-users', '#facc15', 'Debts and plans', 'Who owes whom, Koko and card plans'],
+    ['i-target', '#2dd4bf', 'Unlimited funds and goals', 'Free has 3 of each'],
     ['i-palette', '#ec4899', 'Customize Vela', 'Color, font, dark and light animations, app icon']
+];
+// Free for everyone (owner, 2026-12-20: sync, reminders and the lock are always free, so people stay). Shown next to Premium.
+const FREE_FEATURES = [
+    ['i-cloud', '#38bdf8', 'Sync and daily backup', 'The same money on every phone'],
+    ['i-bell', '#fb923c', 'Bill reminders', 'Before every bill and subscription'],
+    ['i-fingerprint', '#94a3b8', 'App lock', 'PIN, fingerprint or face, amounts hidden'],
+    ['i-pie', '#e879f9', 'Insights', 'Where your money goes, month by month'],
+    ['i-globe', '#60a5fa', 'Trips and currencies', 'Learns your bank\'s foreign card charge'],
+    ['i-users', '#facc15', 'Debts and plans', 'Who owes whom, Koko and card plans']
 ];
 // Free vs Premium. Free keeps everything you need to track money by hand.
 const PREMIUM_COMPARE = [
     ['Expenses, income, accounts, budgets', true, true],
+    ['Sync and daily backup', true, true],
+    ['Bill reminders', true, true],
+    ['App lock', true, true],
+    ['Insights, trips, debts', true, true],
     ['Bank SMS and bank app alerts', 'You confirm each', 'Recorded by itself'],
     ['Vela AI', false, true],
-    ['Sync and backup across phones', false, true],
     ['PDF reports and export', false, true],
     ['Receipt photos', false, true],
     ['Home screen widgets', '1', 'All 6'],
     ['Funds and goals', '3', 'Unlimited'],
     ['Dark and light animations', String(FREE_ANIMS.length), String(THEME_ANIMS.length)],
-    ['Color, font, Home and app icon', 'Free for now', true]
+    ['Text size and Home cards', true, true],
+    ['Color, font and app icon', false, true]
 ];
 const premiumPick = { plan: 'year', method: 'card' };
 // Real payments (PayHere on the web, Google Play in the app) aren't switched on yet. Until they are, Premium can't be
@@ -3744,7 +3751,8 @@ const renderPremium = () => {
             <h3 class="premium-name">Premium</h3>
             <p class="premium-tag">${d ? (d.paid ? 'Everything in Vela is on' : 'Everything in Vela, nothing charged') : 'Your money tracks itself'}</p>
         </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium.</span></p>` : ''}`;
-    const features = `<ul class="premium-grid">${PREMIUM_FEATURES.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span><strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
+    const grid = (list, tag = '') => `<ul class="premium-grid">${list.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span>${tag}<strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
+    const features = `${grid(PREMIUM_FEATURES)}<p class="section-label">Free for everyone</p>${grid(FREE_FEATURES, '<small class="prm-free">Free</small>')}`;
     const compare = `<table class="premium-compare"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
         <tbody>${PREMIUM_COMPARE.map(([f, a, b]) => `<tr><th scope="row">${escapeHtml(f)}</th><td>${premiumCell(a)}</td><td class="is-premium">${premiumCell(b)}</td></tr>`).join('')}</tbody></table>`;
     if (d && d.paid && d.plan === 'life') {
@@ -4180,6 +4188,7 @@ const lookClick = async (e) => {
     } else if (d.lookIcon) {
         const plugin = nativePlugin('AppIcon');
         if (!plugin) return;
+        if (d.lookIcon !== 'vela' && needPremium('Your own app icon')) return; // Vela's own icon is always free to go back to
         try {
             lookIcon = (await plugin.set({ icon: d.lookIcon === 'color' ? `c_${colorIconKey()}` : d.lookIcon })).icon;
             showToast('New icon set. It shows after you leave Vela.', 'success');
@@ -8159,7 +8168,7 @@ const playPage = (tab) => {
    15b. Premium page (computers): everything in Premium, in the Home dashboard's style
    ========================================================================= */
 // Which feature card opens what (null: nothing to open from here).
-const PRM_OPEN = { 'Automatic bank tracking': 'bank', 'Vela AI': 'bot', 'Reports and export': 'pdf', 'Funds and goals': 'goals', 'Insights': 'insights', 'Trips and currencies': 'currency' };
+const PRM_OPEN = { 'Automatic bank tracking': 'bank', 'Vela AI': 'bot', 'Reports and export': 'pdf', 'Unlimited funds and goals': 'goals', 'Customize Vela': 'look', 'Insights': 'insights', 'Trips and currencies': 'currency' };
 let prmPlan = 'year';
 const renderPremiumPage = () => {
     const view = $('tab-premium');
@@ -8191,7 +8200,7 @@ const renderPremiumPage = () => {
         : `<section class="dk-card dk-hl prm-status">
             <div class="dk-card-head"><span class="dk-ico">${icon('i-target')}</span><h3>Your money tracks itself</h3></div>
             <div class="dk-big"><span class="prm-big">${escapeHtml(priceText(plan.price, plan.cur))}</span><span class="dk-tag">${escapeHtml(plan.per)} · ${payOpen() ? 'pay once, nothing renews by itself' : 'opening soon'}</span></div>
-            <p class="prm-lead">Bank tracking, Vela AI, reports, sync and backup, receipt photos and more, all switched on.</p>
+            <p class="prm-lead">Bank tracking, Vela AI, reports, receipt photos, all widgets and more, all switched on.</p>
             <div class="prm-actions">${payOpen() ? `<button type="button" class="prm-btn is-white" data-prm="start">Get Premium · ${escapeHtml(priceText(plan.price, plan.cur))}</button>` : '<button type="button" class="prm-btn is-white" data-prm="start" aria-disabled="true">Opening soon</button>'}<button type="button" class="prm-btn" data-prm="look">Try colors and fonts</button></div>
         </section>`;
     const plans = `<div class="prm-plans" role="radiogroup" aria-label="Plan">${premiumPlans().map((p) => {
@@ -8203,15 +8212,17 @@ const renderPremiumPage = () => {
             <span class="prm-radio" aria-hidden="true">${icon('i-check', 'ic')}</span>
         </button>`;
     }).join('')}</div>`;
-    const feats = `<section class="prm-feats" aria-label="Everything in Premium">${PREMIUM_FEATURES.map(([ic, tint, t, sub], i) => {
+    const cards = (list, free) => list.map(([ic, tint, t, sub], i) => {
         const go = PRM_OPEN[t];
         const phoneOnly = t === 'Automatic bank tracking' || t === 'All six widgets';
         return `<article class="dk-card prm-feat" style="--tint:${tint};--i:${i}">
-            <div class="dk-card-head"><span class="dk-ico prm-ico">${icon(ic)}</span><h3>${escapeHtml(t)}</h3>${phoneOnly && !isNative() ? '<span class="prm-where">Android app</span>' : ''}</div>
+            <div class="dk-card-head"><span class="dk-ico prm-ico">${icon(ic)}</span><h3>${escapeHtml(t)}</h3>${free ? '<span class="prm-free">Free</span>' : phoneOnly && !isNative() ? '<span class="prm-where">Android app</span>' : ''}</div>
             <p>${escapeHtml(sub)}</p>
             ${go && !(go === 'bank' && !isNative()) ? `<button type="button" class="prm-open" data-prm-go="${go}">Open ${deskArrow()}</button>` : ''}
         </article>`;
-    }).join('')}</section>`;
+    }).join('');
+    const feats = `<h2 class="prm-sec">In Premium</h2><section class="prm-feats" aria-label="Everything in Premium">${cards(PREMIUM_FEATURES, false)}</section>
+        <h2 class="prm-sec">Free for everyone</h2><section class="prm-feats is-free" aria-label="Free for everyone">${cards(FREE_FEATURES, true)}</section>`;
     const compare = `<section class="dk-card prm-compare">
         <div class="dk-card-head"><span class="dk-ico">${icon('i-list')}</span><h3>Free or Premium</h3></div>
         <table><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col" class="is-premium">Premium</th></tr></thead>
@@ -8231,6 +8242,7 @@ document.addEventListener('click', (e) => {
         else if (go === 'bot') openBot();
         else if (go === 'pdf') openPdfSheet();
         else if (go === 'goals') goToPlan('goals');
+        else if (go === 'look') openLook();
         else if (go === 'insights') switchTab('analytics');
         else if (go === 'currency') openCurrencySheet();
         return;
@@ -10412,6 +10424,7 @@ const aiError = async (error) => {
         try { code = (await error.context.json()).error || ''; } catch (e) { /* not JSON */ }
     }
     if (status === 404 || code === 'not_configured' || (error && (error.name === 'FunctionsRelayError'))) return "Vela AI isn't switched on yet. The app owner needs to finish its one-time setup.";
+    if (code === 'premium_only') return 'Vela AI is part of Vela Premium.';
     if (code === 'daily_limit') return "You've used today's Vela AI questions. You can ask again tomorrow. Everything else in Vela works as usual.";
     if (status === 401) return 'Please sign in again to keep using Vela AI.';
     if (status === 429) return 'Vela AI is busy right now. Try again in a minute.';
@@ -10716,7 +10729,7 @@ const openEditGoal = (id) => {
 // Under "Save each month": what reaches the target by the date, as a tap-to-use chip.
 const fillGoalFundSelect = (g) => {
     const name = $('goal-name').value.trim() || 'this goal';
-    $('goal-fund').innerHTML = `<option value="">Not in a fund</option>${secList().map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('')}<option value="__new">New fund: ${escapeHtml(name)}</option>`;
+    $('goal-fund').innerHTML = `<option value="">Not in a fund</option>${secList().map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('')}${secList().length < 3 || isPremium() ? `<option value="__new">New fund: ${escapeHtml(name)}</option>` : ''}`;
     $('goal-fund').value = g && g.fundId && secById(g.fundId) ? g.fundId : '';
 };
 const updateGoalMonthlyHint = () => {
@@ -12400,6 +12413,7 @@ const SECTION_TEMPLATES = {
 const setupSections = (template) => {
     const list = SECTION_TEMPLATES[template];
     if (!list) { openSectionEditor(); return; }
+    if (list.length > 3 && needPremium('More than 3 funds')) return;
     state.config.sections = list.map(([name, mode, value, color, ic]) => ({ id: generateId(), name, mode, value, color, icon: ic, currency: dcur() }));
     if (!state.config.sectionSince) state.config.sectionSince = toISODate(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     if (!commitState('Your funds')) return;
@@ -12648,7 +12662,7 @@ const planSectionsHtml = () => {
     if (!secList().length) {
         const tpl = (key, title, desc) => `<button type="button" class="sec-template" data-sec-template="${key}">
             <span class="sec-template-icons">${SECTION_TEMPLATES[key].map(([n, , , color, ic]) => secBadge({ color, icon: ic }, ' is-mini')).join('')}</span>
-            <span class="sec-template-text"><strong>${title}</strong><span>${desc}</span></span>${icon('i-chevron', 'ic chev')}</button>`;
+            <span class="sec-template-text"><strong>${title}${SECTION_TEMPLATES[key].length > 3 && !isPremium() ? ' <span class="look-pro">Premium</span>' : ''}</strong><span>${desc}</span></span>${icon('i-chevron', 'ic chev')}</button>`;
         return `<section class="card sec-intro">
             <span class="sec-intro-art">${icon('i-wallet')}</span>
             <h2 class="card-title">Allocate your income into funds</h2>
@@ -15098,7 +15112,7 @@ const STORY_ART = {
         html: () => `<div class="art-update"><div class="art-card"><p><span class="update-pic"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><span>Update ready</span></p><u><em></em></u></div></div>`
     },
     premium: {
-        html: () => `<div class="art-perks">${PREMIUM_FEATURES.slice(0, 9).map(([ic, c], i) => `<span style="--c:${c};--d:${i * 0.07}s">${icon(ic)}</span>`).join('')}</div>`
+        html: () => `<div class="art-perks">${PREMIUM_FEATURES.slice(0, 6).map(([ic, c], i) => `<span style="--c:${c};--d:${i * 0.07}s">${icon(ic)}</span>`).join('')}</div>`
     }
 };
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
@@ -15446,7 +15460,7 @@ const showPremiumWelcome = async (next) => {
         <div class="prmw-top"><span class="prm-card-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span><span class="prmw-brand">Vela Premium</span></div>
         ${art}
         <h2 id="prmw-title">Your free account is ready</h2>
-        <p class="prmw-lead">Free keeps track of your money. Premium does more of the work for you:</p>
+        <p class="prmw-lead">Free keeps track of your money, with sync, backup, bill reminders and the app lock. Premium does more of the work for you:</p>
         <ul class="prmw-perks">${PRM_WELCOME_PERKS.map(([ic, tint, t]) => `<li style="--tint:${tint}"><span class="prmw-ico" aria-hidden="true">${icon(ic)}</span><b>${escapeHtml(t)}</b></li>`).join('')}</ul>
         <p class="prmw-price"><b>${escapeHtml(priceText(z.month, z.cur))}</b> a month or <b>${escapeHtml(priceText(z.year, z.cur))}</b> a year<span>${escapeHtml(note)}</span></p>
         <div class="prmw-actions">

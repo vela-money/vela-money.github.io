@@ -1947,6 +1947,32 @@ export async function run() {
         return out;
     });
 
+    await T('Free or Premium: sync, reminders and the lock are free; the five-fund set, a fourth fund, the app icon, AI, reports and receipts open Premium', async () => {
+        const st = s(); const keep = { demo: st.config.premiumDemo, secs: JSON.stringify(st.config.sections || []), cap: window.Capacitor };
+        const asks = async (fn) => { fn(); await wait(150); const yes = g('isSheetOpen')('modal-premium'); const why = yes ? (document.querySelector('.premium-why b') || {}).textContent : ''; for (const id of [...g('openSheets')]) await close(id); return why; };
+        let out;
+        try {
+            st.config.premiumDemo = null; st.config.sections = [];
+            const names = (l) => g(l).map((x) => x[2]).join();
+            const lists = /Sync and daily backup,Bill reminders,App lock/.test(names('FREE_FEATURES')) && !/Sync|reminders|App lock/.test(names('PREMIUM_FEATURES'));
+            const five = await asks(() => g('setupSections')('basic')); const none = s().config.sections.length === 0;
+            g('setupSections')('503020'); await wait(150); const three = s().config.sections.length === 3;
+            const fourth = await asks(() => g('openSectionEditor')());
+            const ai = await asks(() => g('openBot')()); const pdf = await asks(() => g('openPdfSheet')()); const csv = await asks(() => g('exportCsv')());
+            g('openLook')(); await wait(300);
+            let iconSet = '';
+            window.Capacitor = { isNativePlatform: () => true, Plugins: { AppIcon: { set: async (x) => { iconSet = x.icon; return x; } } } };
+            const b = document.createElement('button'); b.dataset.lookIcon = 'ocean'; $('look-body').appendChild(b);
+            b.click(); await wait(200); const iconWhy = g('isSheetOpen')('modal-premium') && iconSet === '';
+            window.Capacitor = keep.cap; for (const id of [...g('openSheets')]) await close(id);
+            out = (lists && five === 'More than 3 funds' && none && three && fourth === 'More than 3 funds' && ai === 'Vela AI' && pdf === 'PDF reports' && csv === 'Spreadsheet export' && iconWhy) || JSON.stringify({ lists, five, none, three, fourth, ai, pdf, csv, iconWhy, iconSet });
+        } finally {
+            window.Capacitor = keep.cap; for (const id of [...g('openSheets')]) await close(id);
+            s().config.premiumDemo = keep.demo; s().config.sections = JSON.parse(keep.secs); g('saveState')();
+        }
+        return out;
+    });
+
     await T('Quick picks: local prices and auto category', () => {
         const list = g('priceList')('LKR');
         const rice = list.items.find((i) => i.name === 'Rice & curry');
