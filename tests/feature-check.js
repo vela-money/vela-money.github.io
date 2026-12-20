@@ -1838,6 +1838,47 @@ export async function run() {
         return (light && s().config.theme === 'dark') || 'theme did not apply';
     });
 
+    await T('Dark and light animations: Circle without Premium, Liquid ink with it, any of nine can be picked (kept after a reload); every one ends in the new theme', async () => {
+        const st = s();
+        const keep = { look: localStorage.getItem('vela-look'), demo: st.config.premiumDemo, theme: st.config.theme };
+        const kind = () => g('themeAnim')()[0];
+        const calm = { x: 120, y: 40, W: 375, H: 812 };
+        let out;
+        try {
+            st.config.premiumDemo = null; (0, eval)('look.anim = null; lookTrying = false');
+            const free = kind() === 'circle';
+            (0, eval)("look.anim = 'wave'"); const stillFree = kind() === 'circle';
+            (0, eval)('look.anim = null');
+            st.config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
+            const prem = g('isPremium')() && kind() === 'ink';
+            g('openLook')(); await wait(500);
+            const cards = [...document.querySelectorAll('[data-look-anim]')];
+            const names = cards.map((b) => b.querySelector('span').textContent).join();
+            const drawn = cards.every((b) => b.querySelector('mask path:last-child').getAttribute('d').length > 10);
+            document.querySelector('[data-look-anim="sail"]').click(); await wait(200);
+            const picked = kind() === 'sail' && g('loadLook')().anim === 'sail' && document.querySelector('[data-look-anim="sail"]').getAttribute('aria-pressed') === 'true';
+            await close('modal-look');
+            // At the end each drawing covers the whole screen: no corner is left in the old theme.
+            const bad = [];
+            const ctx = document.createElement('canvas').getContext('2d');
+            g('THEME_ANIMS').filter((a) => a[3]).forEach(([key, , , make, pace]) => {
+                const draw = make(calm.x, calm.y, calm.W, calm.H);
+                let d = '';
+                for (let k = 0; k <= 1.0001; k += 0.05) d = draw(pace(Math.min(1, k)))[0];
+                const p = new Path2D(d);
+                const miss = [[2, 2], [373, 2], [2, 810], [373, 810], [187, 406], [60, 600], [300, 250]].filter(([x, y]) => !ctx.isPointInPath(p, x, y)).length;
+                if (miss) bad.push(`${key} misses ${miss}`);
+            });
+            out = (free && stillFree && prem && cards.length === 9 && /Circle,Liquid ink,Wave/.test(names) && drawn && picked && !bad.length) || JSON.stringify({ free, stillFree, prem, names, drawn, picked, bad });
+        } finally {
+            if (g('isSheetOpen')('modal-look')) await close('modal-look');
+            st.config.premiumDemo = keep.demo;
+            if (keep.look === null) localStorage.removeItem('vela-look'); else localStorage.setItem('vela-look', keep.look);
+            (0, eval)('look = loadLook()'); g('applyLook')(); g('saveState')();
+        }
+        return out;
+    });
+
     await T('Quick picks: local prices and auto category', () => {
         const list = g('priceList')('LKR');
         const rice = list.items.find((i) => i.name === 'Rice & curry');

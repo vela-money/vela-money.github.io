@@ -3663,8 +3663,8 @@ html.native textarea {
     animation: none;
     mix-blend-mode: normal;
 }
-/* The new theme runs over the old one like ink (inkSpread in app.js draws the mask). */
-:root.theme-ink::view-transition-new(root) { mask: url(#ink-mask); }
+/* The new theme comes in over the old one through a mask (THEME_ANIMS in app.js draws it). */
+:root.theme-masked::view-transition-new(root) { mask: url(#ink-mask); }
 /* While the palette changes, nothing animates its own colours (see applyTheme). */
 :root.theme-switching *,
 :root.theme-switching *::before,
@@ -6083,6 +6083,12 @@ html[data-font="clear"] { --font-display: 'Atkinson Hyperlegible', system-ui, sa
 .look-font strong { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
 .look-font span { font-size: var(--fs-xs); color: var(--text-3); }
 .look-font[aria-pressed="true"], .look-icon[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.look-anims { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.look-anim { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 8px 10px; border-radius: 16px; border: 2px solid transparent; background: var(--surface-2); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.look-anim[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.look-anim:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.look-anim small { position: absolute; top: 14px; left: 14px; padding: 1px 8px; border-radius: 999px; background: #22c55e; color: #04220f; font-size: var(--fs-xs); font-weight: 700; }
+.look-anim-pic { display: block; width: 100%; height: auto; border-radius: 10px; }
 .look-icons { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
 .look-icon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; border: 2px solid transparent; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
 .look-icon svg { width: 52px; height: 52px; border-radius: 26%; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }

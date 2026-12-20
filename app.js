@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.9';
+const APP_VERSION = '5.2.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1614,13 +1614,13 @@ const lookSheetClosed = (id) => {
     if (!lookTrying) return;
     if (premiumDemo()) { lookTrying = false; return; }
     if (id === 'modal-look' && lookIsCustom()) {
-        setTimeout(() => { if (lookTrying && !isSheetOpen('modal-look') && !isSheetOpen('modal-premium')) { openPremium(); showToast('Start Premium to keep this color and font.', 'info'); } }, 320);
+        setTimeout(() => { if (lookTrying && !isSheetOpen('modal-look') && !isSheetOpen('modal-premium')) { openPremium(); showToast('Start Premium to keep this look.', 'info'); } }, 320);
         return;
     }
     if (id === 'modal-look' && isSheetOpen('modal-premium')) return;
     lookTrying = false;
     applyLook();
-    if (lookIsCustom()) showToast('Back to Vela\u2019s look. Your colors come back when Premium is on.', 'info');
+    if (lookIsCustom()) showToast('Back to Vela\u2019s look. What you picked comes back when Premium is on.', 'info');
 };
 
 const openSheet = (id) => {
@@ -1866,55 +1866,241 @@ const inkCut = ([full, wisps]) => {
     if (wisps !== null) inkPaths[1].setAttribute('d', wisps);
 };
 
+/* ---- The ways dark and light can change. Circle is the free one; the others are Premium, chosen in Customize Vela.
+   Each drawn one is (x, y, W, H) => (k, rough) => [outline, see-through outline in front of it], for k from 0 to 1:
+   the same drawing runs on the whole screen and, small, on its preview. ---- */
+const n1 = (v) => Math.round(v * 10) / 10;
+const ringPath = (x, y, r) => (r > 0.3 ? `M${n1(x - r)} ${n1(y)}a${n1(r)} ${n1(r)} 0 1 0 ${n1(2 * r)} 0a${n1(r)} ${n1(r)} 0 1 0 ${n1(-2 * r)} 0Z` : '');
+const boxPath = (x, y, w, h) => (w > 0.2 && h > 0.2 ? `M${n1(x)} ${n1(y)}h${n1(w)}v${n1(h)}h${n1(-w)}Z` : '');
+const farCorner = (x, y, W, H) => Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+const waveSpread = (x0, y0, W, H) => {
+    const A = Math.min(46, H * 0.055);
+    const water = (level, turn, deep) => {
+        let d = `M-2 ${n1(H + 4)}`;
+        for (let i = 0; i <= 36; i++) {
+            const u = i / 36;
+            d += `L${n1(u * (W + 4) - 2)} ${n1(level + deep * (Math.sin(u * 5.2 + turn) + 0.45 * Math.sin(u * 11 - turn * 1.6)))}`;
+        }
+        return `${d}L${n1(W + 2)} ${n1(H + 4)}Z`;
+    };
+    return (k) => {
+        const level = H + A * 2 - (H + A * 4.4) * k;
+        return [water(level, k * 9, A), water(level - A * 0.75, k * 7 + 2, A * 1.15)];
+    };
+};
+const rainSpread = (x0, y0, W, H) => {
+    const size = Math.sqrt((W * H) / 26), nx = Math.ceil(W / size), ny = Math.ceil(H / size), drops = [{ x: x0, y: y0, at: 0 }];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) drops.push({ x: (i + 0.2 + Math.random() * 0.6) * (W / nx), y: (j + 0.2 + Math.random() * 0.6) * (H / ny), at: 0.06 + Math.random() * 0.5 });
+    const most = size * 1.3;
+    return (k) => {
+        let a = '', b = '';
+        drops.forEach((p) => {
+            const t = Math.min(1, Math.max(0, (k - p.at) / 0.42)), r = most * (1 - (1 - t) * (1 - t));
+            a += ringPath(p.x, p.y, r);
+            b += ringPath(p.x, p.y, r ? r + size * 0.16 * (1 - t * 0.6) : 0);
+        });
+        return [a || 'M0 0', b || 'M0 0'];
+    };
+};
+// Vela's own sail: it sails from the button to the middle, rocking like a boat, then fills the screen.
+const sailSpread = (x0, y0, W, H) => {
+    const size = Math.hypot(W, H) / 2 / 0.36, seen = Math.min(W, H) * 0.3;
+    const draw = (x1, y1, z, lean, gap) => {
+        const c = Math.cos(lean), q = Math.sin(lean);
+        const at = (x, y) => `${n1(x1 + (x * c - y * q) * z)} ${n1(y1 + (x * q + y * c) * z)}`;
+        return `M${at(-0.06 + gap, -1.5)}Q${at(1.02, -0.1)} ${at(0.98, 0.72)}L${at(-0.06 + gap, 0.72)}Z`
+            + `M${at(-0.06 - gap, -1.1)}Q${at(-0.82, 0)} ${at(-0.8, 0.72)}L${at(-0.06 - gap, 0.72)}Z`;
+    };
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0'];
+        const go = evenly(Math.min(1, k / 0.55)), fill = Math.max(0, (k - 0.45) / 0.55) ** 3;
+        const x1 = x0 + (W / 2 - x0) * go, y1 = y0 + (H / 2 - y0) * go + Math.sin(k * 14) * seen * 0.1 * (1 - k);
+        const z = seen * (0.25 + 0.75 * go) * Math.min(1, k * 9) + size * fill, lean = Math.sin(k * 11) * 0.2 * (1 - k), gap = 0.05 * (1 - fill) - 0.004;
+        return [draw(x1, y1, z, lean, gap), draw(x1, y1, z * (1.1 + 0.1 * go), lean - 0.07, gap)];
+    };
+};
+const curtainSpread = (x0, y0, W, H) => {
+    const A = Math.min(26, W * 0.06);
+    const open = (half, turn, deep) => {
+        const left = [], right = [];
+        for (let i = 0; i <= 26; i++) {
+            const v = i / 26, y = n1(v * (H + 4) - 2), b = half + deep * Math.sin(v * 7 + turn) + half * 0.16 * (v - 0.5); // the cloth hangs: it opens wider at the bottom
+            left.push(`${n1(W / 2 - Math.max(0, b))} ${y}`); right.unshift(`${n1(W / 2 + Math.max(0, b))} ${y}`);
+        }
+        return `M${left.concat(right).join('L')}Z`;
+    };
+    return (k) => {
+        const half = (W / 2) * 1.1 * k + A * 1.2 * k, deep = A * Math.min(1, k * 5);
+        return k <= 0 ? ['M0 0', 'M0 0'] : [open(half, k * 5, deep), open(half + A * 0.8 * Math.min(1, k * 6), k * 5 + 0.5, deep)];
+    };
+};
+const blindsSpread = (x0, y0, W, H) => {
+    const n = Math.max(8, Math.round(H / 74)), h = H / n;
+    return (k) => {
+        let a = '', b = '';
+        for (let i = 0; i < n; i++) {
+            const t = Math.min(1, Math.max(0, (k * 1.55 - (i / n) * 0.55))), e = t * t * (3 - 2 * t);
+            a += boxPath(-1, i * h - 0.5, W + 2, (h + 1) * e);
+            b += boxPath(-1, i * h - 0.5, W + 2, (h + 1) * Math.min(1, e * 1.35));
+        }
+        return [a || 'M0 0', b || 'M0 0'];
+    };
+};
+const pixelSpread = (x0, y0, W, H) => {
+    const size = Math.sqrt((W * H) / 420), nx = Math.ceil(W / size), ny = Math.ceil(H / size), R = farCorner(x0, y0, W, H), all = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) all.push([(i + 0.5) * size, (j + 0.5) * size, (Math.hypot((i + 0.5) * size - x0, (j + 0.5) * size - y0) / R) * 0.62 + Math.random() * 0.2]);
+    return (k) => {
+        let a = '', b = '';
+        all.forEach(([x, y, at]) => {
+            const t = Math.min(1, Math.max(0, (k - at) / 0.17));
+            if (!t) return;
+            const z = (size + 0.8) * (0.25 + 0.75 * t);
+            if (t < 1) b += boxPath(x - size / 2, y - size / 2, size + 0.8, size + 0.8);
+            a += boxPath(x - z / 2, y - z / 2, z, z);
+        });
+        return [a || 'M0 0', b || 'M0 0'];
+    };
+};
+const circleSpread = (x0, y0, W, H) => { const R = farCorner(x0, y0, W, H) + 2; return (k) => [ringPath(x0, y0, R * k) || 'M0 0', 'M0 0']; };
+const evenly = (k) => k * k * (3 - 2 * k);
+// key, name, how long (ms), the drawing, how it speeds up (null drawing: a soft fade)
+const THEME_ANIMS = [
+    ['circle', 'Circle', 340, circleSpread, (k) => 1 - (1 - k) ** 3],
+    ['ink', 'Liquid ink', 1900, (...p) => inkSpread(...p), (k) => (k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04)], // starts as a drop, then runs evenly
+    ['wave', 'Wave', 1300, waveSpread, evenly],
+    ['sail', 'Sail', 1600, sailSpread, (k) => k],
+    ['rain', 'Raindrops', 1500, rainSpread, (k) => k],
+    ['curtain', 'Curtain', 1000, curtainSpread, evenly],
+    ['blinds', 'Blinds', 900, blindsSpread, (k) => k],
+    ['pixels', 'Pixels', 1100, pixelSpread, (k) => k],
+    ['fade', 'Soft fade', 600, null, evenly]
+];
+// The one used now: the choice with Premium (Liquid ink until another is picked), Circle without it.
+const themeAnim = () => { const want = lookLocked() ? 'circle' : look.anim || (premiumDemo() ? 'ink' : 'circle'); return THEME_ANIMS.find((a) => a[0] === want) || THEME_ANIMS[0]; };
+// Safari can't use an SVG mask on these pictures of the screen: there the outline cuts them directly (without the see-through front).
+const CUT_DIRECT = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Android|Edg/.test(navigator.userAgent);
+
 let themeSwitchNo = 0;
 const setTheme = (theme, originEvent) => {
     if (theme === state.config.theme) return;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!document.startViewTransition || reduce) { applyTheme(theme); return; }
-    // The new theme spreads like ink from the button you tapped. Only two snapshots of the screen are
-    // animated (per-element colour transitions are off during the switch), so it stays smooth on phones too.
+    // The new theme comes in over the old one. Only two snapshots of the screen are animated
+    // (per-element colour transitions are off during the switch), so it stays smooth on phones too.
     const root = document.documentElement;
+    const [key, , LONG, spread, pacing] = themeAnim();
+    const masked = !!spread && key !== 'circle' && !CUT_DIRECT;
     // The animation needs the browser to draw a frame. If it can't (busy or background tab),
     // switch the theme anyway so the button never appears to do nothing.
     let applied = false;
     const run = () => { if (!applied) { applied = true; applyTheme(theme); } };
     const mine = ++themeSwitchNo;
-    let x = window.innerWidth / 2;
-    let y = window.innerHeight / 2;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let x = W / 2;
+    let y = H / 2;
     if (originEvent && originEvent.clientX) { x = originEvent.clientX; y = originEvent.clientY; }
-    const outline = inkSpread(x, y, window.innerWidth, window.innerHeight);
-    inkCut(['M0 0', 'M0 0']);
+    const outline = spread && key !== 'circle' ? spread(x, y, W, H) : null;
+    if (masked) inkCut(['M0 0', 'M0 0']);
     root.classList.add('theme-ink');
+    root.classList.toggle('theme-masked', masked);
     const transition = document.startViewTransition(run);
     setTimeout(run, 400);
-    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-ink', 'theme-switching'); };
+    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-ink', 'theme-masked', 'theme-switching'); };
     transition.finished.then(cleanup, cleanup);
     // A second tap or a background tab skips the animation (the theme is still applied): that is not an error.
     const ready = transition.ready.then(() => true, () => false);
     ready.then((ok) => {
         if (!ok) return;
-        const LONG = 1900;
+        const pic = { pseudoElement: '::view-transition-new(root)' };
+        if (!outline) {
+            try {
+                if (key === 'fade') root.animate({ opacity: [0, 1] }, { ...pic, duration: LONG, easing: 'ease-in-out' });
+                else root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${farCorner(x, y, W, H)}px at ${x}px ${y}px)`] }, { ...pic, duration: LONG, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
+            } catch (e) { /* the theme simply changes */ }
+            return;
+        }
         let hold;
+        const frames = (d) => ({ clipPath: [`path("${d}")`, `path("${d}")`] });
+        const cut = (cuts) => { if (masked) inkCut(cuts); else hold.effect.setKeyframes(frames(cuts[0])); };
         try {
-            // Keeps the two pictures on the screen while the ink runs (the mask itself is drawn each frame below).
-            hold = root.animate({ opacity: [1, 1] }, { duration: LONG * 4, pseudoElement: '::view-transition-new(root)' });
-        } catch (e) { inkCut([INK_ALL, 'M0 0']); return; }
+            // Keeps the two pictures on the screen while it runs (the cut itself is drawn each frame below).
+            hold = root.animate(masked ? { opacity: [1, 1] } : frames('M0 0'), { ...pic, duration: LONG * 4 });
+        } catch (e) { if (masked) inkCut([INK_ALL, 'M0 0']); return; }
         let ran = 0;
         let last = 0;
         let pace = 16;
         let shown = 0;
         const step = (now) => {
             if (mine !== themeSwitchNo) { hold.cancel(); return; }
-            ran += last ? Math.min(50, now - last) : 0; // after a busy moment the ink goes on from where it was, it never jumps
+            ran += last ? Math.min(50, now - last) : 0; // after a busy moment it goes on from where it was, it never jumps
             if (last) pace += (Math.min(80, now - last) - pace) * 0.2;
             last = now;
             const k = Math.min(1, ran / LONG);
-            if (k >= 1) { inkCut([INK_ALL, 'M0 0']); hold.cancel(); transition.skipTransition(); return; }
-            inkCut(outline(k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04, pace > 26 && shown++ % 3)); // starts as a drop, then runs evenly
+            if (k >= 1) { if (masked) inkCut([INK_ALL, 'M0 0']); hold.cancel(); transition.skipTransition(); return; }
+            cut(outline(pacing(k), pace > 26 && shown++ % 3));
             requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
     });
+};
+
+/* ---- Small previews of them in Customize Vela: a little Vela screen that changes the same way. ---- */
+const ANIM_W = 300;
+const ANIM_H = 400;
+const animScene = (dark) => {
+    const [bg, card, text] = dark ? ['#0d0a16', '#211c30', '#8f88a8'] : ['#f3f1fb', '#ffffff', '#b9b3cc'];
+    return `<path fill="${bg}" d="M0 0h300v400H0z"/><rect x="20" y="78" width="260" height="112" rx="24" fill="var(--primary)" opacity="${dark ? 0.75 : 1}"/><rect x="42" y="104" width="84" height="12" rx="6" fill="#fff" opacity=".6"/><rect x="42" y="132" width="150" height="26" rx="10" fill="#fff"/>`
+        + `<rect x="24" y="30" width="96" height="18" rx="9" fill="${text}"/><circle cx="256" cy="39" r="19" fill="${card}"/><circle cx="256" cy="39" r="8" fill="${dark ? '#ffd76a' : 'var(--primary)'}"/>`
+        + [212, 272, 332].map((y, i) => `<rect x="20" y="${y}" width="260" height="48" rx="16" fill="${card}"/><circle cx="48" cy="${y + 24}" r="12" fill="${['#f472b6', '#38bdf8', '#22c55e'][i]}"/><rect x="72" y="${y + 18}" width="${[92, 70, 106][i]}" height="12" rx="6" fill="${text}"/>`).join('');
+};
+const animPreview = ([key]) => {
+    const dark = state.config.theme !== 'light';
+    return `<svg class="look-anim-pic" data-anim-pic="${key}" viewBox="0 0 ${ANIM_W} ${ANIM_H}" aria-hidden="true"><mask id="am-${key}" maskUnits="userSpaceOnUse" x="0" y="0" width="${ANIM_W}" height="${ANIM_H}"><path fill="#fff" fill-opacity=".45"/><path fill="#fff"/></mask>${animScene(dark)}<g mask="url(#am-${key})">${animScene(!dark)}</g></svg>`;
+};
+const animDraw = (pic, cuts, opacity) => {
+    const [soft, solid] = pic.querySelectorAll('mask path');
+    solid.setAttribute('d', cuts[0]);
+    if (cuts[1] !== null) soft.setAttribute('d', cuts[1]);
+    pic.querySelector('g').style.opacity = opacity;
+};
+const animAt = (key) => { const a = THEME_ANIMS.find((x) => x[0] === key); return [a, a[3] ? a[3](256, 39, ANIM_W, ANIM_H) : null]; };
+// Standing still it is caught half way, so each one already shows what it looks like.
+const animStill = (pic) => {
+    const [a, outline] = animAt(pic.dataset.animPic);
+    if (outline) animDraw(pic, outline({ ink: 0.5, sail: 0.5, rain: 0.42, pixels: 0.5 }[a[0]] || 0.5), 1); else animDraw(pic, [INK_ALL, 'M0 0'], 0.5);
+};
+const animPlay = (pic) => new Promise((end) => {
+    const [a, outline] = animAt(pic.dataset.animPic);
+    const run = pic.animRun = (pic.animRun || 0) + 1;
+    const long = Math.max(700, a[2]);
+    let from = 0;
+    const step = (now) => {
+        if (!pic.isConnected || pic.animRun !== run || document.hidden) { end(false); return; }
+        from = from || now;
+        const k = Math.min(1, (now - from) / long);
+        if (outline) animDraw(pic, k < 1 ? outline(a[4](k)) : [INK_ALL, 'M0 0'], 1); else animDraw(pic, [INK_ALL, 'M0 0'], a[4](k));
+        if (k < 1) { requestAnimationFrame(step); return; }
+        setTimeout(() => { if (pic.isConnected && pic.animRun === run) animStill(pic); end(true); }, 650);
+    };
+    requestAnimationFrame(step);
+});
+const calmMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+let animsShown = false; // each opening of Customize plays them once, one after another, when you reach them
+let animPicked = '';
+const animPreviews = () => {
+    const pics = [...document.querySelectorAll('#look-body [data-anim-pic]')];
+    pics.forEach(animStill);
+    if (calmMotion()) return;
+    if (animPicked) { const p = pics.find((x) => x.dataset.animPic === animPicked); animPicked = ''; if (p) animPlay(p); return; }
+    if (animsShown || !window.IntersectionObserver || !pics.length) return;
+    const seen = new IntersectionObserver(async (list) => {
+        if (!list.some((x) => x.isIntersecting)) return;
+        seen.disconnect();
+        animsShown = true;
+        for (const p of pics) { if (!p.isConnected || !isSheetOpen('modal-look') || !(await animPlay(p))) return; }
+    }, { threshold: 0.6 });
+    seen.observe(pics[0]);
 };
 
 /* =========================================================================
@@ -3019,7 +3205,7 @@ const PREMIUM_FEATURES = [
     ['i-pie', '#e879f9', 'Insights', 'Where your money goes, month by month'],
     ['i-fingerprint', '#94a3b8', 'App lock', 'PIN or fingerprint, amounts hidden'],
     ['i-users', '#facc15', 'Debts and plans', 'Who owes whom, Koko and card plans'],
-    ['i-palette', '#ec4899', 'Customize Vela', 'Color, font, text size, Home and app icon']
+    ['i-palette', '#ec4899', 'Customize Vela', 'Color, font, dark and light animations, app icon']
 ];
 // Free vs Premium. Free keeps everything you need to track money by hand.
 const PREMIUM_COMPARE = [
@@ -3031,6 +3217,7 @@ const PREMIUM_COMPARE = [
     ['Receipt photos', false, true],
     ['Home screen widgets', '1', 'All 6'],
     ['Funds and goals', '3', 'Unlimited'],
+    ['Dark and light animations', 'Circle', String(THEME_ANIMS.length)],
     ['Color, font, Home and app icon', 'Free for now', true]
 ];
 const premiumPick = { plan: 'year', method: 'card' };
@@ -3499,7 +3686,7 @@ const CUSTOM_VAR_KEYS = Object.keys(customVars('#9b51e0').dark);
 let lookTrying = false;
 const lookLocked = () => !lookTrying && !premiumDemo();
 const LOOK_ON_KEY = 'vela-look-on';
-const lookIsCustom = () => look.accent !== 'violet' || look.font !== 'vela';
+const lookIsCustom = () => look.accent !== 'violet' || look.font !== 'vela' || (!!look.anim && look.anim !== 'circle');
 const lookPlain = () => { const c = $('auth-overlay-container'); return document.documentElement.classList.contains('needs-auth') || !!(c && c.classList.contains('active')); };
 const applyCustomAccent = () => {
     const root = document.documentElement;
@@ -3545,7 +3732,7 @@ const photoColor = (file) => new Promise((resolve) => {
     img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
     img.src = url;
 });
-const lookDefaults = () => ({ v: 6, accent: 'violet', custom: null, vars: null, font: 'vela', size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
+const lookDefaults = () => ({ v: 6, accent: 'violet', custom: null, vars: null, font: 'vela', anim: null, size: 'normal', order: LOOK_HOME.map((h) => h[0]), off: [] });
 const loadLook = () => {
     const d = lookDefaults();
     let saved = null;
@@ -3562,6 +3749,7 @@ const loadLook = () => {
         custom: isHex(saved.custom) ? saved.custom : null,
         vars: saved.accent === 'custom' && isHex(saved.custom) ? customVars(saved.custom) : null,
         font: LOOK_FONTS.some((f) => f[0] === saved.font) ? saved.font : d.font,
+        anim: THEME_ANIMS.some((x) => x[0] === saved.anim) ? saved.anim : null, // dark and light; none picked: Liquid ink with Premium
         size: LOOK_SIZES.some((s) => s[0] === saved.size) ? saved.size : d.size,
         order: order.concat(keys.filter((k) => !order.includes(k))), // cards added in later versions go last
         off: Array.isArray(saved.off) ? saved.off.filter((k) => keys.includes(k)) : []
@@ -3638,6 +3826,8 @@ const renderLook = () => {
     const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
         <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(lookIcon === ic[0])}>${lookIconSvg(ic)}${ic[1]}</button>`).join('')}<button type="button" class="look-icon" data-look-icon="color" ${pressed(lookIcon.startsWith('c_'))}>${lookIconSvg(['color', '', colorIconColors(colorIconKey()), true])}My color</button></div>
         <p class="look-note">My color follows the color you choose above. The new icon shows on your home screen after you leave Vela. Some phones move it to the app list; add it back to the home screen from there. In December the Vela icon wears a Santa hat.</p></section>` : '';
+    const now = themeAnim()[0];
+    const anims = THEME_ANIMS.map((x) => `<button type="button" class="look-anim" data-look-anim="${x[0]}" ${pressed(now === x[0])}>${animPreview(x)}<span>${x[1]}</span>${x[0] === 'circle' && !premiumDemo() ? '<small>Free</small>' : ''}</button>`).join('');
     const n = look.order.length;
     const home = look.order.map((k, i) => {
         const def = LOOK_HOME.find((h) => h[0] === k);
@@ -3647,18 +3837,22 @@ const renderLook = () => {
             <button class="icon-btn" type="button" data-look-move="${k}" data-dir="1" aria-label="Move ${escapeHtml(def[2])} down" ${i === n - 1 ? 'disabled' : ''}>${icon('i-chevron-down', 'ic ic-sm')}</button>
             <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
     }).join('');
-    body.innerHTML = `<p class="look-note">${premiumDemo() ? 'Part of Vela Premium. Changes show straight away.' : 'Color and font are part of Vela Premium: try them here, then start Premium to keep them. Text size and Home cards are free.'}</p>
+    body.innerHTML = `<p class="look-note">${premiumDemo() ? 'Part of Vela Premium. Changes show straight away.' : 'Color, font and the dark and light animations are part of Vela Premium: try them here, then start Premium to keep them. Text size and Home cards are free.'}</p>
         <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div><p class="look-sub">Gradients</p><div class="swatch-grid look-swatches">${grads}</div>${customHtml}<p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>
         <section class="look-sec"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
         <section class="look-sec"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>
+        <section class="look-sec"><h3 class="look-h">Dark and light animation</h3><p class="look-note">How the screen changes between dark and light. Tap one to choose it and see it.</p><div class="look-anims">${anims}</div>
+            <button type="button" class="btn btn-secondary look-photo-btn" data-look-try>${icon(state.config.theme === 'light' ? 'i-moon' : 'i-sun', 'ic ic-sm')}See it on the whole screen</button></section>
         ${icons}
         <section class="look-sec"><h3 class="look-h">Home</h3><p class="look-note">Move cards up or down, or turn off the ones you don\u2019t use. Cards with nothing to show stay hidden anyway.</p><ul class="look-home">${home}</ul></section>
         <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button>`;
+    animPreviews();
 };
 const openLook = async () => {
     Object.keys(LOOK_FONT_URL).forEach(loadLookFont); // so each font button shows its own font
     const plugin = nativePlugin('AppIcon');
     lookIcon = null;
+    animsShown = false;
     if (!premiumDemo()) { lookTrying = true; applyLook(); }
     if (plugin) { try { lookIcon = (await plugin.get()).icon || 'vela'; } catch (e) { lookIcon = null; /* older app build */ } }
     renderLook();
@@ -3671,6 +3865,8 @@ const lookClick = async (e) => {
     if (d.lookAccent) look.accent = d.lookAccent;
     else if (d.lookSize) look.size = d.lookSize;
     else if (d.lookFont) look.font = d.lookFont;
+    else if (d.lookAnim) { look.anim = d.lookAnim; animPicked = d.lookAnim; }
+    else if (d.lookTry !== undefined) { haptic(); setTheme(state.config.theme === 'light' ? 'dark' : 'light', e); setTimeout(renderLook, 2300); return; }
     else if (d.lookPhoto !== undefined) { $('look-photo').click(); return; }
     else if (d.lookHome) look.off = look.off.includes(d.lookHome) ? look.off.filter((k) => k !== d.lookHome) : look.off.concat(d.lookHome);
     else if (d.lookMove) {
