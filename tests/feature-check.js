@@ -2004,6 +2004,31 @@ export async function run() {
         return out;
     });
 
+    await T('Limits: a sixth open debt, a fourth trip and Insights for all time open Premium; paid back debts do not count; old data stays; Premium has no limits', async () => {
+        const st = s(); const keep = { demo: st.config.premiumDemo, debts: JSON.stringify(st.debts), trips: JSON.stringify(st.config.trips || []), range: (0, eval)('analyticsRange') };
+        const why = async (fn) => { await fn(); await wait(200); const yes = g('isSheetOpen')('modal-premium') ? document.querySelector('.premium-why b').textContent : ''; for (const id of [...g('openSheets')].reverse()) await close(id); return yes; };
+        const debt = (i, repaid = 0) => ({ id: `lm-${i}`, direction: 'lent', person: `P${i}`, amount: 100, currency: g('dcur')(), repaid, dueDate: null, note: '', accountId: null, moved: false, createdAt: i });
+        const trip = async () => { g('openTrips')(); await wait(150); (0, eval)('tripView = null'); g('renderTripSheet')(); $('trip-name').value = 'Ella'; g('startTrip')(); };
+        let out;
+        try {
+            st.config.premiumDemo = null;
+            s().debts = [1, 2, 3, 4].map((i) => debt(i)).concat(debt(5, 100), debt(6, 100));
+            const ok5 = await why(() => g('openAddDebt')());
+            s().debts = [1, 2, 3, 4, 5, 6].map((i) => debt(i)); const six = await why(() => g('openAddDebt')()); const kept = s().debts.length === 6;
+            s().config.trips = [1, 2, 3].map((i) => ({ id: `lt-${i}`, name: `T${i}`, budget: 0, currency: g('dcur')(), start: today, end: null, endedAt: '2026-01-01T00:00:00Z' }));
+            const four = await why(trip); const three = s().config.trips.length === 3;
+            g('switchTab')('analytics'); await wait(200); document.querySelector('[data-analytics-range="12m"]').click(); await wait(200); const year = (0, eval)('analyticsRange') === '12m';
+            const all = await why(() => document.querySelector('[data-analytics-range="all"]').click()); const stays = (0, eval)('analyticsRange') === '12m';
+            s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
+            const none = (await why(() => g('openAddDebt')())) === '' && (await why(trip)) === '' && s().config.trips.length === 4;
+            out = (ok5 === '' && six === 'More than 5 open debts' && kept && four === 'More than 3 trips' && three && year && all === 'Insights for all time' && stays && none) || JSON.stringify({ ok5, six, kept, four, three, year, all, stays, none });
+        } finally {
+            for (const id of [...g('openSheets')].reverse()) await close(id);
+            s().config.premiumDemo = keep.demo; s().debts = JSON.parse(keep.debts); s().config.trips = JSON.parse(keep.trips); (0, eval)(`analyticsRange = '${keep.range}'`); s().sync = {}; g('saveState')(); g('switchTab')('dashboard');
+        }
+        return out;
+    });
+
     await T('Quick picks: local prices and auto category', () => {
         const list = g('priceList')('LKR');
         const rice = list.items.find((i) => i.name === 'Rice & curry');
