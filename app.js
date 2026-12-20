@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.2.1';
+const APP_VERSION = '5.3.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1660,7 +1660,7 @@ const initSheetDrag = () => {
         let startT = 0;
         let dragging = false;
         const onDown = (e) => {
-            if (window.innerWidth >= 640 || e.target.closest('button')) return;
+            if (window.innerWidth >= 640 || e.target.closest('button') || overlay.classList.contains('is-page')) return; // a full page isn't pulled down
             dragging = true;
             startY = e.clientY;
             dy = 0;
@@ -1961,24 +1961,253 @@ const pixelSpread = (x0, y0, W, H) => {
         return [a || 'M0 0', b || 'M0 0'];
     };
 };
+// The wow ones also draw light on top: the third part is a list of [path, color, line width (0: filled), opacity].
+const part = (k, from, to) => Math.min(1, Math.max(0, (k - from) / (to - from)));
+const screenUnit = (W, H) => Math.min(W, H) / 375;
+const skySpread = (x0, y0, W, H, toDark) => {
+    const u = screenUnit(W, H), R = Math.hypot(W / 2, H * 0.6) + 6, S = Math.min(W, H) * 0.17;
+    const stars = Array.from({ length: 26 }, () => [Math.random() * W, Math.random() * H * 0.8, 1 + Math.random() * 1.8, Math.random() * 6]);
+    const star = (x, y, r) => `M${n1(x)} ${n1(y - r * 2.4)}L${n1(x + r * 0.6)} ${n1(y - r * 0.6)}L${n1(x + r * 2.4)} ${n1(y)}L${n1(x + r * 0.6)} ${n1(y + r * 0.6)}L${n1(x)} ${n1(y + r * 2.4)}L${n1(x - r * 0.6)} ${n1(y + r * 0.6)}L${n1(x - r * 2.4)} ${n1(y)}L${n1(x - r * 0.6)} ${n1(y - r * 0.6)}Z`;
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        const up = evenly(part(k, 0, 0.5)), grow = part(k, 0.46, 1) ** 2.4, x = W / 2, y = H + S * 2 - (H * 0.6 + S * 2) * up;
+        const r = S + (R - S) * grow, out = 1 - part(k, 0.62, 0.92), glow = [];
+        if (toDark) {
+            glow.push([stars.map(([sx, sy, sr, t]) => star(sx, sy, sr * u * (0.7 + 0.5 * Math.sin(k * 16 + t)))).join(''), '#e9e4ff', 0, out * up]);
+            glow.push([ringPath(x, y, r + 22 * u), '#b9a8ff', 0, 0.16 * out], [ringPath(x, y, r + 9 * u), '#dcd3ff', 0, 0.25 * out]);
+            const m = S * 0.98; // the moon's bright side
+            glow.push([`M${n1(x + m * 0.35)} ${n1(y - m * 0.93)}A${n1(m)} ${n1(m)} 0 1 0 ${n1(x + m * 0.35)} ${n1(y + m * 0.93)}A${n1(m * 1.02)} ${n1(m * 1.02)} 0 0 1 ${n1(x + m * 0.35)} ${n1(y - m * 0.93)}Z`, '#f4efff', 0, out]);
+        } else {
+            let rays = '';
+            for (let i = 0; i < 14; i++) {
+                const q = (i / 14) * Math.PI * 2 + k * 2.2, far = r * (i % 2 ? 1.75 : 2.15), w = 0.1;
+                rays += `M${n1(x + Math.cos(q - w) * r * 1.12)} ${n1(y + Math.sin(q - w) * r * 1.12)}L${n1(x + Math.cos(q) * far)} ${n1(y + Math.sin(q) * far)}L${n1(x + Math.cos(q + w) * r * 1.12)} ${n1(y + Math.sin(q + w) * r * 1.12)}Z`;
+            }
+            glow.push([ringPath(x, y, r * 1.5), '#ffb02e', 0, 0.16 * out], [rays, '#ffc233', 0, 0.9 * out], [ringPath(x, y, r), '#ffd75e', 0, out]);
+        }
+        return [ringPath(x, y, r), ringPath(x, y, r + 14 * u), glow];
+    };
+};
+const fireSpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), seed = Math.random() * 9, N = Math.max(90, Math.min(220, Math.round(W / 4))), tall = Math.min(150, H * 0.17);
+    const sparks = Array.from({ length: 34 }, () => [Math.random() * W, Math.random(), 0.6 + Math.random() * 1.6, Math.random() * 6, 0.5 + Math.random()]);
+    const tongue = (v, t) => 0.16 + 0.62 * (1 - Math.abs(Math.sin(v * 8 + seed + Math.sin(v * 5 - t * 0.9) * 0.9 + t * 0.35))) ** 1.7 * (0.6 + 0.4 * Math.sin(v * 13 + t * 1.6)) + 0.34 * (1 - Math.abs(Math.sin(v * 19 - seed + Math.sin(v * 7 + t * 1.2) * 0.8 - t * 0.5))) ** 1.5; // pointed tongues, big and small
+    const front = (level, height, t) => {
+        let d = `M-2 ${n1(H + 4)}`;
+        for (let i = 0; i <= N; i++) { const v = i / N; d += `L${n1(v * (W + 4) - 2)} ${n1(level + Math.sin(v * 5 + seed) * tall * 0.14 - height * tongue(v * Math.max(1, W / 420), t))}`; }
+        return `${d}L${n1(W + 2)} ${n1(H + 4)}Z`;
+    };
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        const level = H + tall - (H + tall * 2.1) * k, t = k * 15, body = front(level, tall * 0.1, t);
+        const flame = (height, later) => front(level, tall * height, t + later) + body; // from its top down to the new screen's edge
+        const sp = sparks.map(([x, at, r, w, v]) => ringPath(x + Math.sin(k * 12 + w) * 12 * u, level - ((at + k * 2.2 * v) % 1) * tall * 2.6, r * u)).join('');
+        return [body, front(level, tall * 0.3, t), [[flame(1.5, 0), '#ff3d00', 0, 0.4], [flame(1.15, 0.25), '#ff6a00', 0, 0.75], [flame(0.78, 0.5), '#ffb300', 0, 0.9], [flame(0.4, 0.75), '#fff3b0', 0, 0.95], [sp, '#ffc94d', 0, 0.95]]];
+    };
+};
+const portalSpread = (xb, yb, W, H) => {
+    const x0 = W / 2, y0 = H / 2; // from the middle, so the whole ring is seen
+    const u = screenUnit(W, H), R = farCorner(x0, y0, W, H) * 1.28;
+    const edge = (r, t, wild) => {
+        let d = '';
+        for (let i = 0; i < 150; i++) { const q = (i / 150) * Math.PI * 2, z = r * (1 + wild * (0.11 * Math.sin(3 * q + t) + 0.05 * Math.sin(7 * q - t * 1.7) + 0.02 * Math.sin(15 * q + t * 3))); d += `${i ? 'L' : 'M'}${n1(x0 + Math.cos(q) * z)} ${n1(y0 + Math.sin(q) * z)}`; }
+        return `${d}Z`;
+    };
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        const r = R * (0.1 * Math.sin(part(k, 0, 0.2) * Math.PI / 2) + 0.9 * k * k), t = -k * 17, line = edge(r, t, 1), b = 0.6 + 0.4 * Math.sin(k * 40);
+        return [line, edge(r * 1.04 + 6 * u, t + 0.5, 1.2), [
+            [edge(r * 1.1 + 12 * u, t * 0.7 + 2, 1.5), '#38e8ff', 2 * u, 0.6], [edge(r * 1.17 + 20 * u, -t * 0.6, 1.6), '#ff3df0', 1.5 * u, 0.5],
+            [line, 'var(--primary)', 34 * u, 0.22], [line, '#c04dff', 18 * u, 0.38 * b], [line, '#ff4de1', 8 * u, 0.85], [line, '#ffffff', 2.6 * u, 1]]];
+    };
+};
+const galaxySpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2 + 8, ARMS = 5;
+    const stars = Array.from({ length: 70 }, (_, i) => [Math.random() ** 0.6, Math.random() * Math.PI * 2, 0.7 + Math.random() * 1.9, i % 3]);
+    const at = (q, r) => `${n1(cx + Math.cos(q) * r)} ${n1(cy + Math.sin(q) * r)}`;
+    const arms = (k, more) => {
+        const far = R * Math.min(1.02, k * 1.5 + 0.04), wide = ((Math.PI * 2) / ARMS) * Math.min(1.04, evenly(k) * 1.1 * more + 0.02), spin = k * 4.6;
+        const mid = Math.max(far * 0.16 * Math.min(1, k * 4) * more, R * 1.02 * part(k, 0.72, 0.99) ** 2); // the middle grows over the last gaps
+        let d = `M${at(0, mid)}${[1, 2, 3].map((n) => `A${n1(mid)} ${n1(mid)} 0 0 1 ${at((n * Math.PI * 2) / 3, mid)}`).join('')}Z`; // turns the same way as the arms, so they join
+        for (let n = 0; n < ARMS; n++) {
+            const q = (n / ARMS) * Math.PI * 2 + spin, one = [], two = [];
+            for (let i = 0; i <= 18; i++) { const v = i / 18, z = q - v * 2.5; one.push(at(z, v * far * 1.03)); two.unshift(at(z + wide * (0.35 + 0.65 * Math.max(v, part(k, 0.6, 0.95))), v * far * 1.03)); }
+            d += `M${one.concat(two).join('L')}Z`;
+        }
+        return d;
+    };
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        const out = 1 - part(k, 0.8, 1), dust = ['', '', ''];
+        stars.forEach(([r, q, z, c]) => { const far = r * R * Math.min(1.1, k * 1.7 + 0.05); dust[c] += ringPath(cx + Math.cos(q + k * 4.6 - r * 2.5) * far, cy + Math.sin(q + k * 4.6 - r * 2.5) * far, z * u * (0.7 + 0.5 * Math.sin(k * 22 + q * 5))); });
+        const line = arms(k, 1);
+        return [line, arms(k, 1.22), [[line, '#8b5cf6', 14 * u, 0.22 * out], [line, '#67e8f9', 2 * u, 0.55 * out], [ringPath(cx, cy, 30 * u * (1 + k)), '#ffffff', 0, 0.35 * out],
+            [dust[0], '#ffffff', 0, out], [dust[1], '#f0abfc', 0, out], [dust[2], '#7dd3fc', 0, out]]];
+    };
+};
+const boltSpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), n = 15, jag = Math.min(60, W * 0.11), pts = [];
+    for (let i = 0; i <= n; i++) pts.push([W / 2 + (i % 2 ? 1 : -1) * jag * (0.35 + Math.random() * 0.65), (i / n) * (H + 8) - 4]);
+    const twigs = Array.from({ length: 6 }, () => {
+        const i = 2 + Math.floor(Math.random() * (n - 4)), way = Math.random() < 0.5 ? -1 : 1;
+        let [x, y] = pts[i];
+        let d = `M${n1(x)} ${n1(y)}`;
+        for (let j = 0; j < 4; j++) { x += way * (12 + Math.random() * 30) * u; y += (6 + Math.random() * 26) * u; d += `L${n1(x)} ${n1(y)}`; }
+        return [i / n, d];
+    });
+    const side = (off) => pts.map(([x, y]) => `${n1(x + off)} ${n1(y)}`);
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        const strike = part(k, 0, 0.16), half = (W / 2 + jag * 1.2) * part(k, 0.26, 1) ** 1.7, out = 1 - part(k, 0.75, 1);
+        const flash = Math.max(0, Math.sin(part(k, 0.14, 0.3) * Math.PI)) * 0.4; // one soft flash, not a flicker
+        if (half < 0.5) {
+            const line = `M${side(0).slice(0, Math.max(2, Math.ceil(strike * (n + 1)))).join('L')}`, more = twigs.filter((z) => z[0] < strike).map((z) => z[1]).join('');
+            return ['M0 0', 'M0 0', [[boxPath(0, 0, W, H), '#cfe3ff', 0, flash], [line, '#4d7dff', 22 * u, 0.35], [line + more, '#8fb6ff', 7 * u, 0.8], [line + more, '#ffffff', 2.6 * u, 1]]];
+        }
+        const l = `M${side(-half).join('L')}`, r = `M${side(half).join('L')}`;
+        const open = (more) => `M${side(-half - more).concat(side(half + more).reverse()).join('L')}Z`;
+        return [open(0), open(9 * u), [[boxPath(0, 0, W, H), '#cfe3ff', 0, flash], [l + r, '#4d7dff', 24 * u, 0.35 * out], [l + r, '#8fb6ff', 8 * u, 0.85 * out], [l + r, '#ffffff', 2.8 * u, out]]];
+    };
+};
+const glassSpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), size = Math.sqrt((W * H) / 70), nx = Math.ceil(W / size), ny = Math.ceil(H / size), R = farCorner(x0, y0, W, H), p = [], bits = [];
+    const spot = (i, n, all) => (!i ? -3 : i === n ? all + 3 : (i / n) * all + (Math.random() - 0.5) * size * 0.7);
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) p.push([spot(i, nx, W), spot(j, ny, H)]);
+    const add = (...t) => {
+        const x = (t[0][0] + t[1][0] + t[2][0]) / 3, y = (t[0][1] + t[1][1] + t[2][1]) / 3;
+        bits.push([t, x, y, 0.16 + (Math.hypot(x - x0, y - y0) / R) * 0.5 + Math.random() * 0.1, (Math.random() - 0.5) * 1.6]);
+    };
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const o = j * (nx + 1) + i, A = p[o], B = p[o + 1], C = p[o + nx + 1], D = p[o + nx + 2];
+            if ((i + j) % 2) { add(A, B, D); add(A, D, C); } else { add(A, B, C); add(B, D, C); }
+        }
+    }
+    const bit = ([t, x, y], z, turn) => { const c = Math.cos(turn) * z, q = Math.sin(turn) * z; return `M${t.map(([a, b]) => `${n1(x + (a - x) * c - (b - y) * q)} ${n1(y + (a - x) * q + (b - y) * c)}`).join('L')}Z`; };
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        let a = '', cracks = '', shine = '';
+        bits.forEach((b) => {
+            const t = part(k, b[3], b[3] + 0.22);
+            if (t > 0) a += bit(b, 1.03 * evenly(t), b[4] * (1 - t));
+            if (t > 0 && t < 0.75) shine += bit(b, evenly(t), b[4] * (1 - t));
+            if (!t && k > b[3] - 0.16) cracks += bit(b, 1, 0);
+        });
+        return [a || 'M0 0', a || 'M0 0', [[cracks, '#ffffff', 1.1 * u, 0.7], [shine, '#dff4ff', 0, 0.35], [shine, '#ffffff', 1.6 * u, 0.9]]];
+    };
+};
+const fireworkSpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), R = Math.min(W, H), tints = ['#ff4d8d', '#ffd23f', '#3df0ff', '#a78bfa', '#5dff9b', '#ff8a3d'];
+    const spots = [[0.5, 0.36], [0.2, 0.2], [0.82, 0.16], [0.22, 0.62], [0.8, 0.56], [0.5, 0.84]].map(([x, y], i) => ({ x: x * W, y: y * H, at: i * 0.075, tint: tints[i], turn: Math.random() * 3, big: farCorner(x * W, y * H, W, H) }));
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        let a = '', b = '';
+        const glow = [];
+        spots.forEach((z, i) => {
+            const up = part(k, z.at, z.at + 0.16), t = part(k, z.at + 0.16, z.at + 0.62), open = R * 0.42 * (1 - (1 - t) ** 3) + (i ? 0 : z.big * part(k, 0.6, 1) ** 2);
+            if (up > 0 && up < 1) { const y = H + (z.y - H) * (1 - (1 - up) ** 2); glow.push([`M${n1(z.x)} ${n1(y)}v${n1(46 * u * (1 - up) + 6)}`, z.tint, 3.4 * u, 1]); }
+            if (!t) return;
+            a += ringPath(z.x, z.y, open); b += ringPath(z.x, z.y, open + 10 * u);
+            if (t >= 1) return;
+            let lines = '', dots = '';
+            for (let n = 0; n < 18; n++) {
+                const q = (n / 18) * Math.PI * 2 + z.turn, far = open * (n % 2 ? 1.2 : 1.42) + 8 * u, fall = t * t * 34 * u, x = z.x + Math.cos(q) * far, y = z.y + Math.sin(q) * far + fall;
+                lines += `M${n1(z.x + Math.cos(q) * open * 1.02)} ${n1(z.y + Math.sin(q) * open * 1.02 + fall * 0.4)}L${n1(x)} ${n1(y)}`;
+                dots += ringPath(x, y, 3.4 * u * (1 - t * 0.5));
+            }
+            glow.push([lines, z.tint, 2.2 * u, 0.85 * (1 - t * t)], [dots, z.tint, 5 * u, 0.35 * (1 - t * t)], [dots, '#ffffff', 0, 1 - t * t]);
+        });
+        return [a || 'M0 0', b || 'M0 0', glow];
+    };
+};
+const heartPath = (x, y, r) => (r > 0.4 ? `M${n1(x)} ${n1(y + r * 0.95)}C${n1(x - r * 1.7)} ${n1(y - r * 0.1)} ${n1(x - r * 0.95)} ${n1(y - r * 1.25)} ${n1(x)} ${n1(y - r * 0.45)}C${n1(x + r * 0.95)} ${n1(y - r * 1.25)} ${n1(x + r * 1.7)} ${n1(y - r * 0.1)} ${n1(x)} ${n1(y + r * 0.95)}Z` : '');
+const heartSpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), R = Math.hypot(W, H) / 2, float = Array.from({ length: 26 }, () => [Math.random() * W, Math.random(), 5 + Math.random() * 12, Math.random() * 6, 0.6 + Math.random() * 0.7]);
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        const go = evenly(part(k, 0, 0.36)), beat = 1 + 0.16 * Math.sin(part(k, 0.3, 0.6) * Math.PI * 4), x = x0 + (W / 2 - x0) * go, y = y0 + (H / 2 - y0) * go;
+        const r = Math.min(W, H) * 0.24 * (0.15 + 0.85 * go) * beat * Math.min(1, k * 8) + R * 3.4 * part(k, 0.56, 1) ** 2.4, out = 1 - part(k, 0.82, 1), big = heartPath(x, y, r);
+        const small = [0, 1].map((c) => float.filter((_, i) => i % 2 === c).map(([hx, at, hr, w, v]) => heartPath(hx + Math.sin(k * 9 + w) * 14 * u, H * (1.15 - (at * 0.5 + k * 1.1 * v) * 1.2), hr * u)).join(''));
+        return [big, heartPath(x, y, r * 1.12), [[small[0], '#ff5c9a', 0, 0.9 * out], [small[1], '#ff9ac4', 0, 0.75 * out], [big, '#ff2a6d', 12 * u, 0.3 * out], [big, '#ff7ab0', 4 * u, out]]];
+    };
+};
+const codeSpread = (x0, y0, W, H) => {
+    const u = screenUnit(W, H), w = Math.max(12, 15 * u), h = w * 1.35;
+    const cols = Array.from({ length: Math.ceil(W / w) }, () => ({ at: Math.random() * 0.42, v: 0.75 + Math.random() * 0.5, bits: Array.from({ length: 12 }, () => Math.random() < 0.5) }));
+    const digit = (x, y, one) => (one ? `M${n1(x + w * 0.34)} ${n1(y + h * 0.26)}L${n1(x + w * 0.54)} ${n1(y + h * 0.12)}V${n1(y + h * 0.82)}` : `M${n1(x + w * 0.26)} ${n1(y + h * 0.14)}h${n1(w * 0.46)}v${n1(h * 0.66)}h${n1(-w * 0.46)}Z`);
+    return (k) => {
+        if (k <= 0) return ['M0 0', 'M0 0', []];
+        let a = '', head = '', near = '', far = '';
+        cols.forEach((c, i) => {
+            const t = part(k, c.at, c.at + 0.56), row = Math.floor(((H + h * 14) * t * (c.v + (1 - c.v) * t)) / h) * h;
+            if (!t) return;
+            a += boxPath(i * w - 0.4, -2, w + 0.8, Math.min(H + 4, row + 2));
+            for (let z = 0; z < 12; z++) {
+                const yy = row - (z - 1) * h;
+                if (yy < -h || yy > H) continue;
+                const d = digit(i * w, yy, c.bits[(z + Math.floor(row / h)) % 12]);
+                if (!z) head += d; else if (z < 5) near += d; else far += d;
+            }
+        });
+        return [a || 'M0 0', a || 'M0 0', [[far, '#0f9d45', 1.5 * u, 0.5], [near, '#22e36b', 1.8 * u, 0.9], [head, '#d8ffe6', 2.2 * u, 1]]];
+    };
+};
 const circleSpread = (x0, y0, W, H) => { const R = farCorner(x0, y0, W, H) + 2; return (k) => [ringPath(x0, y0, R * k) || 'M0 0', 'M0 0']; };
 const evenly = (k) => k * k * (3 - 2 * k);
-// key, name, how long (ms), the drawing, how it speeds up (null drawing: a soft fade)
+// key, name, how long (ms), the drawing, how it speeds up, what it does (null drawing: a soft fade)
+const even = (k) => k;
 const THEME_ANIMS = [
-    ['circle', 'Circle', 340, circleSpread, (k) => 1 - (1 - k) ** 3],
-    ['ink', 'Liquid ink', 1900, (...p) => inkSpread(...p), (k) => (k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04)], // starts as a drop, then runs evenly
-    ['wave', 'Wave', 1300, waveSpread, evenly],
-    ['sail', 'Sail', 1600, sailSpread, (k) => k],
-    ['rain', 'Raindrops', 1500, rainSpread, (k) => k],
-    ['curtain', 'Curtain', 1000, curtainSpread, evenly],
-    ['blinds', 'Blinds', 900, blindsSpread, (k) => k],
-    ['pixels', 'Pixels', 1100, pixelSpread, (k) => k],
-    ['fade', 'Soft fade', 600, null, evenly]
+    ['circle', 'Circle', 340, circleSpread, (k) => 1 - (1 - k) ** 3, 'Quick and clean'],
+    ['fade', 'Soft fade', 600, null, evenly, 'Slow and soft'],
+    ['ink', 'Liquid ink', 1900, (...p) => inkSpread(...p), (k) => (k < 0.2 ? k * k * 2.2 + k * 0.4 : 0.168 + (k - 0.2) * 1.04), 'Ink in water'], // starts as a drop, then runs evenly
+    ['sky', 'Sun and moon', 1900, skySpread, even, 'Rises and shines'],
+    ['fire', 'Fire', 1900, fireSpread, even, 'Burns upward'],
+    ['portal', 'Neon portal', 1700, portalSpread, even, 'A glowing door'],
+    ['galaxy', 'Galaxy', 1900, galaxySpread, even, 'Stars spin around'],
+    ['bolt', 'Lightning', 1400, boltSpread, even, 'Splits the screen'],
+    ['glass', 'Broken glass', 1500, glassSpread, even, 'Cracks open'],
+    ['firework', 'Fireworks', 2000, fireworkSpread, even, 'A small party'],
+    ['heart', 'Heartbeat', 1800, heartSpread, even, 'Beats, then fills'],
+    ['code', 'Code rain', 1800, codeSpread, even, 'Numbers fall'],
+    ['sail', 'Sail', 1600, sailSpread, even, 'Vela\u2019s own'],
+    ['wave', 'Wave', 1300, waveSpread, evenly, 'Water comes up'],
+    ['rain', 'Raindrops', 1500, rainSpread, even, 'Drops join'],
+    ['curtain', 'Curtain', 1000, curtainSpread, evenly, 'Opens wide'],
+    ['blinds', 'Blinds', 900, blindsSpread, even, 'Opens in lines'],
+    ['pixels', 'Pixels', 1100, pixelSpread, even, 'Little squares']
 ];
-// The one used now: the choice with Premium (Liquid ink until another is picked), Circle without it.
-const themeAnim = () => { const want = lookLocked() ? 'circle' : look.anim || (premiumDemo() ? 'ink' : 'circle'); return THEME_ANIMS.find((a) => a[0] === want) || THEME_ANIMS[0]; };
+const FREE_ANIMS = ['circle', 'fade']; // the others are Premium
+// The one used now: the choice with Premium (Liquid ink until another is picked); without it Circle or Soft fade.
+const themeAnim = () => { const want = lookLocked() && !FREE_ANIMS.includes(look.anim) ? 'circle' : look.anim || (premiumDemo() ? 'ink' : 'circle'); return THEME_ANIMS.find((a) => a[0] === want) || THEME_ANIMS[0]; };
 // Safari can't use an SVG mask on these pictures of the screen: there the outline cuts them directly (without the see-through front).
 const CUT_DIRECT = /AppleWebKit/.test(navigator.userAgent) && !/Chrom|Android|Edg/.test(navigator.userAgent);
+
+// The light drawn over the change (flames, neon, sparks). During the change only named parts of the page are shown, so
+// this layer has its own name (style.css) and lies above the two pictures of the screen.
+const glowDraw = (box, list) => {
+    while (box.childNodes.length < list.length) {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('stroke-linejoin', 'round');
+        p.setAttribute('stroke-linecap', 'round');
+        p.setAttribute('fill-rule', 'evenodd');
+        box.appendChild(p);
+    }
+    box.childNodes.forEach((p, i) => {
+        const [d, color, line, see] = list[i] || ['', 'none', 0, 0];
+        const on = d && see > 0.01;
+        p.setAttribute('d', on ? d : '');
+        if (!on) return;
+        p.style.fill = line ? 'none' : color;
+        p.style.stroke = line ? color : 'none';
+        if (line) p.style.strokeWidth = line;
+        p.style.opacity = see;
+    });
+};
+let glowLayer = null;
+const glowBox = () => {
+    if (!glowLayer) { document.body.insertAdjacentHTML('beforeend', '<svg id="theme-glow" aria-hidden="true"><g></g></svg>'); glowLayer = document.querySelector('#theme-glow g'); }
+    return glowLayer;
+};
 
 let themeSwitchNo = 0;
 const setTheme = (theme, originEvent) => {
@@ -2000,13 +2229,16 @@ const setTheme = (theme, originEvent) => {
     let x = W / 2;
     let y = H / 2;
     if (originEvent && originEvent.clientX) { x = originEvent.clientX; y = originEvent.clientY; }
-    const outline = spread && key !== 'circle' ? spread(x, y, W, H) : null;
+    const outline = spread && key !== 'circle' ? spread(x, y, W, H, theme !== 'light') : null;
+    const lit = !!outline && outline(0).length > 2;
+    if (lit) glowDraw(glowBox(), []);
     if (masked) inkCut(['M0 0', 'M0 0']);
     root.classList.add('theme-ink');
     root.classList.toggle('theme-masked', masked);
+    root.classList.toggle('theme-lit', lit);
     const transition = document.startViewTransition(run);
     setTimeout(run, 400);
-    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-ink', 'theme-masked', 'theme-switching'); };
+    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-ink', 'theme-masked', 'theme-lit', 'theme-switching'); };
     transition.finished.then(cleanup, cleanup);
     // A second tap or a background tab skips the animation (the theme is still applied): that is not an error.
     const ready = transition.ready.then(() => true, () => false);
@@ -2022,7 +2254,7 @@ const setTheme = (theme, originEvent) => {
         }
         let hold;
         const frames = (d) => ({ clipPath: [`path("${d}")`, `path("${d}")`] });
-        const cut = (cuts) => { if (masked) inkCut(cuts); else hold.effect.setKeyframes(frames(cuts[0])); };
+        const cut = (cuts) => { if (masked) inkCut(cuts); else hold.effect.setKeyframes(frames(cuts[0])); if (lit) glowDraw(glowLayer, cuts[2]); };
         try {
             // Keeps the two pictures on the screen while it runs (the cut itself is drawn each frame below).
             hold = root.animate(masked ? { opacity: [1, 1] } : frames('M0 0'), { ...pic, duration: LONG * 4 });
@@ -2054,21 +2286,22 @@ const animScene = (dark) => {
         + `<rect x="24" y="30" width="96" height="18" rx="9" fill="${text}"/><circle cx="256" cy="39" r="19" fill="${card}"/><circle cx="256" cy="39" r="8" fill="${dark ? '#ffd76a' : 'var(--primary)'}"/>`
         + [212, 272, 332].map((y, i) => `<rect x="20" y="${y}" width="260" height="48" rx="16" fill="${card}"/><circle cx="48" cy="${y + 24}" r="12" fill="${['#f472b6', '#38bdf8', '#22c55e'][i]}"/><rect x="72" y="${y + 18}" width="${[92, 70, 106][i]}" height="12" rx="6" fill="${text}"/>`).join('');
 };
-const animPreview = ([key]) => {
+const animPreview = ([key], at = 'card') => {
     const dark = state.config.theme !== 'light';
-    return `<svg class="look-anim-pic" data-anim-pic="${key}" viewBox="0 0 ${ANIM_W} ${ANIM_H}" aria-hidden="true"><mask id="am-${key}" maskUnits="userSpaceOnUse" x="0" y="0" width="${ANIM_W}" height="${ANIM_H}"><path fill="#fff" fill-opacity=".45"/><path fill="#fff"/></mask>${animScene(dark)}<g mask="url(#am-${key})">${animScene(!dark)}</g></svg>`;
+    return `<svg class="look-anim-pic" data-anim-pic="${key}" data-at="${at}" viewBox="0 0 ${ANIM_W} ${ANIM_H}" aria-hidden="true"><mask id="am-${at}-${key}" maskUnits="userSpaceOnUse" x="0" y="0" width="${ANIM_W}" height="${ANIM_H}"><path fill="#fff" fill-opacity=".45"/><path fill="#fff"/></mask>${animScene(dark)}<g mask="url(#am-${at}-${key})">${animScene(!dark)}</g><g class="look-anim-glow"></g></svg>`;
 };
 const animDraw = (pic, cuts, opacity) => {
     const [soft, solid] = pic.querySelectorAll('mask path');
     solid.setAttribute('d', cuts[0]);
     if (cuts[1] !== null) soft.setAttribute('d', cuts[1]);
     pic.querySelector('g').style.opacity = opacity;
+    glowDraw(pic.querySelector('.look-anim-glow'), cuts[2] || []);
 };
-const animAt = (key) => { const a = THEME_ANIMS.find((x) => x[0] === key); return [a, a[3] ? a[3](256, 39, ANIM_W, ANIM_H) : null]; };
+const animAt = (key) => { const a = THEME_ANIMS.find((x) => x[0] === key); return [a, a[3] ? a[3](256, 39, ANIM_W, ANIM_H, state.config.theme === 'light') : null]; };
 // Standing still it is caught half way, so each one already shows what it looks like.
 const animStill = (pic) => {
     const [a, outline] = animAt(pic.dataset.animPic);
-    if (outline) animDraw(pic, outline({ ink: 0.5, sail: 0.5, rain: 0.42, pixels: 0.5 }[a[0]] || 0.5), 1); else animDraw(pic, [INK_ALL, 'M0 0'], 0.5);
+    if (outline) animDraw(pic, outline({ rain: 0.42, sky: 0.5, fire: 0.55, portal: 0.52, galaxy: 0.42, bolt: 0.62, glass: 0.42, firework: 0.46, heart: 0.42, code: 0.5 }[a[0]] || 0.5), 1); else animDraw(pic, [INK_ALL, 'M0 0'], 0.5);
 };
 const animPlay = (pic) => new Promise((end) => {
     const [a, outline] = animAt(pic.dataset.animPic);
@@ -2086,21 +2319,31 @@ const animPlay = (pic) => new Promise((end) => {
     requestAnimationFrame(step);
 });
 const calmMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-let animsShown = false; // each opening of Customize plays them once, one after another, when you reach them
+let animsShown = false; // each opening of Customize plays them once, one after another
 let animPicked = '';
+let heroRun = 0;
 const animPreviews = () => {
     const pics = [...document.querySelectorAll('#look-body [data-anim-pic]')];
     pics.forEach(animStill);
+    const mine = ++heroRun;
     if (calmMotion()) return;
-    if (animPicked) { const p = pics.find((x) => x.dataset.animPic === animPicked); animPicked = ''; if (p) animPlay(p); return; }
-    if (animsShown || !window.IntersectionObserver || !pics.length) return;
-    const seen = new IntersectionObserver(async (list) => {
-        if (!list.some((x) => x.isIntersecting)) return;
-        seen.disconnect();
-        animsShown = true;
-        for (const p of pics) { if (!p.isConnected || !isSheetOpen('modal-look') || !(await animPlay(p))) return; }
-    }, { threshold: 0.6 });
-    seen.observe(pics[0]);
+    const open = () => isSheetOpen('modal-look') && mine === heroRun;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // The big picture on top plays the chosen one again and again.
+    const hero = pics.find((p) => p.dataset.at === 'hero');
+    const cards = pics.filter((p) => p !== hero);
+    (async () => { await wait(350); while (hero && hero.isConnected && open() && await animPlay(hero)) await wait(900); })();
+    if (animPicked) { const p = cards.find((x) => x.dataset.animPic === animPicked); animPicked = ''; if (p) animPlay(p); return; }
+    if (animsShown || !cards.length) return;
+    animsShown = true;
+    (async () => {
+        await wait(500);
+        for (const p of cards) {
+            if (!p.isConnected || !open()) return;
+            const b = p.getBoundingClientRect();
+            if (b.bottom > 0 && b.top < window.innerHeight) await animPlay(p);
+        }
+    })();
 };
 
 /* =========================================================================
@@ -3218,7 +3461,7 @@ const PREMIUM_COMPARE = [
     ['Receipt photos', false, true],
     ['Home screen widgets', '1', 'All 6'],
     ['Funds and goals', '3', 'Unlimited'],
-    ['Dark and light animations', 'Circle', String(THEME_ANIMS.length)],
+    ['Dark and light animations', String(FREE_ANIMS.length), String(THEME_ANIMS.length)],
     ['Color, font, Home and app icon', 'Free for now', true]
 ];
 const premiumPick = { plan: 'year', method: 'card' };
@@ -3687,7 +3930,7 @@ const CUSTOM_VAR_KEYS = Object.keys(customVars('#9b51e0').dark);
 let lookTrying = false;
 const lookLocked = () => !lookTrying && !premiumDemo();
 const LOOK_ON_KEY = 'vela-look-on';
-const lookIsCustom = () => look.accent !== 'violet' || look.font !== 'vela' || (!!look.anim && look.anim !== 'circle');
+const lookIsCustom = () => look.accent !== 'violet' || look.font !== 'vela' || (!!look.anim && !FREE_ANIMS.includes(look.anim));
 const lookPlain = () => { const c = $('auth-overlay-container'); return document.documentElement.classList.contains('needs-auth') || !!(c && c.classList.contains('active')); };
 const applyCustomAccent = () => {
     const root = document.documentElement;
@@ -3803,6 +4046,7 @@ const lookIconSvg = ([, , [a, b], white]) => {
     const right = white ? '#fff' : '#ff2a5f';
     return `<svg viewBox="0 0 108 108" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="108" height="108" fill="url(#${id})"/><g transform="translate(32.4 31.5) scale(1.875)"><path d="M8.5 6 L8.5 18 L4 17 Z" ${left} stroke-width="1.5" stroke-linejoin="round"/><path d="M9.5 4 L9.5 20" stroke="${mast}" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="${right}" stroke="${right}" stroke-width="1.5" stroke-linejoin="round"/></g></svg>`;
 };
+let lookTab = 'color'; // the part of Customize that shows
 const renderLook = () => {
     const body = $('look-body');
     if (!body) return;
@@ -3827,8 +4071,11 @@ const renderLook = () => {
     const icons = lookIcon ? `<section class="look-sec"><h3 class="look-h">App icon</h3>
         <div class="look-icons">${LOOK_ICONS.map((ic) => `<button type="button" class="look-icon" data-look-icon="${ic[0]}" ${pressed(lookIcon === ic[0])}>${lookIconSvg(ic)}${ic[1]}</button>`).join('')}<button type="button" class="look-icon" data-look-icon="color" ${pressed(lookIcon.startsWith('c_'))}>${lookIconSvg(['color', '', colorIconColors(colorIconKey()), true])}My color</button></div>
         <p class="look-note">My color follows the color you choose above. The new icon shows on your home screen after you leave Vela. Some phones move it to the app list; add it back to the home screen from there. In December the Vela icon wears a Santa hat.</p></section>` : '';
-    const now = themeAnim()[0];
-    const anims = THEME_ANIMS.map((x) => `<button type="button" class="look-anim" data-look-anim="${x[0]}" ${pressed(now === x[0])}>${animPreview(x)}<span>${x[1]}</span>${x[0] === 'circle' && !premiumDemo() ? '<small>Free</small>' : ''}</button>`).join('');
+    const now = themeAnim();
+    const anims = THEME_ANIMS.map((x) => {
+        const free = FREE_ANIMS.includes(x[0]);
+        return `<button type="button" class="look-anim" data-look-anim="${x[0]}" ${pressed(now[0] === x[0])}><span class="look-anim-top">${animPreview(x)}${premiumDemo() || !free ? '' : '<small>Free</small>'}<i class="look-tick" aria-hidden="true">${icon('i-check', 'ic ic-sm')}</i></span><b>${x[1]}</b><em>${x[5]}</em></button>`;
+    }).join('');
     const n = look.order.length;
     const home = look.order.map((k, i) => {
         const def = LOOK_HOME.find((h) => h[0] === k);
@@ -3838,18 +4085,35 @@ const renderLook = () => {
             <button class="icon-btn" type="button" data-look-move="${k}" data-dir="1" aria-label="Move ${escapeHtml(def[2])} down" ${i === n - 1 ? 'disabled' : ''}>${icon('i-chevron-down', 'ic ic-sm')}</button>
             <button class="switch" type="button" role="switch" aria-checked="${off ? 'false' : 'true'}" data-look-home="${k}" aria-label="Show ${escapeHtml(def[2])} on Home"></button></li>`;
     }).join('');
-    body.innerHTML = `<p class="look-note">${premiumDemo() ? 'Part of Vela Premium. Changes show straight away.' : 'Color, font and the dark and light animations are part of Vela Premium: try them here, then start Premium to keep them. Text size and Home cards are free.'}</p>
-        <section class="look-sec" style="margin-top:var(--sp-4)"><h3 class="look-h">Color</h3><div class="swatch-grid look-swatches">${accents}</div><p class="look-sub">Gradients</p><div class="swatch-grid look-swatches">${grads}</div>${customHtml}<p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>
-        <section class="look-sec"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
-        <section class="look-sec"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>
-        <section class="look-sec"><h3 class="look-h">Dark and light animation</h3><p class="look-note">How the screen changes between dark and light. Tap one to choose it and see it.</p><div class="look-anims">${anims}</div>
-            <button type="button" class="btn btn-secondary look-photo-btn" data-look-try>${icon(state.config.theme === 'light' ? 'i-moon' : 'i-sun', 'ic ic-sm')}See it on the whole screen</button></section>
-        ${icons}
-        <section class="look-sec"><h3 class="look-h">Home</h3><p class="look-note">Move cards up or down, or turn off the ones you don\u2019t use. Cards with nothing to show stay hidden anyway.</p><ul class="look-home">${home}</ul></section>
-        <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button>`;
+    const color = look.accent === 'custom' ? 'Your own color' : (LOOK_ACCENTS.find((x) => x[0] === look.accent) || LOOK_ACCENTS[0])[1];
+    const font = (LOOK_FONTS.find((f) => f[0] === look.font) || LOOK_FONTS[0])[1];
+    const tabs = [['color', 'i-palette', 'Color'], ['anim', 'i-moon', 'Animation'], ['text', 'i-edit', 'Text'], ['icon', 'i-image', 'App icon'], ['home', 'i-home', 'Home']].filter((t) => t[0] !== 'icon' || icons);
+    if (!tabs.some((t) => t[0] === lookTab)) lookTab = 'color';
+    const panels = {
+        color: `<section class="look-card"><h3 class="look-h">Pick a color</h3><div class="swatch-grid look-swatches">${accents}</div></section>
+            <section class="look-card"><h3 class="look-h">Gradients</h3><div class="swatch-grid look-swatches">${grads}</div></section>
+            <section class="look-card">${customHtml}<p class="look-note">Buttons, charts, highlights and glows all change to it. ${escapeHtml((LOOK_ACCENTS.find((a) => a[0] === look.accent) || LOOK_ACCENTS[0])[1])} is on.</p></section>`,
+        anim: `<section class="look-card is-plain"><h3 class="look-h">Dark and light animation</h3><p class="look-note">How the screen changes between dark and light. Tap one to choose it and see it.</p><div class="look-anims">${anims}</div></section>`,
+        text: `<section class="look-card"><h3 class="look-h">Text size</h3><div class="segmented segmented-full" role="group" aria-label="Text size">${sizes}</div></section>
+            <section class="look-card"><h3 class="look-h">Font</h3><div class="look-fonts">${fonts}</div></section>`,
+        icon: icons.replace('look-sec', 'look-card'),
+        home: `<section class="look-card"><h3 class="look-h">Home</h3><p class="look-note">Move cards up or down, or turn off the ones you don\u2019t use. Cards with nothing to show stay hidden anyway.</p><ul class="look-home">${home}</ul></section>`
+    };
+    const keep = premiumDemo() ? '' : `<button type="button" class="look-keep" data-look-keep>${icon('i-lock', 'ic ic-sm')}<span><b>Keep it with Premium</b><small>Try everything here. Circle, Soft fade, text size and Home cards are free.</small></span>${icon('i-chevron', 'ic ic-sm')}</button>`;
+    const was = body.querySelector('.look-panel');
+    body.innerHTML = `<div class="look-side"><section class="look-hero">
+            <span class="look-hero-pic">${animPreview(now, 'hero')}</span>
+            <div class="look-hero-text"><p>Your Vela</p><h3>${escapeHtml(now[1])}</h3>
+                <ul><li><i style="background:var(--primary-grad, var(--primary))"></i>${escapeHtml(color)}</li><li><b>Aa</b>${escapeHtml(font)}</li></ul>
+                <button type="button" class="look-try" data-look-try>${icon(state.config.theme === 'light' ? 'i-moon' : 'i-sun', 'ic ic-sm')}Full screen</button></div>
+        </section>${keep}</div>
+        <div class="look-main"><div class="look-tabs" role="group" aria-label="What to change">${tabs.map(([k, ic, name]) => `<button type="button" data-look-tab="${k}" ${pressed(lookTab === k)}>${icon(ic, 'ic ic-sm')}<span>${name}</span></button>`).join('')}</div>
+        <div class="look-panel${was && was.dataset.tab === lookTab ? '' : ' is-new'}" data-tab="${lookTab}">${panels[lookTab]}</div>
+        <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button></div>`;
     animPreviews();
 };
-const openLook = async () => {
+const openLook = async (tab) => {
+    lookTab = typeof tab === 'string' ? tab : 'color';
     Object.keys(LOOK_FONT_URL).forEach(loadLookFont); // so each font button shows its own font
     const plugin = nativePlugin('AppIcon');
     lookIcon = null;
@@ -3863,11 +4127,21 @@ const lookClick = async (e) => {
     const b = e.target.closest('button');
     if (!b || !$('look-body').contains(b)) return;
     const d = b.dataset;
+    if (d.lookTab) {
+        lookTab = d.lookTab;
+        haptic();
+        renderLook();
+        const bar = document.querySelector('#look-body .look-tabs');
+        const on = bar && bar.querySelector('[aria-pressed="true"]');
+        if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+        return;
+    }
+    if (d.lookKeep !== undefined) { premiumWhy = 'Your own look'; premiumStep = -1; renderPremium(); openOrSwap('modal-premium'); return; }
     if (d.lookAccent) look.accent = d.lookAccent;
     else if (d.lookSize) look.size = d.lookSize;
     else if (d.lookFont) look.font = d.lookFont;
     else if (d.lookAnim) { look.anim = d.lookAnim; animPicked = d.lookAnim; }
-    else if (d.lookTry !== undefined) { haptic(); setTheme(state.config.theme === 'light' ? 'dark' : 'light', e); setTimeout(renderLook, 2300); return; }
+    else if (d.lookTry !== undefined) { haptic(); setTheme(state.config.theme === 'light' ? 'dark' : 'light', e); setTimeout(() => { if (isSheetOpen('modal-look')) renderLook(); }, themeAnim()[2] + 500); return; }
     else if (d.lookPhoto !== undefined) { $('look-photo').click(); return; }
     else if (d.lookHome) look.off = look.off.includes(d.lookHome) ? look.off.filter((k) => k !== d.lookHome) : look.off.concat(d.lookHome);
     else if (d.lookMove) {

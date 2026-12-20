@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.2.1">
+    <link rel="stylesheet" href="style.css?v=5.3.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -2171,12 +2171,12 @@
     </div>
 
     <!-- Vela Premium (demo: no payment is made) -->
-    <div class="sheet-overlay" id="modal-premium" aria-hidden="true">
+    <div class="sheet-overlay is-page" id="modal-premium" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="premium-title">
             <div class="sheet-grabber" aria-hidden="true"></div>
             <div class="sheet-head">
                 <h2 class="sheet-title" id="premium-title">Vela Premium</h2>
-                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg><svg class="ic page-back" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
             </div>
             <div class="sheet-body" id="premium-body"></div>
         </div>
@@ -2195,12 +2195,12 @@
     </div>
 
     <!-- Customize Vela (Premium; open to everyone for now) -->
-    <div class="sheet-overlay" id="modal-look" aria-hidden="true">
+    <div class="sheet-overlay is-page" id="modal-look" aria-hidden="true">
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="look-title">
             <div class="sheet-grabber" aria-hidden="true"></div>
             <div class="sheet-head">
                 <h2 class="sheet-title" id="look-title">Customize Vela</h2>
-                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+                <button class="icon-btn" type="button" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg><svg class="ic page-back" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
             </div>
             <div class="sheet-body" id="look-body"></div>
         </div>
@@ -2638,7 +2638,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.2.1"></script>
+    <script src="app.js?v=5.3.0"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

@@ -1838,7 +1838,7 @@ export async function run() {
         return (light && s().config.theme === 'dark') || 'theme did not apply';
     });
 
-    await T('Dark and light animations: Circle without Premium, Liquid ink with it, any of nine can be picked (kept after a reload); every one ends in the new theme', async () => {
+    await T('Dark and light animations: Circle and Soft fade without Premium, Liquid ink with it, any of 18 can be picked (kept after a reload); every one ends in the new theme', async () => {
         const st = s();
         const keep = { look: localStorage.getItem('vela-look'), demo: st.config.premiumDemo, theme: st.config.theme };
         const kind = () => g('themeAnim')()[0];
@@ -1848,12 +1848,13 @@ export async function run() {
             st.config.premiumDemo = null; (0, eval)('look.anim = null; lookTrying = false');
             const free = kind() === 'circle';
             (0, eval)("look.anim = 'wave'"); const stillFree = kind() === 'circle';
+            (0, eval)("look.anim = 'fade'"); const fadeFree = kind() === 'fade';
             (0, eval)('look.anim = null');
             st.config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
             const prem = g('isPremium')() && kind() === 'ink';
-            g('openLook')(); await wait(500);
+            g('openLook')('anim'); await wait(500);
             const cards = [...document.querySelectorAll('[data-look-anim]')];
-            const names = cards.map((b) => b.querySelector('span').textContent).join();
+            const names = cards.map((b) => b.querySelector('b').textContent).join();
             const drawn = cards.every((b) => b.querySelector('mask path:last-child').getAttribute('d').length > 10);
             document.querySelector('[data-look-anim="sail"]').click(); await wait(200);
             const picked = kind() === 'sail' && g('loadLook')().anim === 'sail' && document.querySelector('[data-look-anim="sail"]').getAttribute('aria-pressed') === 'true';
@@ -1869,7 +1870,7 @@ export async function run() {
                 const miss = [[2, 2], [373, 2], [2, 810], [373, 810], [187, 406], [60, 600], [300, 250]].filter(([x, y]) => !ctx.isPointInPath(p, x, y)).length;
                 if (miss) bad.push(`${key} misses ${miss}`);
             });
-            out = (free && stillFree && prem && cards.length === 9 && /Circle,Liquid ink,Wave/.test(names) && drawn && picked && !bad.length) || JSON.stringify({ free, stillFree, prem, names, drawn, picked, bad });
+            out = (free && stillFree && prem && fadeFree && cards.length === 18 && /Circle,Soft fade,Liquid ink,Sun and moon,Fire/.test(names) && drawn && picked && !bad.length) || JSON.stringify({ free, stillFree, prem, names, drawn, picked, bad });
         } finally {
             if (g('isSheetOpen')('modal-look')) await close('modal-look');
             st.config.premiumDemo = keep.demo;
