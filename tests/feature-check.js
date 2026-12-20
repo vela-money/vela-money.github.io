@@ -1289,6 +1289,36 @@ export async function run() {
         return (got.join() === '10000,7100,4200,4200,4500,5000,500' && offer && /7,100/.test(all) && /4,200/.test(hint) && refused) || JSON.stringify([got, offer, all, hint, refused]);
     });
 
+    await T('Not in a fund: one button puts it in a fund; adding with all accounts shown counts in the chosen account', async () => {
+        const st = s();
+        const cur = g('dcur')();
+        const keep = { secs: JSON.stringify(st.config.sections || []), moves: JSON.stringify(st.config.sectionMoves || []), accs: JSON.stringify(st.accounts), view: g('viewId')() };
+        st.accounts.push({ id: 'pf-a', name: 'Put Bank', kind: 'bank', currency: cur, opening: 23490.57, createdAt: 0 });
+        st.config.sections = [{ id: 'pf-b', name: 'Put Bills', mode: 'manual', value: 0, currency: cur, color: 'pink', icon: 'i-wallet' }, { id: 'pf-s', name: 'Put Savings', mode: 'rest', value: 0, currency: cur, color: 'green', icon: 'i-wallet' }];
+        st.config.sectionMoves = [{ id: 'pf-1', kind: 'add', to: 'pf-b', from: null, amount: 19479.38, currency: cur, date: iso(new Date()), accountId: 'pf-a' }, { id: 'pf-2', kind: 'add', to: 'pf-s', from: null, amount: 1105.21, currency: cur, date: iso(new Date()), accountId: 'pf-a' }];
+        g('saveState')();
+        g('setViewAccount')('pf-a'); g('goToPlan')('sections'); await wait(400);
+        const free = () => g('accountFreeMoney')('pf-a');
+        const got = [free()];
+        const b = document.querySelector('#plan-content .fund-reconcile [data-fund-fix="add"]');
+        const offer = !!b && /2,905\.98/.test(b.parentElement.textContent);
+        if (b) b.click(); await wait(300);
+        const filled = $('sec-move-amount').value.replace(/,/g, '') === '2905.98' && $('sec-move-to').value === 'pf-s' && $('sec-move-acc').value === 'pf-a';
+        g('submitSecMove')(); await wait(300);
+        got.push(free(), g('sectionBalances')()['pf-s']);
+        const gone = !document.querySelector('#plan-content .fund-reconcile [data-fund-fix="add"]');
+        g('openSecMove')('pf-s', 'out'); await wait(300); $('sec-move-amount').value = '1000'; g('submitSecMove')(); await wait(300);
+        g('setViewAccount')('all'); await wait(200);
+        g('openSecMove')('pf-s', 'add'); await wait(300);
+        const starts = $('sec-move-acc').value === 'pf-a' && !$('sec-move-acc-field').hidden;
+        $('sec-move-amount').value = '400'; g('submitSecMove')(); await wait(300);
+        got.push(free());
+        const t = s();
+        t.accounts = JSON.parse(keep.accs); t.config.sections = JSON.parse(keep.secs); t.config.sectionMoves = JSON.parse(keep.moves);
+        g('saveState')(); g('setViewAccount')(keep.view); g('switchTab')('dashboard'); await wait(200);
+        return (got.join() === '2905.98,0,4011.19,600' && offer && filled && gone && starts) || JSON.stringify([got, offer, filled, gone, starts]);
+    });
+
     await T('Insights "View all" opens Activity on the same period (30 days, 12 months, all time) with the same expenses total; the arrows go back to months', async () => {
         const res = {};
         for (const r of ['30', '12m', 'all']) {
@@ -3470,7 +3500,7 @@ export async function run() {
         const body = $('fund-check-body');
         const opened = !!row && !!body && body.innerHTML.length > 0 && document.querySelector('#modal-fund-check[aria-hidden="false"], #modal-fund-check.active') !== null;
         const viewing = g('viewAccountObj')();
-        const totals = !viewing || body.querySelectorAll('.fund-check .fund-check-row').length === 3;
+        const totals = !viewing || body.querySelector('.fund-check').querySelectorAll('.fund-check-row').length === 3;
         const tall = !viewing || body.querySelector('.fund-check').getBoundingClientRect().height > 100;
         const lists = !viewing || /Not in a fund/.test(body.textContent);
         g('closeSheet')('modal-fund-check'); await wait(200);

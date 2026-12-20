@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.1.8">
+    <link rel="stylesheet" href="style.css?v=5.1.9">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -2054,6 +2054,7 @@
                 <input type="hidden" id="sec-move-mode" value="move">
                 <div class="field" id="sec-move-from-field"><label class="field-label" for="sec-move-from" id="sec-move-from-label">From</label><div class="select"><select id="sec-move-from" class="input"></select></div></div>
                 <div class="field" id="sec-move-to-field"><label class="field-label" for="sec-move-to" id="sec-move-to-label">To</label><div class="select"><select id="sec-move-to" class="input"></select></div></div>
+                <div class="field" id="sec-move-acc-field" hidden><label class="field-label" for="sec-move-acc">Money is in</label><div class="select"><select id="sec-move-acc" class="input"></select></div></div>
                 <div class="field" id="sec-move-amount-field"><label class="field-label" for="sec-move-amount">Amount</label><input type="text" id="sec-move-amount" class="input money-input" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
                 <div class="field sec-split" id="sec-move-split" hidden></div>
                 <button type="button" class="chip-btn sec-move-all" id="sec-move-all" hidden></button>
@@ -2637,7 +2638,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.1.8"></script>
+    <script src="app.js?v=5.1.9"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

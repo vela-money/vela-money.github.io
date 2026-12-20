@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.8';
+const APP_VERSION = '5.1.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -11487,6 +11487,7 @@ const openSecMove = (fromId, mode = 'move') => {
     if (fromId) { if (mode === 'add') $('sec-move-to').value = fromId; else $('sec-move-from').value = fromId; }
     if (mode === 'move' && $('sec-move-to').value === $('sec-move-from').value && secList().length > 1) $('sec-move-to').selectedIndex = (($('sec-move-from').selectedIndex) + 1) % secList().length;
     $('sec-move-amount').value = '';
+    fillSecMoveAcc();
     renderSecSplit();
     updateAllFreeBtn();
     secMoveToken = generateId();
@@ -11495,6 +11496,20 @@ const openSecMove = (fromId, mode = 'move') => {
     $('sec-move-date').max = todayISO();
     updateSecMoveHint();
     openOrSwap('modal-sec-move');
+};
+// Adding to a fund for every account: which account the money is in. Starts on the account you're looking at; with
+// all accounts shown, on the one this fund already uses most, else the one with the most money outside funds.
+const fillSecMoveAcc = () => {
+    const fund = secMoveFund();
+    const on = $('sec-move-mode').value === 'add' && !!fund && !fundAccs(fund).length && state.accounts.length > 0;
+    $('sec-move-acc-field').hidden = !on;
+    if (!on) return;
+    const free = Object.fromEntries(state.accounts.map((a) => [a.id, accountFreeMoney(a.id)]));
+    const por = fundPortions()[fund.id] || {};
+    const top = (o) => state.accounts.map((a) => a.id).filter((id) => (o[id] || 0) > 0.004 && free[id] > 0.004).sort((x, y) => o[y] - o[x])[0];
+    const pick = viewAccountObj() ? viewId() : top(por) || top(free) || '';
+    $('sec-move-acc').innerHTML = state.accounts.map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('') + '<option value="">Not one account</option>';
+    $('sec-move-acc').value = pick;
 };
 // The fund this sheet is about, and the accounts you can enter an amount for.
 const secMoveFund = () => secById($('sec-move-mode').value === 'add' ? $('sec-move-to').value : $('sec-move-from').value);
@@ -11520,6 +11535,12 @@ const renderSecSplit = () => {
     }).join('')}<div class="split-total">Total <strong id="sec-split-total">${escapeHtml(formatCurrency(0, cur))}</strong></div>`;
 };
 // "All of it": every rupee of this fund's account(s) that is not in a fund yet.
+// Money of an account that is in no fund: one button opens Add with that amount filled in, and the fund can be changed.
+const putInFundHtml = (acc, free) => {
+    const funds = fundsFor(acc.id).filter((x) => fundAccs(x).length < 2);
+    const fund = funds.find((x) => x.mode === 'rest') || funds[0];
+    return free > 0.004 && fund ? `<div class="fund-reconcile" data-state="free">${icon('i-info', 'ic ic-sm')}<span>${escapeHtml(formatCurrency(free, dcur()))} is not in a fund.</span><button type="button" class="btn btn-secondary btn-xs" data-fund-fix="add" data-fund-id="${escapeHtml(fund.id)}" data-fund-amount="${free}">Put it in a fund</button></div>` : '';
+};
 // The details behind "In <account> / In its funds / Not in a fund": each fund's share of the account, and the
 // entries of the account that are not in any fund (income not divided, expenses not paid from a fund, transfers).
 const openFundCheck = () => {
@@ -11582,7 +11603,7 @@ const openFundCheck = () => {
                 <div class="fund-check-row"><span>Came in, not put in a fund</span>${money(sumIn, 'text-income')}</div>
                 <div class="fund-check-row"><span>Paid, not from a fund</span>${money(-sumOut, sumOut > 0 ? 'text-expense' : '')}</div>
                 <div class="fund-check-row is-total"><span>Not in a fund now</span>${money(free, free < 0 ? 'text-expense' : '')}</div>
-            </div>`;
+            </div>${untiedAdds(viewing.id).length ? '' : putInFundHtml(viewing, free)}`;
         html += items.length ? `<ul class="sec-history">${items.slice(0, 60).map(({ t, v, what, after }) => line(`${t.type === 'transfer' ? `<span class="row-icon tint">${icon('i-swap')}</span>` : entryBadge(t.desc, t.category, t.type)}<span class="sec-h-main"><span>${escapeHtml(t.desc || what)}</span><span>${escapeHtml(shortDate(t.date))} · ${escapeHtml(what)}</span></span>`, `<span class="fund-free-amt">${money(v, v < 0 ? 'text-expense' : 'text-income')}<small>Left ${escapeHtml(formatCurrency(after, cur))}</small></span>`, `data-edit-tx="${escapeHtml(t.id)}"`)).join('')}</ul>`
             : '<p class="field-hint">Every entry of this account went through a fund.</p>';
     } else {
@@ -11603,6 +11624,7 @@ const openFundCheck = () => {
 const secMoveAcc = (fund) => {
     const accs = fundAccs(fund);
     if (accs.length) return accs.length === 1 ? accs[0] : null;
+    if (!$('sec-move-acc-field').hidden) return $('sec-move-acc').value || null; // adding: the account chosen in the sheet
     return fund && viewAccountObj() ? viewId() : null;
 };
 // Money put into funds for every account by hand, without an account, that this account has room for (newest first).
@@ -12191,7 +12213,7 @@ const planSectionsHtml = () => {
                 ${(() => {
             const loose = untiedAdds(viewing.id);
             const sum = loose.reduce((a, m) => a + toDisplay(m.amount, m.currency), 0);
-            return loose.length ? `<div class="fund-reconcile" data-state="free">${icon('i-info', 'ic ic-sm')}<span>${escapeHtml(formatCurrency(sum, cur))} you added by hand isn't counted in an account yet.</span><button type="button" class="btn btn-secondary btn-xs" data-action="fund-tie">Count it in ${escapeHtml(viewing.name)}</button></div>` : '';
+            return !loose.length ? putInFundHtml(viewing, free) : `<div class="fund-reconcile" data-state="free">${icon('i-info', 'ic ic-sm')}<span>${escapeHtml(formatCurrency(sum, cur))} you added by hand isn't counted in an account yet.</span><button type="button" class="btn btn-secondary btn-xs" data-action="fund-tie">Count it in ${escapeHtml(viewing.name)}</button></div>`;
         })()}</div>`;
     })()}
             <div class="row-actions" style="margin-top:var(--sp-3)">
@@ -16179,6 +16201,7 @@ const initEvents = () => {
         if (d.action === 'sec-take-out') { openSecMove(secViewId && (openSheets.includes('modal-section-view') || openSheets.includes('modal-fund-actions')) ? secViewId : null, 'out'); return; }
         if (d.fundFix) {
             openSecMove(d.fundId, d.fundFix);
+            if (!viewAccountObj()) $('sec-move-acc').value = ''; // the difference of all accounts together
             $('sec-move-amount').value = round2(Number(d.fundAmount));
             // A fund using several accounts: spread the difference over them (free money / what each holds).
             let left = round2(Number(d.fundAmount));
@@ -16191,6 +16214,8 @@ const initEvents = () => {
             });
             $('sec-move-split').dispatchEvent(new Event('input'));
             if (d.fundFix === 'add') $('sec-move-note').value = 'Money not in any fund';
+            updateSecMoveHint();
+            updateAllFreeBtn();
             return;
         }
         if (d.fundAction) {
@@ -16556,7 +16581,8 @@ const initEvents = () => {
     });
     initFundHold();
     initTxHold();
-    ['sec-move-from', 'sec-move-to'].forEach((id) => $(id).addEventListener('change', () => { updateSecMoveHint(); renderSecSplit(); updateAllFreeBtn(); }));
+    ['sec-move-from', 'sec-move-to'].forEach((id) => $(id).addEventListener('change', () => { fillSecMoveAcc(); updateSecMoveHint(); renderSecSplit(); updateAllFreeBtn(); }));
+    $('sec-move-acc').addEventListener('change', () => { updateSecMoveHint(); updateAllFreeBtn(); });
     $('sec-move-all').addEventListener('click', () => { fillAllFree(); updateSecMoveHint(); });
     $('sec-move-amount').addEventListener('input', updateSecMoveHint);
     $('sec-move-split').addEventListener('input', (e) => {
