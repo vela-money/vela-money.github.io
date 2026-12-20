@@ -15,6 +15,7 @@ public class BalanceWidgetPlugin extends Plugin {
         if (data == null || data.length() > 20000) { call.reject("no data"); return; }
         getContext().getSharedPreferences(BalanceWidget.PREFS, android.content.Context.MODE_PRIVATE)
             .edit().putString(BalanceWidget.KEY_DATA, data).apply();
+        WidgetList.sync(getContext());
         BalanceWidget.refreshAll(getContext());
         call.resolve();
     }
@@ -24,6 +25,7 @@ public class BalanceWidgetPlugin extends Plugin {
     public void clear(PluginCall call) {
         getContext().getSharedPreferences(BalanceWidget.PREFS, android.content.Context.MODE_PRIVATE)
             .edit().remove(BalanceWidget.KEY_DATA).apply();
+        WidgetList.sync(getContext());
         BalanceWidget.refreshAll(getContext());
         call.resolve();
     }
