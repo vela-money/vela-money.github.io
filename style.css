@@ -7640,6 +7640,11 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
 html[data-theme="light"] .lock-head .fp-scanner { background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.1) 70%); border-color: rgba(255, 255, 255, 0.5); }
 html[data-theme="light"] .lock .key { background: #fff; border: 1px solid rgba(19, 18, 24, 0.06); box-shadow: 0 6px 16px -12px rgba(30, 20, 60, 0.35); }
 html[data-theme="light"] .lock .key:active { background: rgba(var(--primary-rgb), 0.12); }
+/* The panel is colored in light mode too, so everything on it keeps the bright colors (light mode's own green, red and
+   main color are made for white pages and could not be read here). */
+.lock-head { --income: #6dffbb; --expense: #ff9db3; --text-2: rgba(255, 255, 255, 0.85); --text-3: rgba(255, 255, 255, 0.7); }
+html[data-theme="light"] .lock-head .fp-scanner[data-state="idle"], html[data-theme="light"] .lock-head .fp-scanner[data-state="scanning"] { --fp-a: #fff; --fp-b: #ffd6e4; --fp-glow: rgba(255, 255, 255, 0.5); }
+.lock-head .fp-scanner[data-state="success"] + .fp-label { color: #fff; font-weight: 700; }
 @media (max-width: 959px) { html:not(.native) .lock .lock-head { padding-top: 72px; } }
 @media (prefers-reduced-motion: reduce) { .lock-head .fp-scanner::before { animation: none; } }
 

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.5.0';
+const APP_VERSION = '5.5.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1701,6 +1701,30 @@ const cssVar = (name) => {
     return v;
 };
 
+// The phone's own icons at the top (time, battery): dark ones on a light page, light ones on anything colored or dark
+// behind them, also in light mode: the lock screen, a story, and a tab whose color panel is still at the top.
+let statusNow = '';
+const statusTone = (again = false) => {
+    const bar = nativePlugin('StatusBar');
+    if (!bar) return;
+    const has = (id, c) => !!$(id) && $(id).classList.contains(c);
+    const page = ['modal-look', 'modal-premium'].some((id) => has(id, 'active')); // full pages in the page's own color
+    const main = document.querySelector('.main');
+    const colored = has('lock-screen', 'active') || document.body.classList.contains('story-open')
+        || (has('auth-overlay-container', 'active') && has('auth-step-1', 'active') && $('auth-overlay-container').scrollTop < 120)
+        || (!page && !has('auth-overlay-container', 'active') && !!main && main.classList.contains('has-panel') && !has('appbar', 'is-scrolled'));
+    const want = state.config.theme !== 'light' || colored ? 'DARK' : 'LIGHT'; // the plugin's word for the background
+    if (want === statusNow && !again) return;
+    statusNow = want;
+    bar.setStyle({ style: want }).catch(() => {});
+};
+const watchStatusTone = () => {
+    if (!nativePlugin('StatusBar') || !window.MutationObserver) return;
+    const seen = new MutationObserver(() => statusTone());
+    [document.body, document.querySelector('.main'), $('appbar'), $('lock-screen'), $('auth-overlay-container'), $('modal-look'), $('modal-premium')].forEach((el) => { if (el) seen.observe(el, { attributes: true, attributeFilter: ['class'] }); });
+    $('auth-overlay-container').addEventListener('scroll', () => statusTone(), { passive: true });
+};
+
 const updateThemeChrome = () => {
     const bg = cssVar('--bg') || '#000000';
     const meta = $('meta-theme-color');
@@ -1708,7 +1732,7 @@ const updateThemeChrome = () => {
     setPressed('[data-theme-choice]', (b) => b.dataset.themeChoice === state.config.theme);
     const statusBar = nativePlugin('StatusBar');
     if (statusBar) {
-        statusBar.setStyle({ style: state.config.theme === 'light' ? 'LIGHT' : 'DARK' }).catch(() => {});
+        statusTone(true);
         statusBar.setBackgroundColor({ color: bg }).catch(() => {});
     }
 };
@@ -18978,6 +19002,7 @@ const init = () => {
     if (fromGoogle) history.replaceState(null, '', location.pathname + location.search);
     initSupabase();
     initNative();
+    watchStatusTone();
     openPremiumFromLink(); // after Supabase is ready: it asks the server whether payments are on
     if (supabaseClient) {
         // Defer work out of the callback: awaiting Supabase calls inside it can deadlock the client.
