@@ -33,7 +33,7 @@ PRIVATE BY DEFAULT
 • Vela never asks for your bank password, PIN or codes
 
 PREMIUM EXTRAS
-Some extras are part of Vela Premium and are marked in the app: Vela AI (ask about your own spending, answers written by Google Gemini, with a Report button on each one), PDF reports, receipt photos, automatic recording of bank alerts, and your own color, font and app icon. Free up to a limit: 3 funds, 3 goals, 5 open debts, 3 trips, Insights for 12 months, 1 widget and 2 animations. Tracking, accounts, budgets, bills, reminders, sync, backup and the app lock are free.
+Some extras are part of Vela Premium and are marked in the app: your month as a story, the money forecast, Vela AI (ask about your own spending, answers written by Google Gemini, with a Report button on each one), PDF reports, receipt photos, automatic recording of bank alerts, and your own color, font and app icon. Free up to a limit: 3 funds, 3 goals, 3 open debts, 1 trip, Insights for the last 30 days, 1 widget and 2 animations. Tracking, accounts, budgets, bills, reminders, sync, backup and the app lock are free.
 
 MAKE IT YOURS
 Dark or light, any color, and a home screen widget for your balance.

@@ -1892,6 +1892,7 @@ export async function run() {
             s().auth.user = { id: 'st-u', email: 'a@b.co', full_name: 'Kamal Perera', named: true }; s().auth.isMock = false;
             localStorage.removeItem('vela-news-seen');
             if (document.activeElement) document.activeElement.blur();
+            if ($('story')) { g('closeStory')(); await wait(400); } // a welcome to Premium left by a payment test
             const auth = $('auth-overlay-container').classList; keep.auth = auth.contains('active'); auth.add('active');
             g('newsIfAny')(99); await wait(100);
             if ($('story')) return 'opened over the sign-in page';
@@ -2004,7 +2005,7 @@ export async function run() {
         return out;
     });
 
-    await T('Limits: a sixth open debt, a fourth trip and Insights for all time open Premium; paid back debts do not count; old data stays; Premium has no limits', async () => {
+    await T('Limits: a fourth open debt, a second trip and Insights over 30 days open Premium; paid back debts do not count; old data stays; Premium has no limits', async () => {
         const st = s(); const keep = { demo: st.config.premiumDemo, debts: JSON.stringify(st.debts), trips: JSON.stringify(st.config.trips || []), range: (0, eval)('analyticsRange') };
         const why = async (fn) => { await fn(); await wait(200); const yes = g('isSheetOpen')('modal-premium') ? document.querySelector('.premium-why b').textContent : ''; for (const id of [...g('openSheets')].reverse()) await close(id); return yes; };
         const debt = (i, repaid = 0) => ({ id: `lm-${i}`, direction: 'lent', person: `P${i}`, amount: 100, currency: g('dcur')(), repaid, dueDate: null, note: '', accountId: null, moved: false, createdAt: i });
@@ -2012,21 +2013,179 @@ export async function run() {
         let out;
         try {
             st.config.premiumDemo = null;
-            s().debts = [1, 2, 3, 4].map((i) => debt(i)).concat(debt(5, 100), debt(6, 100));
+            s().debts = [1, 2].map((i) => debt(i)).concat(debt(5, 100), debt(6, 100));
             const ok5 = await why(() => g('openAddDebt')());
             s().debts = [1, 2, 3, 4, 5, 6].map((i) => debt(i)); const six = await why(() => g('openAddDebt')()); const kept = s().debts.length === 6;
-            s().config.trips = [1, 2, 3].map((i) => ({ id: `lt-${i}`, name: `T${i}`, budget: 0, currency: g('dcur')(), start: today, end: null, endedAt: '2026-01-01T00:00:00Z' }));
-            const four = await why(trip); const three = s().config.trips.length === 3;
-            g('switchTab')('analytics'); await wait(200); document.querySelector('[data-analytics-range="12m"]').click(); await wait(200); const year = (0, eval)('analyticsRange') === '12m';
-            const all = await why(() => document.querySelector('[data-analytics-range="all"]').click()); const stays = (0, eval)('analyticsRange') === '12m';
+            s().config.trips = [1].map((i) => ({ id: `lt-${i}`, name: `T${i}`, budget: 0, currency: g('dcur')(), start: today, end: null, endedAt: '2026-01-01T00:00:00Z' }));
+            const four = await why(trip); const three = s().config.trips.length === 1;
+            g('switchTab')('analytics'); await wait(200); const year = (await why(() => document.querySelector('[data-analytics-range="12m"]').click())) === 'Insights for 12 months';
+            const all = await why(() => document.querySelector('[data-analytics-range="all"]').click()); const stays = (0, eval)('analyticsRange') === keep.range;
             s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
-            const none = (await why(() => g('openAddDebt')())) === '' && (await why(trip)) === '' && s().config.trips.length === 4;
-            out = (ok5 === '' && six === 'More than 5 open debts' && kept && four === 'More than 3 trips' && three && year && all === 'Insights for all time' && stays && none) || JSON.stringify({ ok5, six, kept, four, three, year, all, stays, none });
+            const none = (await why(() => g('openAddDebt')())) === '' && (await why(trip)) === '' && s().config.trips.length === 2;
+            out = (ok5 === '' && six === 'More than 3 open debts' && kept && four === 'More than one trip' && three && year && all === 'Insights for all time' && stays && none) || JSON.stringify({ ok5, six, kept, four, three, year, all, stays, none });
         } finally {
             for (const id of [...g('openSheets')].reverse()) await close(id);
             s().config.premiumDemo = keep.demo; s().debts = JSON.parse(keep.debts); s().config.trips = JSON.parse(keep.trips); (0, eval)(`analyticsRange = '${keep.range}'`); s().sync = {}; g('saveState')(); g('switchTab')('dashboard');
         }
         return out;
+    });
+
+    await T('Premium starts: the welcome story with the member card shows once on this device, again from the button; a free account never sees it', async () => {
+        const keep = { user: s().auth.user, mock: s().auth.isMock, paid: g('paidPremium'), auth: $('auth-overlay-container').classList.contains('active'), cap: window.Capacitor };
+        let out;
+        try {
+            $('auth-overlay-container').classList.remove('active'); if (document.activeElement) document.activeElement.blur();
+            s().auth.user = { id: 'ph-u', email: 'a@b.co', full_name: 'Kamal Perera', named: true }; s().auth.isMock = false; localStorage.removeItem('vela-premium-hello@ph-u');
+            (0, eval)('paidPremium = null'); g('premiumHello')(99); await wait(500); const none = !$('story');
+            (0, eval)("paidPremium = { uid: 'ph-u', plan: 'life', until: Date.now() + 9e9, since: Date.now() }");
+            g('premiumHello')(99); await wait(700);
+            const shown = !!$('story') && document.querySelector('#story h2').textContent === 'Welcome to Premium, Kamal' && /Kamal Perera/.test(document.querySelector('#story .mcard').textContent) && /For life/.test(document.querySelector('#story .mcard').textContent);
+            const pages = document.querySelectorAll('#story .story-bars i').length === 7;
+            for (let i = 0; i < 6; i++) { document.querySelector('#story [data-story="next"]').click(); await wait(60); }
+            const ends = document.querySelector('#story h2').textContent === 'All 18 animations'; document.querySelector('#story [data-story="close"]').click(); await wait(600);
+            g('premiumHello')(99); await wait(500); const once = !$('story');
+            g('openPremium')(); await wait(300); const card = !!document.querySelector('#premium-body .mcard') && !document.querySelector('#premium-body .prm-limit, #premium-body .prm-only');
+            document.querySelector('[data-premium-guide]').click(); await wait(900); const again = !!$('story');
+            out = (none && shown && pages && ends && once && card && again) || JSON.stringify({ none, shown, pages, ends, once, card, again });
+        } finally {
+            if ($('story')) { g('closeStory')(); await wait(400); }
+            for (const id of [...g('openSheets')].reverse()) await close(id);
+            window.__paidKeep = keep.paid; (0, eval)('paidPremium = window.__paidKeep'); localStorage.removeItem('vela-premium-hello@ph-u');
+            s().auth.user = keep.user; s().auth.isMock = keep.mock; s().sync = {}; $('auth-overlay-container').classList.toggle('active', keep.auth); g('saveState')();
+        }
+        return out;
+    });
+
+    await T('Switching account: the old account\'s planned reminders, bell list and waiting bank messages are gone; the new account only gets its own', async () => {
+        const st = s(); const keep = { cap: window.Capacitor, rec: JSON.stringify(st.recurring), conf: JSON.stringify({ r: st.config.reminders, i: st.config.reminderIds }), user: st.auth.user, log: g('notifLog'), q: g('smsQueue'), whole: g('state') };
+        const phone = new Map(); let shown = 2;
+        let out;
+        try {
+            window.Capacitor = { isNativePlatform: () => true, Plugins: { LocalNotifications: { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'granted' }), createChannel: async () => ({}), getPending: async () => ({ notifications: [...phone.keys()].map((id) => ({ id })) }), cancel: async (x) => { x.notifications.forEach((n) => phone.delete(n.id)); }, schedule: async (x) => { await wait(20); x.notifications.forEach((n) => phone.set(n.id, n.title)); }, removeAllDeliveredNotifications: async () => { shown = 0; } } } };
+            s().config.reminders = true; s().config.reminderIds = [];
+            s().recurring = [{ id: 'sw-old', type: 'expense', name: 'OLD RENT', amount: 100, currency: g('dcur')(), category: 'Rent', frequency: 'monthly', nextDate: iso(new Date(Date.now() + 9 * 864e5)), anchorDay: 5, autoLog: true, accountId: null, createdAt: 1 }];
+            await g('scheduleReminders')(); const had = [...phone.values()].some((t) => /OLD RENT/.test(t));
+            (0, eval)("notifLog = [{ id: 'x', title: 'OLD' }]; smsQueue = [{ id: 'old-sms' }]");
+            s().config.reminderIds = []; // even when Vela has forgotten the list
+            g('wipeAccountData')();
+            s().config.reminders = true; s().recurring = [{ id: 'sw-new', type: 'expense', name: 'NEW WATER', amount: 5, currency: g('dcur')(), category: 'Utilities', frequency: 'monthly', nextDate: iso(new Date(Date.now() + 9 * 864e5)), anchorDay: 5, autoLog: true, accountId: null, createdAt: 1 }];
+            await g('scheduleReminders')();
+            const now = [...phone.values()]; const mine = now.some((t) => /NEW WATER/.test(t)) && !now.some((t) => /OLD RENT/.test(t));
+            const clean = g('notifLog').length === 0 && g('smsQueue').length === 0 && shown === 0;
+            phone.set(987654, 'LEFT BY AN OLD VERSION'); await g('scheduleReminders')(); const healed = !phone.has(987654);
+            s().config.reminders = false; phone.set(987655, 'LEFT'); await g('scheduleReminders')(); const off = phone.size === 0;
+            out = (had && mine && clean && healed && off) || JSON.stringify({ had, mine, clean, healed, off, now });
+        } finally {
+            window.Capacitor = keep.cap; window.__swKeep = keep; (0, eval)('state = window.__swKeep.whole; notifLog = window.__swKeep.log; smsQueue = window.__swKeep.q');
+            const c = JSON.parse(keep.conf); s().recurring = JSON.parse(keep.rec); s().config.reminders = c.r; s().config.reminderIds = c.i; g('saveState')(); g('renderActive')();
+        }
+        return out;
+    });
+
+    await T('Premium specials: the month story has the right numbers, a free account gets two pages and the lock; the forecast adds up and free accounts never get its numbers', async () => {
+        const st = s(); const cur = g('dcur')(); const now = new Date(); const y = now.getFullYear(); const m = now.getMonth();
+        const keep = { demo: st.config.premiumDemo, tx: st.transactions, rec: st.recurring, acc: st.accounts, sav: st.savings, view: g('viewId')(), auth: $('auth-overlay-container').classList.contains('active') };
+        const day = (d, mm = m) => iso(new Date(y, mm, d)); const ex = (id, desc, amount, date, category = 'Food', more = {}) => ({ id, type: 'expense', desc, amount, currency: cur, category, date, note: '', createdAt: 1, recurringId: null, accountId: 'ws-a', receipt: null, ...more });
+        let out;
+        try {
+            $('auth-overlay-container').classList.remove('active');
+            s().accounts = [{ id: 'ws-a', name: 'Wrap Bank', kind: 'bank', currency: cur, opening: 100000, createdAt: 0 }]; s().recurring = []; s().savings = [];
+            const lm = new Date(y, m - 1, 1); const L = (d) => iso(new Date(lm.getFullYear(), lm.getMonth(), d)); const P = iso(new Date(y, m - 2, 4));
+            s().transactions = [ex('w1', 'Keells', 100, L(3)), ex('w2', 'keells', 200, L(3)), ex('w3', 'Keells', 300, L(9)), ex('w4', 'Bus', 50, L(10), 'Travel'), { ...ex('w5', 'Pay', 1300, L(1), 'Salary'), type: 'income' }, ex('w6', 'Old', 400, P), { ...ex('w7', 'Move', 999, L(4), 'Transfer'), type: 'transfer', toAccountId: 'ws-a' }];
+            g('saveState')(); g('setViewAccount')('all');
+            const w = g('wrapData')(lm.getFullYear(), lm.getMonth());
+            const numbers = w.spent === 650 && w.income === 1300 && w.prev === 400 && w.shop.n === 3 && w.shop.sum === 600 && w.top.d === 3 && w.top.v === 300 && w.cats[0][0] === 'Food' && w.quiet === g('daysInMonth')(lm.getFullYear(), lm.getMonth()) - 3;
+            s().config.premiumDemo = null; const free = g('wrapSlides')(w); const two = free.length === 3 && /Premium/.test(free[2].title);
+            s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true }; const all = g('wrapSlides')(w); const full = all.length === 6 && /Food/.test(all[2].title) && /3 times/.test(all[3].text) && /50%/.test(all[5].text);
+            // forecast: 10 a day for the last 10 days
+            const t0 = new Date(y, m, now.getDate()); s().transactions = Array.from({ length: 10 }, (_, i) => ex(`f${i}`, `Day ${i}`, 10, iso(new Date(t0 - i * 864e5)))); s().transactions[0].amount = 10;
+            g('saveState')(); const f = g('monthForecast')(); const perDay = 90 / 10; const adds = !!f && Math.abs(f.usual - perDay) < 0.01 && Math.abs(f.left - (f.balance - f.due + f.expected - f.goals - perDay * f.daysLeft)) < 0.05 && Math.abs(f.balance - 99900) < 0.05;
+            s().transactions = s().transactions.slice(0, 2); g('saveState')(); const honest = g('monthForecast')() === null;
+            s().transactions = Array.from({ length: 10 }, (_, i) => ex(`f${i}`, `Day ${i}`, 10, iso(new Date(t0 - i * 864e5)))); s().config.premiumDemo = null; g('saveState')();
+            g('switchTab')('analytics'); await wait(300); const text = $('insights-special').textContent; const closed = /\u2022/.test(text) && !/Usual spending/.test(text);
+            document.querySelector('[data-special="forecast"]').click(); await wait(250); const asks = g('isSheetOpen')('modal-premium'); for (const id of [...g('openSheets')]) await close(id);
+            document.querySelector('[data-special="0"]').click(); await wait(300); const plays = !!$('story') || now.getDate() < 3; if ($('story')) { g('closeStory')(); await wait(400); }
+            out = (numbers && two && full && adds && honest && closed && asks && plays) || JSON.stringify({ numbers, w: { ...w, days: 0 }, two, full, titles: all.map((x) => x.title), adds, f, honest, closed, asks, plays });
+        } finally {
+            if ($('story')) { g('closeStory')(); await wait(400); }
+            for (const id of [...g('openSheets')]) await close(id);
+            Object.assign(s(), { transactions: keep.tx, recurring: keep.rec, accounts: keep.acc, savings: keep.sav }); s().config.premiumDemo = keep.demo; s().sync = {}; g('saveState')(); g('setViewAccount')(keep.view); g('switchTab')('dashboard'); $('auth-overlay-container').classList.toggle('active', keep.auth);
+        }
+        return out;
+    });
+
+    await T('PDF report: the card with the saved file stays on the screen after the sheet closes; Back closes it', async () => {
+        const keep = { cap: window.Capacitor, demo: s().config.premiumDemo, pdf: window.jspdf };
+        let out; let saved = null;
+        try {
+            s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
+            const any = new Proxy(function () {}, { get: (t, p) => (p === 'output' ? () => 'data:application/pdf;base64,AAAA' : p === Symbol.toPrimitive ? () => 10 : any), apply: () => any });
+            window.jspdf = { jsPDF: function () { return any; } };
+            window.Capacitor = { isNativePlatform: () => true, Plugins: { VelaDownloads: { save: async (x) => { saved = x.name; return { uri: 'content://x', name: x.name, where: 'Downloads > Vela' }; }, open: async () => {} } } };
+            g('openPdfSheet')(); await wait(350);
+            // On a phone the step back arrives a little after the card has opened.
+            const back = history.back.bind(history); history.back = () => setTimeout(back, 90);
+            document.querySelector('[data-pdf-make]').click(); await wait(2600); delete history.back;
+            const card = document.querySelector('.file-card-wrap');
+            const shown = !!card && !card.hidden && card.classList.contains('open') && card.classList.contains('done') && !card.querySelector('.file-btns').hidden && /Vela/.test(card.querySelector('.file-where').textContent);
+            const sheet = !g('isSheetOpen')('modal-pdf');
+            g('fileCard').close(); await wait(400); const closes = card.hidden;
+            out = (saved && shown && sheet && closes) || JSON.stringify({ saved, shown, sheet, closes, cls: card && card.className });
+        } finally {
+            delete history.back; window.Capacitor = keep.cap; window.jspdf = keep.pdf; s().config.premiumDemo = keep.demo; g('fileCard').close();
+            for (const id of [...g('openSheets')]) await close(id);
+        }
+        return out;
+    });
+
+    await T('Settings: Customize Vela is above Premium and opens on the part that was tapped', async () => {
+        g('switchTab')('settings', { fromHistory: true }); await wait(200);
+        const look = $('look-group'), prem = document.querySelector('#tab-settings .prm-card');
+        const top = !!(look.compareDocumentPosition(prem) & Node.DOCUMENT_POSITION_FOLLOWING) && look.previousElementSibling === $('settings-profile-card');
+        const got = [];
+        for (const k of ['color', 'anim', 'text', 'home']) {
+            document.querySelector(`[data-look-go="${k}"]`).click(); await wait(350);
+            got.push(document.querySelector('#look-body .look-panel').dataset.tab); await close('modal-look');
+        }
+        const icon = $('look-go-icon').hidden; // no app icons on the web
+        return (top && got.join() === 'color,anim,text,home' && icon && !!look.querySelector('[data-theme-choice="light"]')) || JSON.stringify({ top, got, icon });
+    });
+
+    await T('Premium page on a phone: every feature opens its own place; Back returns; a free account gets no dead buttons', async () => {
+        const keep = s().config.premiumDemo; let out;
+        try {
+            delete s().config.premiumDemo; g('openPremium')(); await wait(250);
+            const free = [...document.querySelectorAll('#premium-body [data-prm-go]')].map((b) => b.dataset.prmGo);
+            await close('modal-premium');
+            s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
+            g('openPremium')(); await wait(250);
+            const all = [...document.querySelectorAll('#premium-body [data-prm-go]')].map((b) => b.dataset.prmGo); await close('modal-premium');
+            const bad = [];
+            const want = { sections: 'plan', debts: 'plan', bills: 'plan', insights: 'analytics', activity: 'activity', lock: 'settings', trips: 'modal-trip', pdf: 'modal-pdf', receipt: 'modal-tx', look: 'modal-look', anims: 'modal-look', bot: 'modal-bot' };
+            for (const [go, to] of Object.entries(want)) {
+                g('switchTab')('settings', { fromHistory: true }); g('openPremium')(); await wait(200);
+                document.querySelector(`#premium-body [data-prm-go="${go}"]`).click(); await wait(350);
+                const sheet = to.startsWith('modal-');
+                if (sheet ? !g('isSheetOpen')(to) : g('currentTab') !== to || g('openSheets').length) bad.push(go);
+                for (const id of [...g('openSheets')].reverse()) await close(id);
+            }
+            out = (!bad.length && all.length === 18 && !free.some((x) => ['bot', 'pdf', 'receipt'].includes(x)) && free.length === 15) || JSON.stringify({ bad, all: all.length, free });
+        } finally {
+            s().config.premiumDemo = keep; if (!keep) delete s().config.premiumDemo;
+            for (const id of [...g('openSheets')].reverse()) await close(id);
+            g('switchTab')('dashboard', { fromHistory: true }); history.replaceState({ vela: 'tab', tab: 'dashboard' }, ''); // Back from later tests lands on Home
+        }
+        return out;
+    });
+
+    await T('Home rests: the shine on the icy balance is paused while it stands still, and moves again', async () => {
+        const css = document.createElement('style'); css.textContent = '@keyframes iceGlint { 0% { left: 9px; } 14% { left: 0; } 100% { left: 0; } } .glint-test { position: fixed; animation: iceGlint 1s 0.1s infinite; }';
+        const el = document.createElement('i'); el.className = 'glint-test'; document.head.appendChild(css); document.body.appendChild(el);
+        try {
+            const st = () => (el.getAnimations()[0] || {}).playState; const seen = [];
+            const t0 = performance.now(); while (performance.now() - t0 < 1900) { const x = st(); if (seen[seen.length - 1] !== x) seen.push(x); await wait(20); }
+            return /running,paused,running,paused/.test(seen.join()) || seen.join();
+        } finally { el.remove(); css.remove(); }
     });
 
     await T('Quick picks: local prices and auto category', () => {

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.5.4';
+const APP_VERSION = '5.7.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1626,11 +1626,14 @@ const swapSheet = (fromId, toId) => {
     showSheetElement(toId);
 };
 
+// A sheet Vela closes itself also goes through the history, a moment later. What opened meanwhile (the "Report
+// downloaded" card, a question) must stay: only the person's own Back closes those.
+let ownBack = 0;
 const closeSheet = (id, force = false) => {
     if (!isSheetOpen(id)) return;
     if (!force && sheetLocked(id)) { nudgeSheet(id); return; }
     const st = history.state;
-    if (st && st.vela === 'sheet' && st.id === id) history.back();
+    if (st && st.vela === 'sheet' && st.id === id) { ownBack = Date.now(); history.back(); }
     else hideSheet(id);
 };
 
@@ -2823,6 +2826,19 @@ const SNOW_KEY = 'vela-snow';
 let snowSaved = null; // read once; the Settings switch updates it
 const snowOn = () => { if (snowSaved === null) { try { snowSaved = localStorage.getItem(SNOW_KEY) !== '0'; } catch (e) { snowSaved = true; } } return snowSaved; };
 let snowCtl = null;
+// Speed: the shine over the icy balance moves for the first 14% of its 9 seconds and then stands still, but the browser
+// kept working it out 60 times a second all the time Home was open. It is paused for the still part (nothing to see there).
+const restGlint = (ev) => {
+    if (ev.animationName !== 'iceGlint' || !ev.target.getAnimations) return;
+    const a = ev.target.getAnimations({ subtree: true }).find((x) => x.animationName === 'iceGlint' && x.effect.target === ev.target && (x.effect.pseudoElement || '') === ev.pseudoElement);
+    if (!a || a.velaRests) return;
+    a.velaRests = true;
+    const { delay, duration } = a.effect.getTiming(), moving = duration * 0.14 + 40;
+    const gone = () => a.playState === 'idle' || !ev.target.isConnected;
+    const rest = () => { if (gone()) return; a.pause(); setTimeout(() => { if (gone()) return; a.currentTime = delay; a.play(); setTimeout(rest, moving); }, duration - moving); };
+    setTimeout(rest, moving);
+};
+document.addEventListener('animationstart', restGlint, { passive: true });
 const initSnow = (main) => {
     if (!main || snowCtl) return;
     const canvas = document.createElement('canvas');
@@ -3451,8 +3467,10 @@ const PREMIUM_METHODS = [
 // WHAT IS FREE, LIMITED AND PREMIUM: this is the one place. The Premium page is drawn from these three lists, and the
 // limits themselves are FREE_LIMITS. Change pricing.html, terms.html, store/LISTING.md and vela-help with them.
 // A limit only stops adding more: what a person already has always stays and can be changed.
-const FREE_LIMITS = { funds: 3, goals: 3, debts: 5, trips: 3 };
+const FREE_LIMITS = { funds: 3, goals: 3, debts: 3, trips: 1 };
 const PREMIUM_FEATURES = [
+    ['i-calendar', '#f472b6', 'Your month as a story', 'A moving look back with your own numbers, every month'],
+    ['i-activity', '#22d3ee', 'Money forecast', 'What will be left at month end, and how much a day is safe'],
     ['i-bank', '#22c55e', 'Automatic bank tracking', 'Bank SMS and bank app alerts are added by themselves'],
     ['i-bot', '#b17aff', 'Vela AI', 'Ask about your money in plain words'],
     ['i-download', '#f59e0b', 'Reports and export', 'Monthly PDF report and spreadsheet'],
@@ -3463,8 +3481,8 @@ const PREMIUM_FEATURES = [
 const LIMITED_FEATURES = [
     ['i-target', '#2dd4bf', 'Funds and goals', `${FREE_LIMITS.funds} free`, `${FREE_LIMITS.funds} funds and ${FREE_LIMITS.goals} goals`, 'As many as you like'],
     ['i-users', '#facc15', 'Debts', `${FREE_LIMITS.debts} free`, `${FREE_LIMITS.debts} open at a time`, 'As many as you like'],
-    ['i-globe', '#60a5fa', 'Trips', `${FREE_LIMITS.trips} free`, `${FREE_LIMITS.trips} trips`, 'As many as you like'],
-    ['i-pie', '#e879f9', 'Insights', '1 year free', '30 days and 12 months', 'All time too'],
+    ['i-globe', '#60a5fa', 'Trips', `${FREE_LIMITS.trips} free`, `${FREE_LIMITS.trips} trip`, 'Every trip, all kept'],
+    ['i-pie', '#e879f9', 'Insights', '30 days', 'The last 30 days', '12 months and all time'],
     ['i-chart', '#a78bfa', 'Home screen widgets', '1 free', 'Balance', 'All six'],
     ['i-moon', '#fb7185', 'Dark and light animations', `${FREE_ANIMS.length} free`, 'Circle and Soft fade', `All ${THEME_ANIMS.length}`]
 ];
@@ -3476,6 +3494,16 @@ const FREE_FEATURES = [
     ['i-bank', '#22c55e', 'Bank alerts you confirm', 'Vela finds them, you tap to add'],
     ['i-card', '#c084fc', 'Koko and card plans', 'What is still to pay each month']
 ];
+// The member card: what a Premium account sees on top of its Premium page and in its welcome.
+const memberCard = () => {
+    const d = premiumDemo() || {};
+    const name = String((state.auth.user && state.auth.user.full_name) || '').trim() || 'Vela member';
+    const till = d.plan === 'life' ? 'For life' : d.until ? `Until ${payDate(d.until)}` : 'Demo';
+    return `<div class="mcard"><div class="mcard-in"><i class="mcard-shine" aria-hidden="true"></i>
+        <div class="mcard-top"><svg aria-hidden="true"><use href="#logo-sail"/></svg><span>Vela Money</span><b>Premium</b></div>
+        <span class="mcard-chip" aria-hidden="true"></span>
+        <div class="mcard-low"><span><small>Member</small><strong>${escapeHtml(name.slice(0, 32))}</strong></span><span><small>${d.plan === 'life' ? 'Premium' : 'Valid'}</small><strong>${escapeHtml(till)}</strong></span></div></div></div>`;
+};
 const limitText = (free, more) => (isPremium() ? escapeHtml(more) : `<span class="prm-two"><span><b>Free</b>${escapeHtml(free)}</span><span class="is-more"><b>Premium</b>${escapeHtml(more)}</span></span>`);
 const premiumPick = { plan: 'year', method: 'card' };
 // Real payments (PayHere on the web, Google Play in the app) aren't switched on yet. Until they are, Premium can't be
@@ -3561,7 +3589,7 @@ const startPremiumPay = async (plan) => {
         return;
     }
     premiumPayPlan = premiumPick.plan;
-    premiumStep = -1;
+   
     renderPremium();
     openOrSwap('modal-premium');
     $('premium-body').scrollTop = 0;
@@ -3657,7 +3685,7 @@ const checkPayReturn = async () => {
             try { sessionStorage.removeItem(PAY_ORDER_KEY); } catch (e) { /* ignore */ }
             haptic('MEDIUM');
             showToast(p ? `Thank you! Premium is on until ${payDate(p.until)}.` : 'Thank you! Your payment went through.', 'success');
-            premiumPayPlan = null; premiumStep = 0; renderPremium(); openOrSwap('modal-premium');
+            premiumPayPlan = null; renderPremium(); premiumStory();
             sendVelaMail('premium', { plan: p ? p.plan : 'month' });
             return;
         }
@@ -3704,7 +3732,7 @@ const openPremiumFromLink = () => {
     loadPayConfig().then(() => {
         if (canSync() && payOpen()) { startPremiumPay(want); return; }
         if (!signedIn() && payOpen()) { try { sessionStorage.setItem(PAY_PLAN_KEY, want); } catch (e) { /* ignore */ } return; } // the sign-in screen is showing
-        premiumStep = -1; renderPremium(); openOrSwap('modal-premium');
+        renderPremium(); openOrSwap('modal-premium');
     });
 };
 // Premium features (the "Free or Premium" table): free users see the Premium sheet with why it opened.
@@ -3713,7 +3741,7 @@ let premiumWhy = '';
 const needPremium = (what) => {
     if (isPremium()) return false;
     premiumWhy = what;
-    premiumStep = -1;
+   
     renderPremium();
     openOrSwap('modal-premium');
     haptic();
@@ -3723,18 +3751,18 @@ const premiumLogo = (slug) => `<img class="premium-pay-logo" src="logos/${slug}.
 const renderPremium = () => {
     if (premiumPayPlan && canSync() && payOpen()) { $('premium-body').innerHTML = premiumPayHtml(); return; }
     const d = premiumDemo();
-    if (d && premiumStep >= 0) { $('premium-body').innerHTML = premiumStepsHtml(); return; }
     const plan = premiumPlans().find((p) => p.id === (d ? d.plan : premiumPick.plan)) || premiumPlans()[0];
     const method = PREMIUM_METHODS.find((m) => m.id === (d ? d.method : premiumPick.method)) || PREMIUM_METHODS[0];
-    const hero = `<div class="premium-hero">
+    const hero = d ? memberCard() : `<div class="premium-hero">
             <span class="premium-logo" aria-hidden="true"><svg><use href="#logo-sail"/></svg></span>
-            <p class="premium-kicker">${d ? (d.paid ? 'Vela Money' : 'Demo on') : 'Vela Money'}</p>
+            <p class="premium-kicker">Vela Money</p>
             <h3 class="premium-name">Premium</h3>
-            <p class="premium-tag">${d ? (d.paid ? 'Everything in Vela is on' : 'Everything in Vela, nothing charged') : 'Your money tracks itself'}</p>
-        </div>${!d && premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium.</span></p>` : ''}`;
-    const grid = (list, tag = '') => `<ul class="premium-grid">${list.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span>${tag}<strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span></li>`).join('')}</ul>`;
+            <p class="premium-tag">Your money tracks itself</p>
+        </div>${premiumWhy ? `<p class="premium-why">${icon('i-lock', 'ic ic-sm')}<span><b>${escapeHtml(premiumWhy)}</b> is part of Vela Premium.</span></p>` : ''}`;
+    const open = (t) => { const go = premiumGoFor(t); return go ? `<button type="button" class="premium-open" data-prm-go="${go}"><span>Open</span>${icon('i-chevron', 'ic')}<i class="sr-only">${escapeHtml(t)}</i></button>` : ''; };
+    const grid = (list, tag = '') => `<ul class="premium-grid">${list.map(([ic, tint, t, sub]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span>${tag}<strong>${escapeHtml(t)}</strong><span>${escapeHtml(sub)}</span>${open(t)}</li>`).join('')}</ul>`;
     const tag = (cls, text) => (d ? '' : `<small class="${cls}">${text}</small>`);
-    const limited = `<ul class="premium-grid">${LIMITED_FEATURES.map(([ic, tint, t, short, free, more]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span>${tag('prm-limit', escapeHtml(short))}<strong>${escapeHtml(t)}</strong><span>${limitText(free, more)}</span></li>`).join('')}</ul>`;
+    const limited = `<ul class="premium-grid">${LIMITED_FEATURES.map(([ic, tint, t, short, free, more]) => `<li style="--tint:${tint}"><span class="premium-tile">${icon(ic, 'ic')}</span>${tag('prm-limit', escapeHtml(short))}<strong>${escapeHtml(t)}</strong><span>${limitText(free, more)}</span>${open(t)}</li>`).join('')}</ul>`;
     const features = `${grid(PREMIUM_FEATURES, tag('prm-only', `${icon('i-lock', 'ic')}Premium`))}
         <p class="section-label">${d ? 'No limits any more' : 'Free up to a limit'}</p>${limited}
         <p class="section-label">Free for everyone</p>${grid(FREE_FEATURES, tag('prm-free', 'Free'))}`;
@@ -3744,7 +3772,7 @@ const renderPremium = () => {
                 <p class="premium-badge">${icon('i-check', 'ic ic-sm')} Premium for life</p>
                 <p class="faint">A gift from Vela: everything in Premium stays on for this account, on every device, and never ends. Nothing to pay.</p>
             </div>
-            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got, step by step</button>
+            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got</button>
             <h3 class="section-label">Included</h3>${features}`;
         return;
     }
@@ -3754,7 +3782,7 @@ const renderPremium = () => {
                 <p class="premium-badge">${icon('i-check', 'ic ic-sm')} Premium is on until ${escapeHtml(payDate(d.until))}</p>
                 <p class="faint">Paid for ${d.plan === 'year' ? '1 year' : '1 month'}. It doesn't renew by itself: Vela reminds you a few days before it ends.</p>
             </div>
-            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got, step by step</button>
+            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got</button>
             <h3 class="section-label">Included</h3>${features}
             ${payOpen() ? `<button type="button" class="btn btn-secondary btn-block" data-premium-more="year">Add a year (${escapeHtml(priceText(zonePrice().year))})</button>
             <button type="button" class="link-btn pay-back" data-premium-more="month">Add a month (${escapeHtml(priceText(zonePrice().month))})</button>` : ''}`;
@@ -3768,7 +3796,7 @@ const renderPremium = () => {
                 <p class="premium-paid">Paid with <strong>${escapeHtml(method.name.toLowerCase())}</strong> <span class="premium-logos">${method.logos.map(premiumLogo).join('')}</span></p>
                 <p class="faint">Demo: <strong>no money was taken</strong> and nothing will be charged. It ends by itself in ${left} day${left === 1 ? '' : 's'}.</p>
             </div>
-            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got, step by step</button>
+            <button type="button" class="btn btn-primary btn-block" data-premium-guide>${icon('i-check', 'ic ic-sm')}Show me what I got</button>
             <h3 class="section-label">Included</h3>${features}
             <button type="button" class="btn btn-secondary btn-block" data-premium-end>End the demo</button>`;
         return;
@@ -3794,66 +3822,7 @@ const renderPremium = () => {
         <div class="premium-cta"><button type="button" class="btn btn-primary btn-block premium-start" data-premium-start aria-disabled="true">Opening soon</button>
         <p class="premium-cta-note">${escapeHtml(priceText(plan.price, plan.cur))} ${escapeHtml(plan.per)} with ${escapeHtml(method.name.toLowerCase())} · not on sale yet</p></div>`}`;
 };
-// After Premium is turned on: a short guide, one step at a time, each with a button that opens that feature.
-const PREMIUM_STEPS = [
-    ['i-check', '#22c55e', 'Premium is on', 'Everything in Vela is open for you now. Here is what you got, one step at a time. You can skip any time.', null, null],
-    ['i-bank', '#22c55e', 'Bank tracking', 'Turn on bank SMS or bank app alerts. Vela finds each payment and asks before adding it, or adds it by itself if you allow it.', 'Open bank tracking', 'bank'],
-    ['i-bot', '#b17aff', 'Ask Vela AI', 'Type what you spent, like “kottu 1200 and bus 100”, or ask “where did my money go?”. It answers from your own entries.', 'Open Vela AI', 'bot'],
-    ['i-download', '#f59e0b', 'Monthly report', 'Make a clean PDF report of any month or year, with charts, to keep or share.', 'Make a report', 'pdf'],
-    ['i-image', '#f472b6', 'Make Vela yours', 'Pick your own color, font, text size, Home cards and app icon. Every screen follows your color.', 'Open Look', 'look'],
-    ['i-chart', '#a78bfa', 'Widgets on your home screen', 'Hold an empty spot on your phone’s home screen, tap Widgets, and add Vela: balance, budget, bills, goals, recent and quick add.', null, null]
-];
-let premiumStep = -1; // -1: the plan page; 0..n: the guide
-// Bank tracking and home screen widgets are in the Android app only, so the web guide leaves them out.
-const premiumSteps = () => PREMIUM_STEPS.filter((st) => isNative() || (st[5] !== 'bank' && !/^Widgets/.test(st[2])));
-// A small picture for each guide step, drawn in HTML (no image files): what that feature looks like.
-const pstepArt = (i, ic) => {
-    const step = premiumSteps()[i] || [];
-    return pstepArtFor(step[5] || (/^Widgets/.test(step[2] || '') ? 'widgets' : 'on'), ic);
-};
-const pstepArtFor = (kind, ic) => {
-    const cur = dcur();
-    const amt = (v) => escapeHtml(formatCompact(v, cur));
-    const art = {
-        on: `<div class="part part-on"><span class="part-glow"></span><span class="part-sail"><svg aria-hidden="true"><use href="#logo-sail"/></svg></span><span class="part-badge">PREMIUM</span>${'<i></i>'.repeat(8)}</div>`,
-        bank: `<div class="part part-bank"><div class="part-sms"><b>Commercial Bank</b><span>${amt(2500)} debited at Keells</span></div><span class="part-arrow">${icon('i-arrow-down', 'ic')}</span><div class="part-row"><span class="part-dot">K</span><span><b>Keells</b><small>Food · added by itself</small></span><em>−${amt(2500)}</em></div></div>`,
-        bot: `<div class="part part-bot"><div class="part-bub me">Where did my money go?</div><div class="part-bub ai">Most went on <b>Food: ${amt(12400)}</b>, 38% of this month.</div><div class="part-bub me short">kottu 1200</div></div>`,
-        pdf: `<div class="part part-pdf"><div class="part-page"><span class="part-ph"></span><span class="part-l w70"></span><span class="part-l w50"></span><div class="part-bars"><i style="--h:45%"></i><i style="--h:80%"></i><i style="--h:60%"></i><i style="--h:95%"></i><i style="--h:50%"></i></div><span class="part-l w60"></span><b>PDF</b></div></div>`,
-        look: `<div class="part part-look"><div class="part-sw">${['#8b5cf6', '#14b8a6', '#f97316', '#ec4899', '#3b82f6', '#22c55e'].map((c, k) => `<i style="--c:${c};--k:${k}"></i>`).join('')}</div><div class="part-aa"><span>Aa</span><span class="r">Aa</span><span class="c">Aa</span></div></div>`,
-        widgets: `<div class="part part-wid"><div class="part-phone"><div class="part-w big"><small>Balance</small><b>${amt(255219)}</b></div><div class="part-w"><small>Budget</small><span class="part-meter"><i></i></span></div><div class="part-w"><small>Bills</small><b>2</b></div>${'<span class="part-app"></span>'.repeat(4)}</div></div>`
-    };
-    return art[kind] || `<span class="pstep-icon">${icon(ic, 'ic')}</span>`;
-};
-const premiumStepsHtml = () => {
-    const i = Math.max(0, Math.min(premiumStep, premiumSteps().length - 1));
-    const [ic, tint, title, text, btn] = premiumSteps()[i];
-    const last = i === premiumSteps().length - 1;
-    return `<div class="pstep" style="--tint:${tint}" data-step="${i}">
-        <div class="pstep-top"><span class="pstep-count">Step ${i + 1} of ${premiumSteps().length}</span><button type="button" class="pstep-skip" data-premium-step="done">Skip</button></div>
-        <div class="pstep-bar" aria-hidden="true">${premiumSteps().map((_, k) => `<i class="${k < i ? 'is-done' : k === i ? 'is-now' : ''}"></i>`).join('')}</div>
-        <div class="pstep-card" aria-live="polite">
-            ${pstepArt(i, ic)}
-            <h3 class="pstep-title">${escapeHtml(title)}</h3>
-            <p class="pstep-text">${escapeHtml(text)}</p>
-            ${btn ? `<button type="button" class="btn btn-secondary pstep-try" data-premium-try="${i}">${escapeHtml(btn)}</button>` : ''}
-        </div>
-        <div class="pstep-nav">
-            <button type="button" class="btn btn-secondary" data-premium-step="back" ${i === 0 ? 'disabled' : ''}>Back</button>
-            <button type="button" class="btn btn-primary" data-premium-step="${last ? 'done' : 'next'}">${last ? 'Done' : 'Next'}</button>
-        </div>
-    </div>`;
-};
-const premiumTry = (i) => {
-    const what = (premiumSteps()[i] || [])[5];
-    closeSheet('modal-premium');
-    setTimeout(() => {
-        if (what === 'bank') openBankSetup();
-        else if (what === 'bot') openBot();
-        else if (what === 'pdf') openPdfSheet();
-        else if (what === 'look') openLook();
-    }, 280);
-};
-const openPremium = () => { premiumWhy = ''; premiumStep = -1; premiumPayPlan = null; renderPremium(); openSheet('modal-premium'); loadPayConfig(); if (canSync()) loadPaidPremium(); };
+const openPremium = () => { premiumWhy = ''; premiumPayPlan = null; renderPremium(); openSheet('modal-premium'); loadPayConfig(); if (canSync()) loadPaidPremium(); };
 
 /* Customize Vela (a Premium feature, open to everyone until Google Play payments are live).
    Accent colour, font and text size are kept on this phone (localStorage 'vela-look') so they apply before
@@ -4202,7 +4171,7 @@ const lookClick = async (e) => {
         if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
         return;
     }
-    if (d.lookKeep !== undefined) { premiumWhy = 'Your own look'; premiumStep = -1; renderPremium(); openOrSwap('modal-premium'); return; }
+    if (d.lookKeep !== undefined) { premiumWhy = 'Your own look'; renderPremium(); openOrSwap('modal-premium'); return; }
     if (d.lookStop !== undefined) { lookTried = {}; haptic(); renderLook(); return; }
     if (d.lookAccent && lookPreview('accent', d.lookAccent, d.lookAccent === 'violet')) return;
     if (d.lookFont && lookPreview('font', d.lookFont, d.lookFont === 'vela')) return;
@@ -4250,7 +4219,6 @@ const premiumClick = (e) => {
     if (e.target.closest('[data-premium-start]') && !PAYMENTS_OPEN) { startPremiumPay(premiumPick.plan); return; }
     if (e.target.closest('[data-premium-start]')) {
         state.config.premiumDemo = { plan: premiumPick.plan, method: premiumPick.method, since: Date.now() };
-        premiumStep = 0;
         saveState(); renderPremium(); updatePremiumDesc();
         $('premium-body').scrollTop = 0;
         haptic('MEDIUM');
@@ -4258,18 +4226,9 @@ const premiumClick = (e) => {
         sendVelaMail('premium', { plan: premiumPick.plan });
         return;
     }
-    const step = e.target.closest('[data-premium-step]');
-    if (step) {
-        const v = step.dataset.premiumStep;
-        if (v === 'done') { premiumStep = -1; closeSheet('modal-premium'); return; }
-        premiumStep = Math.max(0, Math.min(premiumSteps().length - 1, premiumStep + (v === 'next' ? 1 : -1)));
-        haptic();
-        renderPremium();
-        return;
-    }
-    const tryIt = e.target.closest('[data-premium-try]');
-    if (tryIt) { premiumTry(Number(tryIt.dataset.premiumTry)); return; }
-    if (e.target.closest('[data-premium-guide]')) { premiumStep = 0; renderPremium(); return; }
+    const goTo = e.target.closest('[data-prm-go]');
+    if (goTo) { haptic(); premiumGo(goTo.dataset.prmGo); return; }
+    if (e.target.closest('[data-premium-guide]')) { premiumStory(); return; }
     if (e.target.closest('[data-premium-end]')) {
         delete state.config.premiumDemo;
         saveState(); renderPremium(); updatePremiumDesc();
@@ -4277,11 +4236,12 @@ const premiumClick = (e) => {
     }
 };
 const updatePremiumDesc = () => {
+    if ($('look-go-icon')) $('look-go-icon').hidden = !nativePlugin('AppIcon'); // only the Android app has app icons
     // With Premium on, Vela's name becomes "Vela Premium" (top bar, side bar), the way other apps show it.
     const on = !!premiumDemo();
     if (document.body.classList.contains('is-premium') !== on) document.body.classList.toggle('is-premium', on);
     // Premium started or ended (also by running out): the saved colour and font come and go with it.
-    try { if ((localStorage.getItem(LOOK_ON_KEY) === '1') !== on) { localStorage.setItem(LOOK_ON_KEY, on ? '1' : '0'); applyLook(); } } catch (e) { applyLook(); }
+    try { if ((localStorage.getItem(LOOK_ON_KEY) === '1') !== on) { localStorage.setItem(LOOK_ON_KEY, on ? '1' : '0'); applyLook(); } if (on && !devPreview()) setTimeout(premiumHello, 1500); } catch (e) { applyLook(); }
     const el = $('premium-desc');
     if (!el) return;
     const d = premiumDemo();
@@ -4457,8 +4417,12 @@ const ensureNotifPermission = async (ln, ask) => {
 const scheduleReminders = async ({ ask = false } = {}) => {
     const ln = nativePlugin('LocalNotifications');
     if (!ln) return;
+    const uid = state.auth.user && state.auth.user.id;
+    await noticesCleared;
+    if (uid !== (state.auth.user && state.auth.user.id)) return; // another account meanwhile: its own turn comes
     try {
         if (!state.config.reminders) {
+            try { const p = await ln.getPending(); state.config.reminderIds = state.config.reminderIds.concat((p.notifications || []).map((n) => n.id)); } catch (e) { /* the known ones */ }
             if (state.config.reminderIds.length) await ln.cancel({ notifications: state.config.reminderIds.map((id) => ({ id })) });
             state.config.reminderIds = [];
             saveState();
@@ -4501,7 +4465,10 @@ const scheduleReminders = async ({ ask = false } = {}) => {
         // Only remove reminders that no longer apply (paid, deleted, changed). Cancelling everything and
         // scheduling again would wipe a persistent overdue reminder that is already showing.
         const keep = new Set(notifications.map((n) => n.id));
-        const stale = state.config.reminderIds.filter((id) => !keep.has(id));
+        // Also what the phone still has planned that isn't in this account's list (left by another account).
+        let planned = [];
+        try { planned = ((await ln.getPending()).notifications || []).map((n) => n.id); } catch (e) { planned = []; }
+        const stale = [...new Set(state.config.reminderIds.concat(planned))].filter((id) => !keep.has(id));
         if (stale.length) await ln.cancel({ notifications: stale.map((id) => ({ id })) });
         await ln.schedule({ notifications });
         state.config.reminderIds = notifications.map((n) => n.id);
@@ -8216,7 +8183,43 @@ const playPage = (tab) => {
    15b. Premium page (computers): everything in Premium, in the Home dashboard's style
    ========================================================================= */
 // Which feature card opens what (null: nothing to open from here).
-const PRM_OPEN = { 'Automatic bank tracking': 'bank', 'Vela AI': 'bot', 'Reports and export': 'pdf', 'Funds and goals': 'goals', 'Color, font and app icon': 'look', 'Insights': 'insights', 'Trips': 'trips', 'Debts': 'debts', 'Dark and light animations': 'anims' };
+const PRM_OPEN = {
+    'Automatic bank tracking': 'bank', 'Vela AI': 'bot', 'Your month as a story': 'month', 'Money forecast': 'forecast', 'Reports and export': 'pdf', 'Receipt photos': 'receipt', 'Color, font and app icon': 'look',
+    'Funds and goals': 'sections', 'Debts': 'debts', 'Trips': 'trips', 'Insights': 'insights', 'Dark and light animations': 'anims',
+    'Entries, accounts and budgets': 'activity', 'Sync and daily backup': 'sync', 'Bill reminders': 'remind', 'App lock': 'lock', 'Bank alerts you confirm': 'bank', 'Koko and card plans': 'bills'
+};
+// Only these open nothing for a free account (they would bring the person back to the Premium page).
+const PRM_CLOSED = ['bot', 'pdf', 'receipt'];
+const premiumGoFor = (title) => { const go = PRM_OPEN[title]; return go && (isPremium() || !PRM_CLOSED.includes(go)) ? go : ''; };
+// Opens a feature from the Premium page. Pages (tabs) take the place of the phone's Premium page, and Back goes to where
+// the person was; sheets open on top of it, so closing one is back at the list.
+const premiumGo = (go) => {
+    const tab = (name, then) => {
+        if (isSheetOpen('modal-premium')) {
+            hideSheet('modal-premium');
+            history.replaceState({ vela: 'tab', tab: name }, '');
+            switchTab(name, { fromHistory: true });
+        } else if (name !== currentTab) switchTab(name);
+        if (then) then();
+    };
+    const plan = (sub) => { planTab = sub; tab('plan'); };
+    const show = (sel, then) => setTimeout(() => { const el = document.querySelector(sel); if (el) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' }); if (then) then(); }, 250);
+    if (go === 'bank') tab('settings', openBankSetup);
+    else if (go === 'bot') openBot();
+    else if (go === 'pdf') openPdfSheet();
+    else if (go === 'receipt') { openAddTx('expense'); }
+    else if (go === 'look') openLook();
+    else if (go === 'anims') openLook('anim');
+    else if (go === 'trips') openTrips();
+    else if (go === 'sections' || go === 'debts' || go === 'bills') plan(go);
+    else if (go === 'month') tab('analytics', () => playMonth(0));
+    else if (go === 'forecast') tab('analytics', () => show('.sp-forecast'));
+    else if (go === 'insights') tab('analytics');
+    else if (go === 'activity') tab('activity');
+    else if (go === 'sync') tab('settings');
+    else if (go === 'remind') tab('settings', () => show('#switch-reminders'));
+    else if (go === 'lock') tab('settings', () => show('#switch-lock'));
+};
 let prmPlan = 'year';
 const renderPremiumPage = () => {
     const view = $('tab-premium');
@@ -8262,7 +8265,7 @@ const renderPremiumPage = () => {
     }).join('')}</div>`;
     const cards = (list, kind) => list.map(([ic, tint, t, ...more], i) => {
         const sub = kind === 'limited' ? limitText(more[1], more[2]) : escapeHtml(more[0]);
-        const go = PRM_OPEN[t];
+        const go = premiumGoFor(t);
         const phoneOnly = t === 'Automatic bank tracking' || /widgets$/.test(t);
         return `<article class="dk-card prm-feat" style="--tint:${tint};--i:${i}">
             <div class="dk-card-head"><span class="dk-ico prm-ico">${icon(ic)}</span><h3>${escapeHtml(t)}</h3>${!d && kind === 'free' ? '<span class="prm-free">Free</span>' : !d && kind === 'limited' ? `<span class="prm-limit">${escapeHtml(more[0])}</span>` : phoneOnly && !isNative() ? '<span class="prm-where">Android app</span>' : ''}</div>
@@ -8275,7 +8278,7 @@ const renderPremiumPage = () => {
         <h2 class="prm-sec">Free for everyone</h2><section class="prm-feats is-free" aria-label="Free for everyone">${cards(FREE_FEATURES, 'free')}</section>`;
     const compare = `<p class="prm-small">${icon('i-lock', 'ic ic-sm')} ${payOpen() ? 'Pay on PayHere\u2019s secure page by card, eZ Cash, mCash or bank. Vela never sees your card, and nothing renews by itself.' : `Opening soon: ${escapeHtml(SOON_NOTE)}`}</p>`;
     const life = !!(d && d.paid && d.plan === 'life'); // nothing to buy or compare: just what's included
-    box.innerHTML = `<div class="prm-top">${status}${life ? '' : plans}</div>${feats}${life ? '' : compare}`;
+    box.innerHTML = `<div class="prm-top">${status}${d ? `<div class="prm-member">${memberCard()}</div>` : ''}${life ? '' : plans}</div>${feats}${life ? '' : compare}`;
 };
 document.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-prm], [data-prm-plan], [data-prm-go]');
@@ -8283,21 +8286,12 @@ document.addEventListener('click', (e) => {
     if (t.dataset.prmPlan) { prmPlan = t.dataset.prmPlan; haptic(); renderPremiumPage(); return; }
     const go = t.dataset.prmGo;
     if (go) {
-        if (go === 'bank') openBankSetup();
-        else if (go === 'bot') openBot();
-        else if (go === 'pdf') openPdfSheet();
-        else if (go === 'goals') goToPlan('goals');
-        else if (go === 'look') openLook();
-        else if (go === 'anims') openLook('anim');
-        else if (go === 'debts') goToPlan('debts');
-        else if (go === 'trips') openTrips();
-        else if (go === 'insights') switchTab('analytics');
-        else if (go === 'currency') openCurrencySheet();
+        premiumGo(go);
         return;
     }
     const a = t.dataset.prm;
     if (a === 'look') openLook();
-    else if (a === 'guide') { premiumStep = 0; renderPremium(); openSheet('modal-premium'); }
+    else if (a === 'guide') premiumStory();
     else if (a === 'start' && !PAYMENTS_OPEN) startPremiumPay(prmPlan);
     else if (a === 'start') {
         premiumPick.plan = prmPlan;
@@ -8305,7 +8299,7 @@ document.addEventListener('click', (e) => {
         saveState(); updatePremiumDesc(); renderActive();
         showToast('Premium demo is on. No money was taken.', 'success');
         sendVelaMail('premium', { plan: prmPlan });
-        premiumStep = 0; renderPremium(); openSheet('modal-premium');
+        premiumStory();
     } else if (a === 'end') {
         delete state.config.premiumDemo;
         saveState(); updatePremiumDesc(); renderActive();
@@ -8692,12 +8686,13 @@ const renderAnalytics = () => {
 const renderAnalyticsNow = () => {
     const cur = dcur();
     setPressed('.range-btn', (b) => b.dataset.analyticsRange === analyticsRange);
-    document.querySelectorAll('.range-btn[data-analytics-range="all"]').forEach((b) => b.classList.toggle('is-locked-range', !isPremium()));
+    document.querySelectorAll('.range-btn:not([data-analytics-range="30"])').forEach((b) => b.classList.toggle('is-locked-range', !isPremium()));
     $('analytics-range-label').textContent = RANGE_LABELS[analyticsRange];
 
     const list = txInRange(analyticsRange);
     insightsList = list.slice();
     renderSectionsInsights(list);
+    renderSpecials();
     const out = list.filter((t) => t.type === 'expense');
     const inc = list.filter((t) => t.type === 'income');
     const { start, end } = rangeBounds(analyticsRange);
@@ -11444,7 +11439,7 @@ const startTrip = () => {
     if (!name) return fieldError($('trip-name'), 'Give the trip a name, like "Trip to Ella".');
     if (!isISODate(start)) return fieldError($('trip-start'), 'Pick the day the trip starts.');
     if (end && end < start) return fieldError($('trip-end'), 'The trip ends after it starts.');
-    if ((state.config.trips || []).length >= FREE_LIMITS.trips && needPremium(`More than ${FREE_LIMITS.trips} trips`)) return false;
+    if ((state.config.trips || []).length >= FREE_LIMITS.trips && needPremium('More than one trip')) return false;
     if (activeTrip()) activeTrip().endedAt = new Date().toISOString();
     const trip = { id: generateId(), name, budget: Math.max(0, toNumber($('trip-budget').value, 0)), currency: normCur($('trip-currency').value), start, end: end || null, endedAt: null };
     state.config.trips = [...(state.config.trips || []), trip];
@@ -14182,7 +14177,22 @@ const restoreLookForUser = (uid) => {
 const ACCOUNT_KEYS = () => [BUYER_KEY, PAID_KEY, PAY_ORDER_KEY, NOTIF_KEY, SHOP_LOGO_KEY, SMS_KEY, SMS_QUEUE_KEY, TX_DRAFT_KEY, VIEW_KEY, HIDE_KEY,
     HIDE_ALL_KEY, INSIGHTS_ALL_KEY, AI_CONSENT_KEY, APPROVE_EMAIL_KEY, MFA_RESET_KEY, 'VELA_RECENT_ALL', 'VELA_TOGETHER'];
 const LAST_USER_KEY = 'vela-last-user';
+// The phone keeps planned reminders by itself, also after signing out: the last account's bills were still announced
+// while somebody else was signed in. All of Vela's planned and showing notifications go (new ones wait for this).
+let noticesCleared = Promise.resolve();
+const clearPhoneNotices = () => {
+    const ln = nativePlugin('LocalNotifications');
+    if (!ln) return;
+    const known = state.config.reminderIds.map((id) => ({ id }));
+    noticesCleared = (async () => {
+        let list = known;
+        try { const p = await ln.getPending(); if (p && Array.isArray(p.notifications)) list = known.concat(p.notifications.map((n) => ({ id: n.id }))); } catch (e) { /* the known ones at least */ }
+        try { if (list.length) await ln.cancel({ notifications: list }); } catch (e) { /* ignore */ }
+        try { await ln.removeAllDeliveredNotifications(); } catch (e) { /* ignore */ }
+    })();
+};
 const wipeAccountData = () => {
+    clearPhoneNotices();
     const keep = { theme: state.config.theme, rates: state.config.rates, ratesUpdatedAt: state.config.ratesUpdatedAt };
     const fresh = createDefaultState();
     applyRegionDefaults(fresh);
@@ -14192,6 +14202,9 @@ const wipeAccountData = () => {
     dataVersion++;
     paidPremium = null;
     try { ACCOUNT_KEYS().forEach((k) => localStorage.removeItem(k)); sessionStorage.removeItem(PAY_PLAN_KEY); } catch (e) { /* storage blocked */ }
+    // The same things kept in memory: without this the next account saw the last one's bell list and waiting bank messages.
+    notifLog = []; smsQueue = []; smsPick = null; shopLogos = {}; hideAll = false;
+    try { updateNotifBell(); } catch (e) { /* not drawn yet */ }
     receiptStore.clear().catch(() => {});
     // Bank tracking on this phone belonged to that person: it is switched off and anything waiting is removed.
     const plugin = smsPlugin();
@@ -15159,6 +15172,23 @@ const STORY_ART = {
     lock: {
         html: () => `<div class="art-lock"><div class="art-pin" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>${icon('i-lock')}</span><b>Only you</b></div>`
     },
+    wrapHello: { html: (w) => `<div class="art-wrap"><i></i><i></i><i></i><b>${escapeHtml(w.name.slice(0, 3))}</b><span>${w.y}</span></div>` },
+    wrapSpent: {
+        html: (w) => `<div class="art-spent"><b>${escapeHtml(wrapMoney(w.spent))}</b>${w.prev > 0 ? `<div><p><i style="--h:${Math.max(6, Math.round((w.prev / Math.max(w.prev, w.spent)) * 100))}%"></i>Before</p><p class="is-now"><i style="--h:${Math.max(6, Math.round((w.spent / Math.max(w.prev, w.spent)) * 100))}%"></i>${escapeHtml(w.name.slice(0, 3))}</p></div>` : ''}</div>`,
+        run: async (box, alive, w) => {
+            const el = box.querySelector('b');
+            if (hideAll || calmMotion()) return;
+            const t0 = performance.now();
+            while (alive()) { const k = Math.min(1, (performance.now() - t0) / 1500); el.textContent = wrapMoney(w.spent * evenly(k)); if (k >= 1) return; await nap(30); }
+        }
+    },
+    wrapCats: { html: (w) => `<div class="art-cats">${w.cats.map(([c, v], i) => `<p style="--w:${Math.max(14, Math.round((v / w.cats[0][1]) * 100))}%;--d:${0.15 + i * 0.2}s">${catBadge(c, 'expense')}<span><b>${escapeHtml(catById(c).name)}</b><i></i></span><em>${escapeHtml(wrapMoney(v))}</em></p>`).join('')}</div>` },
+    wrapShop: { html: (w) => `<div class="art-shop"><i></i><i></i><span>${entryBadge(w.shop.name, w.shop.cat, 'expense')}</span><b>\u00d7${w.shop.n}</b></div>` },
+    wrapDays: { html: (w) => { const most = Math.max(1, ...Object.values(w.days)), lead = new Date(w.y, w.m, 1).getDay(); return `<div class="art-days">${'<i class="is-off"></i>'.repeat(lead)}${Array.from({ length: daysInMonth(w.y, w.m) }, (_, i) => { const d = i + 1, v = w.days[d] || 0; return `<i class="${d > w.last ? 'is-later' : v ? (v / most < 0.35 ? 'is-dim' : '') : 'is-quiet'}${w.top.d === d ? ' is-top' : ''}" style="--o:${v ? Math.max(0.25, Math.min(1, v / most + 0.15)).toFixed(2) : 1};--d:${(i * 0.025).toFixed(2)}s">${d}</i>`; }).join('')}</div>`; } },
+    wrapKept: { html: (w) => `<div class="art-plan"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle cx="100" cy="100" r="82" class="art-ring" pathLength="100" style="stroke-dasharray:${Math.max(0, Math.min(100, w.rate))} 100"/></svg><span><b>${w.income > 0 ? `${w.rate}%` : '\u2013'}</b><small>${w.rate >= 0 ? 'kept' : 'over'}</small></span></div>` },
+    member: { html: () => `<div class="art-member">${Array.from({ length: 12 }, (_, i) => `<s style="--a:${i * 30}deg;--d:${(i % 4) * 0.3}s"></s>`).join('')}${memberCard()}</div>` },
+    report: { html: () => `<div class="art-page"><i></i><i></i><div>${[46, 82, 60, 95, 70].map((h, i) => `<b style="--h:${h}%;--d:${0.2 + i * 0.12}s"></b>`).join('')}</div><i></i><i></i><i></i><span>PDF</span></div>` },
+    nolimit: { html: () => `<div class="art-open">${LIMITED_FEATURES.map(([ic, c, t], i) => `<span style="--c:${c};--d:${i * 0.12}s">${icon(ic)}<b>${escapeHtml(t)}</b><em>\u221e</em></span>`).slice(0, 4).join('')}</div>` },
     update: {
         html: () => `<div class="art-update"><div class="art-card"><p><span class="update-pic"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><span>Update ready</span></p><u><em></em></u></div></div>`
     },
@@ -15168,13 +15198,16 @@ const STORY_ART = {
 };
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
-const NEWS = [
+const NEWS = () => [
+    { v: '5.7.0', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Your look, one tap away', text: 'Customize Vela is at the top of Settings now, with its own button for colors, animations, text and your Home page.', go: ['Open Settings', () => switchTab('settings')] },
+    { v: '5.7.0', art: 'premium', tint: '#7b2cbf', tint2: '#ff2a5f', title: 'Go straight to it', text: 'On the Premium page, tap any feature and it opens. Back brings you to where you were.', go: ['See them', () => { if (window.innerWidth >= 960) switchTab('premium'); else openPremium(); }] },
+    { v: '5.6.0', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ec4899', tint2: '#8b3dff', title: 'Your month, as a story', text: 'Where your money went, your favorite place and what you kept, with your own numbers.', note: 'Play the start free. The whole story is in Premium.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
     { v: '5.5.0', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Never miss an update', text: 'When a new Vela is ready, the app tells you, with what is new in it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.3.1', art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: '18 ways to go dark or light', text: 'Fire, Galaxy, Fireworks, Neon portal and more. The whole screen plays it when you change the theme.', note: 'Circle and Soft fade are free. Preview all of them now.', go: ['See them', () => openLook('anim')] },
     { v: '5.3.1', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Make Vela yours', text: 'Customize Vela is a full page now. Pick a color, a font and your Home cards, and watch it change.', go: ['Customize', () => openLook('color')] },
     { v: '5.1.9', art: 'funds', tint: '#12b981', tint2: '#2b7bff', title: 'Put loose money in a fund', text: 'Money that is not in a fund has its own button. One tap, and it goes where you choose.', go: ['Open Funds', () => goToPlan('sections')] },
     { v: '5.1.8', art: 'email', tint: '#7c3aed', tint2: '#db2777', title: 'Change your email', text: 'A code to the new email and one to the old. Your account and your data stay the same.', go: ['Open Settings', () => switchTab('settings')] },
-    { v: '5.3.1', art: 'premium', tint: '#ff2a5f', tint2: '#7b2cbf', title: 'Everything, switched on', text: 'All 18 animations, every color, Vela AI, automatic bank tracking and all six widgets.', free: true, go: ['See Premium', () => openPremium()] }
+    { v: '5.3.1', art: 'premium', tint: '#ff2a5f', tint2: '#7b2cbf', title: 'Everything, switched on', text: 'Your month as a story, the money forecast, Vela AI, automatic bank tracking and all 18 animations.', free: true, go: ['See Premium', () => openPremium()] }
 ];
 const WELCOME = () => {
     const first = String((state.auth.user && state.auth.user.full_name) || '').trim().split(/\s+/)[0];
@@ -15188,7 +15221,36 @@ const WELCOME = () => {
         { art: 'lock', tint: '#0ea5a4', tint2: '#7c3aed', title: 'Safe and private', text: 'Only you see your data. Lock Vela with a PIN or your fingerprint.' }
     ];
 };
+// Premium just started (paid, or given for life): shown once on each device, and any time from the Premium page.
+const PREMIUM_STORY = () => {
+    const first = String((state.auth.user && state.auth.user.full_name) || '').trim().split(/\s+/)[0];
+    const name = first && first.length <= 18 && !/@/.test(first) ? `, ${first}` : '';
+    return [
+        { art: 'member', tint: '#8b3dff', tint2: '#ff2a5f', title: `Welcome to Premium${name}`, text: 'Thank you. Everything in Vela is open for you now. This is what you got.' },
+        { art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Your money tracks itself', text: 'Bank SMS and bank app alerts go in by themselves, in the Android app.', go: isNative() ? ['Turn it on', () => openBankSetup()] : null },
+        { art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ec4899', tint2: '#8b3dff', title: 'Your month, as a story', text: 'Every month Vela makes a moving story of your own money. And the forecast shows what will be left.', go: ['Open Insights', () => switchTab('analytics')] },
+        { art: 'chat', tint: '#b13dff', tint2: '#22c8e5', title: 'Vela AI is yours', text: 'Ask where your money went, or type \u201ckottu 1200\u201d and it is added.', go: ['Ask now', () => openBot()] },
+        { art: 'nolimit', tint: '#2b7bff', tint2: '#12b981', title: 'No limits any more', text: 'Funds, goals, debts, trips, and Insights for 12 months and all time.', go: ['Open Plan', () => goToPlan('goals')] },
+        { art: 'report', tint: '#f59e0b', tint2: '#ff2a5f', title: 'A report you can share', text: 'A clean PDF of any month or year, a spreadsheet, and the bill photo on each entry.', go: ['Make one', () => openPdfSheet()] },
+        { art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: 'All 18 animations', text: 'And every color, font and app icon. Make Vela look like you.', go: ['Customize', () => openLook('anim')] }
+    ];
+};
+const HELLO_KEY = () => `vela-premium-hello@${state.auth.user ? state.auth.user.id : ''}`;
+const premiumStory = () => {
+    try { localStorage.setItem(HELLO_KEY(), '1'); } catch (e) { /* shown again next time */ }
+    [...openSheets].reverse().forEach((id) => closeSheet(id));
+    setTimeout(() => openStory({ slides: PREMIUM_STORY(), name: 'Vela Premium', last: 'Enjoy Vela' }), 350);
+};
+const premiumHello = (tries = 0) => {
+    if (!premiumPaidNow() || !signedIn()) return;
+    try { if (localStorage.getItem(HELLO_KEY())) return; } catch (e) { return; }
+    if (!isQuiet()) { if (tries < 60) setTimeout(() => premiumHello(tries + 1), 2500); return; }
+    premiumStory();
+};
 let story = null;
+// Nothing is open, locked or being typed: a good moment for a story or a message.
+const isQuiet = () => !!state.auth.completedOnboarding && !isLocked() && !openSheets.length && !document.hidden && !story && !isConfirmOpen() && !$('prm-welcome') && !$('protect-welcome') && !$('update-card')
+    && !$('auth-overlay-container').classList.contains('active') && !document.querySelector('#tour.active') && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
 const closeStory = (then) => {
     if (!story) return;
     const { el, done } = story;
@@ -15215,14 +15277,14 @@ const storyGo = (to) => {
     el.querySelectorAll('.story-bars i').forEach((b, i) => { b.className = i < n ? 'is-done' : i === n ? 'is-now' : ''; });
     const end = n === slides.length - 1;
     const page = el.querySelector('.story-page');
-    page.innerHTML = `<div class="story-art" aria-hidden="true">${STORY_ART[s.art].html()}</div>
+    page.innerHTML = `<div class="story-art" aria-hidden="true">${STORY_ART[s.art].html(s.data)}</div>
         <div class="story-text">${s.v ? `<span class="story-v">New in ${escapeHtml(s.v)}</span>` : ''}<h2 id="story-title">${escapeHtml(s.title)}</h2><p>${escapeHtml(s.text)}</p>${s.note ? `<p class="story-note">${escapeHtml(s.note)}</p>` : s.free && !payOpen() ? '<p class="story-note">Opening soon.</p>' : ''}</div>`;
     page.dataset.way = back ? 'back' : 'on';
     page.classList.remove('is-in'); void page.offsetWidth; page.classList.add('is-in');
     el.querySelector('.story-foot').innerHTML = `${s.go ? `<button type="button" class="story-btn" data-story="go">${escapeHtml(s.go[0])}</button>` : n ? '<button type="button" class="story-btn" data-story="back">Back</button>' : ''}<button type="button" class="story-btn is-main" data-story="next">${end ? escapeHtml(last) : 'Next'}</button>`;
     if (finePointer()) el.querySelector('[data-story="next"]').focus({ preventScroll: true });
     const art = STORY_ART[s.art];
-    if (art.run) art.run(page.querySelector('.story-art'), alive);
+    if (art.run) art.run(page.querySelector('.story-art'), alive, s.data);
     // It goes on by itself, like a story; the last page waits. Reading with a screen reader or calm motion: it never moves alone.
     if (!end && !calmMotion()) story.timer = setTimeout(() => { if (alive() && !story.held) storyGo(n + 1); }, STORY_MS);
 };
@@ -15333,8 +15395,7 @@ const offerUpdate = (tries = 0) => {
     let told = {};
     try { told = JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}'); } catch (e) { told = {}; }
     if (told.told === updateReady.v) return;
-    const busy = !state.auth.completedOnboarding || isLocked() || openSheets.length || document.hidden || story || isConfirmOpen() || $('auth-overlay-container').classList.contains('active') || document.querySelector('#tour.active');
-    if (busy) { if (tries < 60) setTimeout(() => offerUpdate(tries + 1), 2500); return; }
+    if (!isQuiet()) { if (tries < 60) setTimeout(() => offerUpdate(tries + 1), 2500); return; }
     try { localStorage.setItem(UPDATE_KEY, JSON.stringify({ ...told, told: updateReady.v })); } catch (e) { /* told again next time */ }
     showUpdate();
 };
@@ -15357,18 +15418,115 @@ const checkUpdate = async () => {
     updateRow();
     offerUpdate();
 };
+/* ---- Premium specials on Insights: the month as a moving story, and what will be left at month end. ----
+   Everything is worked out on this device from the person's own entries; nothing is sent anywhere. A free account
+   plays the first two pages of the story, and sees that the forecast exists (its numbers are never put on the page). */
+const wrapMoney = (v) => (hideAll ? maskedMoney(dcur()) : formatWhole(v, dcur()));
+const wrapData = (y, m) => {
+    const keep = scopeAll;
+    scopeAll = true; // the whole person, not one account
+    try {
+        const inIt = (yy, mm) => viewTx().filter((t) => inMonth(t, yy, mm) && !isUpcoming(t) && !t.beforeBalance);
+        const list = inIt(y, m), out = list.filter((t) => t.type === 'expense'), spent = sumDisplay(out), income = sumDisplay(list.filter((t) => t.type === 'income'));
+        const before = new Date(y, m - 1, 1), prev = sumDisplay(inIt(before.getFullYear(), before.getMonth()).filter((t) => t.type === 'expense'));
+        const cats = {}, shops = {}, days = {};
+        out.forEach((t) => {
+            const v = toDisplay(t.amount, t.currency), k = String(t.desc || '').trim().toLowerCase();
+            cats[t.category] = (cats[t.category] || 0) + v;
+            if (k) { const s = shops[k] = shops[k] || { name: t.desc, cat: t.category, n: 0, sum: 0 }; s.n++; s.sum += v; }
+            const d = Number(t.date.slice(8, 10));
+            days[d] = (days[d] || 0) + v;
+        });
+        const now = new Date(), live = now.getFullYear() === y && now.getMonth() === m, last = live ? now.getDate() : daysInMonth(y, m);
+        const shop = Object.values(shops).filter((s) => s.n > 1).sort((a, b) => b.n - a.n || b.sum - a.sum)[0] || null;
+        const top = Object.entries(days).sort((a, b) => b[1] - a[1])[0] || null;
+        return { y, m, live, name: new Date(y, m, 1).toLocaleDateString('en-US', { month: 'long' }), n: list.length, spent, income, prev, last,
+            cats: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 3), shop, days, top: top && { d: Number(top[0]), v: top[1] }, quiet: last - Object.keys(days).filter((d) => Number(d) <= last).length };
+    } finally { scopeAll = keep; }
+};
+const wrapSlides = (w) => {
+    const diff = w.spent - w.prev, part = (v) => (w.spent > 0 ? Math.round((v / w.spent) * 100) : 0);
+    const net = w.income - w.spent, rate = w.income > 0 ? Math.round((net / w.income) * 100) : 0;
+    const first = [
+        { art: 'wrapHello', data: w, tint: '#8b3dff', tint2: '#ff2a5f', title: `Your ${w.name}`, text: `${plural(w.n, 'entry', 'entries')}${w.live ? ' so far' : ''}. Here is the story of your money.` },
+        { art: 'wrapSpent', data: w, tint: '#ff2a5f', tint2: '#ff8a3d', title: w.live ? 'You spent so far' : 'You spent', text: !w.prev ? 'This is your first month to compare with.' : Math.abs(diff) < 1 ? 'The same as the month before.' : `${wrapMoney(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${w.live ? 'the whole month before' : 'the month before'}.` }
+    ];
+    if (!isPremium()) return first.concat({ art: 'premium', tint: '#7b2cbf', tint2: '#ff2a5f', title: 'The rest is in Premium', text: 'Where it went, your favorite place, your quiet days, and what you kept.', go: ['See Premium', () => openPremium()] });
+    const rest = [];
+    if (w.cats.length) rest.push({ art: 'wrapCats', data: w, tint: '#2b7bff', tint2: '#12b981', title: `Most went to ${catById(w.cats[0][0]).name}`, text: `${part(w.cats[0][1])}% of everything you spent.` });
+    if (w.shop) rest.push({ art: 'wrapShop', data: w, tint: '#f59e0b', tint2: '#ec4899', title: `${w.shop.name} is your place`, text: `${w.shop.n} times, ${wrapMoney(w.shop.sum)} in all.` });
+    if (w.top) rest.push({ art: 'wrapDays', data: w, tint: '#0ea5a4', tint2: '#7c3aed', title: w.quiet > 0 ? `${plural(w.quiet, 'day')} with no spending` : 'Something every day', text: `Your biggest day was ${w.name} ${w.top.d}, with ${wrapMoney(w.top.v)}.` });
+    rest.push({ art: 'wrapKept', data: { ...w, net, rate }, tint: net >= 0 ? '#12b981' : '#ff2a5f', tint2: '#8b3dff', title: w.income <= 0 ? 'No income written down' : net >= 0 ? `You kept ${wrapMoney(net)}` : `${wrapMoney(-net)} over your income`,
+        text: w.income <= 0 ? 'Add what comes in, and this page shows what you keep.' : net >= 0 ? `${rate}% of what came in stayed with you.${w.live ? '' : ' Well done.'}` : 'A new month is a new start. A budget in Plan helps.', go: net < 0 ? ['Open Plan', () => goToPlan('budgets')] : null });
+    return first.concat(rest);
+};
+const playMonth = (back = 0) => {
+    const now = new Date(), d = new Date(now.getFullYear(), now.getMonth() - back, 1), w = wrapData(d.getFullYear(), d.getMonth());
+    if (w.n < 3) { showToast(`Only ${plural(w.n, 'entry', 'entries')} in ${w.name}. The story needs at least 3.`, 'info'); return; }
+    openStory({ slides: wrapSlides(w), name: `${w.name} in Vela`, last: 'Done' });
+};
+// The first days of a month, with Premium: last month's story opens by itself, once.
+const monthStoryReady = (tries = 0) => {
+    const now = new Date();
+    if (now.getDate() > 5 || !isPremium() || !signedIn()) return;
+    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1), key = `vela-month-story@${state.auth.user.id}`, month = monthKey(d);
+    try { if (localStorage.getItem(key) === month) return; } catch (e) { return; }
+    if (wrapData(d.getFullYear(), d.getMonth()).n < 5) return;
+    if (!isQuiet()) { if (tries < 40) setTimeout(() => monthStoryReady(tries + 1), 4000); return; }
+    try { localStorage.setItem(key, month); } catch (e) { /* shown again next time */ }
+    playMonth(1);
+};
+// What will be left when the month ends, if the rest of it goes like a usual day: what is there now, less the fixed
+// payments still due, the goals' money and the usual spending, plus income that is written down as expected.
+const monthForecast = () => {
+    const now = new Date(), today = startOfDay(now), daysLeft = daysInMonth(now.getFullYear(), now.getMonth()) - now.getDate();
+    const from = addDays(today, -29), all = viewTx().filter((t) => t.type === 'expense' && !isUpcoming(t) && !t.beforeBalance && !t.fixed && !t.recurringId);
+    const recent = all.filter((t) => { const d = parseDate(t.date); return d >= from && d <= today; });
+    const firstDay = all.length ? parseDate(all.reduce((a, t) => (t.date < a ? t.date : a), all[0].date)) : today;
+    const seen = Math.min(30, daysBetween(firstDay, today) + 1);
+    if (recent.length < 5 || seen < 5) return null; // too little to say anything honest
+    const amounts = recent.map((t) => toDisplay(t.amount, t.currency)).sort((a, b) => b - a);
+    const usual = amounts.slice(amounts.length >= 10 ? 1 : 0).reduce((a, v) => a + v, 0) / seen; // one unusual big buy doesn't count as a habit
+    const f = fixedForMonth(), base = f.balance - f.due + f.expected - f.goals;
+    return { daysLeft, usual, due: f.due, expected: f.expected, goals: f.goals, balance: f.balance, left: base - usual * daysLeft, aDay: daysLeft > 0 ? Math.max(0, base / daysLeft) : 0 };
+};
+const renderSpecials = () => {
+    const box = $('insights-special');
+    if (!box) return;
+    const now = new Date(), name = (n) => new Date(now.getFullYear(), now.getMonth() - n, 1).toLocaleDateString('en-US', { month: 'long' }), prem = isPremium();
+    const tag = prem ? '' : `<span class="prm-only">${icon('i-lock', 'ic')}Premium</span>`;
+    const cur = dcur(), say = (v) => (viewBalanceHidden() ? maskedMoney(cur) : formatWhole(v, cur));
+    const f = prem ? monthForecast() : null;
+    const row = (label, v, sign) => (v > 0.5 ? `<li><span>${label}</span><b>${sign}${escapeHtml(say(v))}</b></li>` : '');
+    const end = daysInMonth(now.getFullYear(), now.getMonth());
+    const forecast = !prem
+        ? `<p class="fc-big is-closed" aria-hidden="true">\u2022\u2022\u2022\u2022\u2022\u2022</p><p class="fc-say">See what will be left on ${name(0)} ${end}, and how much you can spend a day.</p><button type="button" class="btn btn-secondary btn-sm" data-special="forecast">See how it works</button>`
+        : !f ? '<p class="fc-say">Vela needs about a week of your spending first. Keep adding entries, and it shows here.</p>'
+            : `<p class="fc-big ${f.left < 0 && !viewBalanceHidden() ? 'is-short' : ''}">${f.left < 0 && !viewBalanceHidden() ? '\u2212' : ''}${escapeHtml(say(Math.abs(f.left)))}</p>
+            <p class="fc-say">${f.left < 0 ? 'You would be short' : 'Will be left'} on ${name(0)} ${end}, if your days go on like now.${f.daysLeft > 0 ? ` You can spend up to <b>${escapeHtml(say(f.aDay))}</b> a day and not run out.` : ''}</p>
+            <ul class="fc-rows">${row('You have now', f.balance, '')}${row('Bills still to pay', f.due, '\u2212')}${row(`Usual spending, ${plural(f.daysLeft, 'day')}`, f.usual * f.daysLeft, '\u2212')}${row('Set aside for goals', f.goals, '\u2212')}${row('Income you expect', f.expected, '+')}</ul>`;
+    box.innerHTML = `<section class="sp-story"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+            <div><h2>Your ${name(0)}, as a story</h2><p>${prem ? 'Where it went, your favorite place and what you kept.' : 'See the start free. The whole story is in Premium.'}</p>
+            <span class="sp-btns"><button type="button" class="sp-play" data-special="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>Play</button><button type="button" class="sp-last" data-special="1">${name(1)}</button></span></div></section>
+        <section class="card sp-forecast"><div class="card-head"><h2 class="card-title">At the end of ${name(0)}</h2>${tag}</div>${forecast}</section>`;
+};
+document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-special]');
+    if (!b) return;
+    haptic();
+    if (b.dataset.special === 'forecast') needPremium('The money forecast'); else playMonth(Number(b.dataset.special));
+});
 const NEWS_KEY = 'vela-news-seen';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) || ''; } catch (e) { return APP_VERSION; } };
 const markNews = () => { try { localStorage.setItem(NEWS_KEY, APP_VERSION); } catch (e) { /* shown again next time */ } };
-const newsFor = (since) => NEWS.filter((n) => num3(n.v) > num3(since || '0') && !(n.free && isPremium()) && !(n.android && !isNative()));
+const newsFor = (since) => NEWS().filter((n) => num3(n.v) > num3(since || '0') && !(n.free && isPremium()) && !(n.android && !isNative()));
 const openNews = (since = '') => { const slides = newsFor(since); markNews(); openStory({ slides, name: 'What\u2019s new in Vela', last: 'Done' }); };
 // Once after a new version, when Home is there and nothing else is open. A new account had its welcome instead.
 const newsIfAny = (tries = 0) => {
     const since = newsSeen();
     if (num3(since) >= num3(APP_VERSION)) return;
     if (!newsFor(since).some((n) => !n.free)) { markNews(); return; } // only fixes this time: nothing to show
-    const busy = !signedIn() || !state.auth.completedOnboarding || isLocked() || openSheets.length || document.hidden || story || isConfirmOpen() || $('prm-welcome') || $('protect-welcome') || $('auth-overlay-container').classList.contains('active') || document.querySelector('.tour.active, #tour.active') || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
-    if (busy) { if (tries < 60) setTimeout(() => newsIfAny(tries + 1), 2000); return; }
+    if (!signedIn() || !isQuiet()) { if (tries < 60) setTimeout(() => newsIfAny(tries + 1), 2000); return; }
     openNews(since);
 };
 // A new account: the story in front of the plain welcome page. Its end (or closing it) starts Vela.
@@ -15467,10 +15625,11 @@ let premiumWelcomeNext = null;
 let tourAfterPremium = null;
 const PRM_WELCOME_PERKS = [
     ['i-bank', '#22c55e', 'Bank alerts recorded for you', 'Payments from your bank SMS and app alerts go in by themselves.'],
+    ['i-calendar', '#f472b6', 'Your month as a story', 'A moving look back, every month.'],
     ['i-bot', '#b17aff', 'Vela AI', 'Ask about your month in plain words.'],
     ['i-download', '#f59e0b', 'PDF reports and spreadsheets', 'A clear monthly report to keep or share.'],
     ['i-camera', '#f472b6', 'Receipt photos', 'Keep the bill with the entry.'],
-    ['i-palette', '#38bdf8', 'Your own colours and font', 'Make Vela look the way you like.']
+    ['i-activity', '#22d3ee', 'Money forecast', 'What will be left at month end.']
 ];
 const closePremiumWelcome = (then) => {
     const el = $('prm-welcome');
@@ -15569,10 +15728,10 @@ const TOUR_STEPS = () => [
     { tab: 'analytics', target: '#tab-analytics .chart-pair > section:last-child', icon: 'i-pie', tint: '#f59e0b', title: 'Insights: categories', text: 'How much went to each category, with the biggest one first.' },
     { tab: 'settings', target: '#settings-profile-card', icon: 'i-info', tint: '#b17aff', title: 'Settings: your profile', text: 'Your name, photo, phone number, cloud backup and two-step verification.' },
     { tab: 'settings', target: '.prm-card', optional: true, icon: 'i-palette', tint: '#ff4d79', title: 'Settings: Vela Premium', text: 'Bank alerts recorded for you, Vela AI, reports, receipt photos and your own colours. See what you get here.' },
+    { tab: 'settings', target: '#look-group', icon: 'i-palette', tint: '#ff4d79', title: 'Settings: Your look', text: 'Dark or light, colours, letters and text size.' },
     { tab: 'settings', target: '#money-group', icon: 'i-wallet', tint: '#22c55e', title: 'Settings: Money', text: 'Your currencies, exchange rates, accounts and categories.' },
     { tab: 'settings', target: '#security-group', icon: 'i-lock', tint: '#22c8e5', title: 'Settings: Security and reminders', text: 'Lock Vela with a PIN, fingerprint or face, and choose which reminders you get.' },
     { tab: 'settings', target: '#reports-group', icon: 'i-chart', tint: '#f59e0b', title: 'Settings: Reports', text: 'Make a report of your entries to keep or share.' },
-    { tab: 'settings', target: '#look-group', icon: 'i-palette', tint: '#ff4d79', title: 'Settings: Appearance', text: 'Dark or light, colours, letters and text size.' },
     { tab: 'settings', target: '#data-group', icon: 'i-cloud', tint: '#b17aff', title: 'Settings: Your data', text: 'Save a backup, bring one back, or clear everything.' },
     { tab: 'settings', target: '#app-group', optional: true, icon: 'i-info', tint: '#22c8e5', title: 'Settings: App', text: 'See this introduction again whenever you like.' },
     { tab: 'settings', target: '#bank-group', icon: 'i-bank', tint: '#22c55e', title: 'Connect your bank', bank: true,
@@ -16321,6 +16480,8 @@ const fileCard = (() => {
     };
     const done = ({ title, name, where, share, open }) => {
         if (!el) busy(title);
+        el.hidden = false; // also when it was closed while saving: the person must hear where the file is
+        requestAnimationFrame(() => el.classList.add('open'));
         clearInterval(stageTimer);
         el.querySelector('.file-stage').textContent = '';
         el._open = open;
@@ -17242,7 +17403,7 @@ const initEvents = () => {
             case 'bot-signin': closeSheet('modal-bot'); setTimeout(() => showAuth(1), 250); break;
             case 'open-accounts': openAccountManager(); break;
             case 'open-premium': openPremium(); break;
-            case 'open-look': openLook(); break;
+            case 'open-look': openLook(d.lookGo); break;
             case 'open-currencies': openCurrencySheet(); break;
             case 'pick-receipt': if (!needPremium('Receipt photos')) $('tx-receipt-input').click(); break;
             case 'remove-receipt': receiptDraft = { mode: 'remove', blob: null, url: null }; renderReceiptBox(); break;
@@ -17282,8 +17443,10 @@ const initEvents = () => {
     });
 
     window.addEventListener('popstate', (e) => {
-        if (fileCard.isOpen()) fileCard.close();
-        if (isConfirmOpen()) closeConfirm();
+        const own = Date.now() - ownBack < 1000;
+        ownBack = 0;
+        if (!own && fileCard.isOpen()) fileCard.close();
+        if (!own && isConfirmOpen()) closeConfirm();
         if (story) { closeStory(); return; } // Back leaves a story
         if (openSheets.length) {
             const top = openSheets[openSheets.length - 1];
@@ -17425,7 +17588,7 @@ const initEvents = () => {
         renderTrendChart();
     }));
     document.querySelectorAll('.range-btn').forEach((btn) => btn.addEventListener('click', () => {
-        if (btn.dataset.analyticsRange === 'all' && needPremium('Insights for all time')) return;
+        if (btn.dataset.analyticsRange !== '30' && needPremium(btn.dataset.analyticsRange === 'all' ? 'Insights for all time' : 'Insights for 12 months')) return;
         swapInsights('.segmented:not(.insights-scope)', () => { analyticsRange = btn.dataset.analyticsRange; renderAnalytics(); });
     }));
 
@@ -19081,6 +19244,7 @@ const init = () => {
     fetchLiveExchangeRate();
     setTimeout(showPaymentsPopup, 1200);
     if (!devPreview()) setTimeout(newsIfAny, 3200); // once after a new version
+    if (!devPreview()) setTimeout(monthStoryReady, 9000); // the first days of a month, with Premium
     setTimeout(checkUpdate, 6000); // the Android app: is there a newer one?
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2500); });
     if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
