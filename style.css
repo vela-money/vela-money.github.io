@@ -7176,6 +7176,10 @@ html.native .bubbles .bubble { -webkit-backdrop-filter: none; backdrop-filter: n
     #tab-settings.active { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); column-gap: 22px; row-gap: 18px; align-items: start; }
     #tab-settings > .pg-head { grid-column: 1 / -1; }
     #tab-settings > .profile-card { grid-column: 1; grid-row: 2 / span 30; position: sticky; top: 84px; padding: 26px 22px; }
+    /* The mouse on this card scrolls only this card; on the other side, only the page (its height: fitProfileCard in app.js). */
+    .view:not(#tab-dashboard)#tab-settings > .profile-card.hero-card { max-height: var(--profile-room, calc(100vh - 100px)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+    #tab-settings > .profile-card.hero-card:hover, #tab-settings > .profile-card.hero-card:focus-within { scrollbar-color: rgba(255, 255, 255, 0.3) transparent; }
+    #tab-settings > .profile-card > * { flex-shrink: 0; } /* the rows keep their height; the card scrolls instead */
     #tab-settings > .settings-group, #tab-settings > .app-version, #tab-settings > .powered-by { grid-column: 2; }
     #tab-settings .profile-card .profile-top { flex-direction: column; align-items: center; text-align: center; gap: 12px; }
     #tab-settings .profile-card .avatar-btn { margin: 0 auto; }

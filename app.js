@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.2.0';
+const APP_VERSION = '5.2.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2201,6 +2201,7 @@ const switchTab = (tab, { fromHistory = false } = {}) => {
     renderActive();
     if (prevTab !== tab) playPage(tab);
     playPage.last = tab;
+    if (tab === 'settings') { fitProfileCard(); setTimeout(fitProfileCard, 900); } // again once the opening movement is over
 };
 
 // The account bar at the top of Home, Activity and Insights: which account you're in, its balance, and Switch.
@@ -13074,6 +13075,21 @@ const initialsFor = (name) => {
     return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 };
 const displayName = () => (state.auth.user && state.auth.user.full_name) || 'Guest';
+
+// Settings on a computer: the profile card ends at the bottom of the window, also while the page heading is still above
+// it, so everything in it can be reached by scrolling the card alone.
+let profileFitWait = 0;
+const fitProfileCard = () => {
+    if (profileFitWait || currentTab !== 'settings' || window.innerWidth < 960) return;
+    profileFitWait = requestAnimationFrame(() => {
+        profileFitWait = 0;
+        const card = $('settings-profile-card');
+        const room = Math.round(Math.max(260, window.innerHeight - Math.max(84, card.getBoundingClientRect().top) - 16));
+        if (card.style.getPropertyValue('--profile-room') !== `${room}px`) card.style.setProperty('--profile-room', `${room}px`);
+    });
+};
+window.addEventListener('scroll', fitProfileCard, { passive: true });
+window.addEventListener('resize', fitProfileCard);
 
 const updateUserProfileUI = () => {
     const user = state.auth.user;
