@@ -1921,6 +1921,32 @@ export async function run() {
         return out;
     });
 
+    await T('Update ready: only for a newer version, shown once for each, the Play edition only goes to Google Play, and version.json is the version of this app', async () => {
+        const f = g('updateFrom'), mine = g('APP_VERSION');
+        const file = await (await fetch('../version.json', { cache: 'no-store' })).json();
+        const same = file.v === mine && f(file, false) === null;
+        const plain = f({ v: '99.1.0', get: '', new: ['One', 2, 'x'.repeat(200)] }, false);
+        const bad = f({ v: '99.1.0', get: 'https://evil.example/a.apk' }, false).to === '' && f({ v: '<b>9</b>' }, false) === null && f(null, false) === null && f({ v: '1.0.0' }, false) === null;
+        const play = f({ v: '99.1.0', playV: '' }, true) === null && /play\.google\.com/.test(f({ v: '99.1.0', playV: '99.0.0' }, true).to) && f({ v: '99.1.0', playV: '99.0.0' }, true).v === '99.0.0';
+        const keep = localStorage.getItem('vela-update'); const auth = $('auth-overlay-container').classList; const was = auth.contains('active');
+        let out;
+        try {
+            auth.remove('active'); localStorage.removeItem('vela-update');
+            (0, eval)("updateReady = { v: '99.1.0', to: '', list: ['One thing'] }");
+            g('updateRow')(); g('offerUpdate')(); await wait(150);
+            const shown = !!$('update-card') && /99\.1\.0/.test($('update-card').textContent) && !$('btn-update').hidden;
+            document.querySelector('[data-update="later"]').click(); await wait(400);
+            g('offerUpdate')(); await wait(150);
+            const once = !$('update-card');
+            out = (same && plain.v === '99.1.0' && plain.list.length === 2 && plain.list[1].length === 80 && bad && play && shown && once) || JSON.stringify({ same, file: file.v, plain, bad, play, shown, once });
+        } finally {
+            if ($('update-card')) $('update-card').remove();
+            (0, eval)('updateReady = null'); g('updateRow')(); auth.toggle('active', was);
+            if (keep === null) localStorage.removeItem('vela-update'); else localStorage.setItem('vela-update', keep);
+        }
+        return out;
+    });
+
     await T('Quick picks: local prices and auto category', () => {
         const list = g('priceList')('LKR');
         const rice = list.items.find((i) => i.name === 'Rice & curry');

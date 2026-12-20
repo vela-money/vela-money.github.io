@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.4.0';
+const APP_VERSION = '5.5.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15070,13 +15070,17 @@ const STORY_ART = {
     lock: {
         html: () => `<div class="art-lock"><div class="art-pin" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>${icon('i-lock')}</span><b>Only you</b></div>`
     },
+    update: {
+        html: () => `<div class="art-update"><div class="art-card"><p><span class="update-pic"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><span>Update ready</span></p><u><em></em></u></div></div>`
+    },
     premium: {
         html: () => `<div class="art-perks">${PREMIUM_FEATURES.slice(0, 9).map(([ic, c], i) => `<span style="--c:${c};--d:${i * 0.07}s">${icon(ic)}</span>`).join('')}</div>`
     }
 };
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
-// Newest first. v: the version it came with; free / premium: shown only to that kind of account.
+// Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = [
+    { v: '5.5.0', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Never miss an update', text: 'When a new Vela is ready, the app tells you, with what is new in it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.3.1', art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: '18 ways to go dark or light', text: 'Fire, Galaxy, Fireworks, Neon portal and more. The whole screen plays it when you change the theme.', note: 'Circle and Soft fade are free. Try all of them now.', go: ['See them', () => openLook('anim')] },
     { v: '5.3.1', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Make Vela yours', text: 'Customize Vela is a full page now. Pick a color, a font and your Home cards, and watch it change.', go: ['Customize', () => openLook('color')] },
     { v: '5.1.9', art: 'funds', tint: '#12b981', tint2: '#2b7bff', title: 'Put loose money in a fund', text: 'Money that is not in a fund has its own button. One tap, and it goes where you choose.', go: ['Open Funds', () => goToPlan('sections')] },
@@ -15190,10 +15194,84 @@ const openStory = ({ slides, name, last, done }) => {
     storyGo(0);
     requestAnimationFrame(() => el.classList.add('is-open'));
 };
+/* ---- "Update ready" in the Android app (the website updates by itself). version.json on the website says which version
+   is the newest: v for the app files we hand out, playV for Google Play (empty: not there yet). get: a page of ours with
+   the new file (empty: none). Nothing about the person is sent; it is a plain read of one small file, twice a day at most.
+   CHANGE version.json WITH EVERY RELEASE. The Google Play edition only ever points to Google Play (Google's rule). ---- */
+const UPDATE_KEY = 'vela-update';
+const UPDATE_EVERY = 12 * 3600 * 1000;
+let updateReady = null; // { v, to, list } when a newer one is out
+const updateFrom = (d, fromPlay) => {
+    if (!d || typeof d !== 'object') return null;
+    const clean = (x) => (/^\d+(\.\d+){1,2}$/.test(String(x || '')) ? String(x) : '');
+    const v = clean(fromPlay ? d.playV : d.v);
+    if (!v || num3(v) <= num3(APP_VERSION)) return null;
+    const onPlay = clean(d.playV) === v || fromPlay;
+    const page = /^https:\/\/vela-money\.app\//.test(String(d.get || '')) ? String(d.get) : '';
+    return { v, to: onPlay ? PLAY_URL : page, list: (Array.isArray(d.new) ? d.new : []).filter((x) => typeof x === 'string').slice(0, 3).map((x) => x.slice(0, 80)) };
+};
+const closeUpdate = () => { const el = $('update-card'); if (el) { el.classList.remove('is-open'); setTimeout(() => el.remove(), calmMotion() ? 0 : 300); } };
+const showUpdate = () => {
+    if (!updateReady || $('update-card')) return;
+    const u = updateReady;
+    const el = document.createElement('section');
+    el.id = 'update-card';
+    el.className = 'update-card';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="update-top"><span class="update-pic" aria-hidden="true"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><div><b>Update ready</b><small>Vela ${escapeHtml(u.v)} \u00b7 you have ${escapeHtml(APP_VERSION)}</small></div></div>
+        ${u.list.length ? `<ul>${u.list.map((x) => `<li>${icon('i-check', 'ic ic-sm')}${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
+        ${u.to ? '' : '<p>Ask the person who gave you Vela for the new app file. Install it over this one: your entries stay.</p>'}
+        <div class="update-btns"><button type="button" class="btn btn-secondary" data-update="later">${u.to ? 'Later' : 'OK'}</button>${u.to ? '<button type="button" class="btn btn-primary" data-update="go">Update</button>' : ''}</div>`;
+    el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-update]');
+        if (!b) return;
+        haptic();
+        closeUpdate();
+        if (b.dataset.update === 'go') window.open(u.to, '_blank', 'noopener');
+    });
+    document.body.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
+};
+const updateRow = () => {
+    const row = $('btn-update');
+    if (!row) return;
+    row.hidden = !updateReady;
+    if (updateReady) $('update-desc').textContent = `Vela ${updateReady.v} is out. You have ${APP_VERSION}`;
+};
+// Shown by itself once for each new version, when nothing else is open; Settings keeps a line about it until it is installed.
+const offerUpdate = (tries = 0) => {
+    if (!updateReady) return;
+    let told = {};
+    try { told = JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}'); } catch (e) { told = {}; }
+    if (told.told === updateReady.v) return;
+    const busy = !state.auth.completedOnboarding || isLocked() || openSheets.length || document.hidden || story || isConfirmOpen() || $('auth-overlay-container').classList.contains('active') || document.querySelector('#tour.active');
+    if (busy) { if (tries < 60) setTimeout(() => offerUpdate(tries + 1), 2500); return; }
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify({ ...told, told: updateReady.v })); } catch (e) { /* told again next time */ }
+    showUpdate();
+};
+const checkUpdate = async () => {
+    if (!isNative()) return;
+    let last = {};
+    try { last = JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}'); } catch (e) { last = {}; }
+    let d = last.data;
+    if (!d || !(Date.now() - (last.at || 0) < UPDATE_EVERY) || last.from !== APP_VERSION) {
+        try {
+            const r = await fetch('https://vela-money.app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+            if (!r.ok) return;
+            d = await r.json();
+            localStorage.setItem(UPDATE_KEY, JSON.stringify({ told: last.told, at: Date.now(), from: APP_VERSION, data: d }));
+        } catch (e) { if (!d) return; /* offline: looked at again later */ }
+    }
+    let fromPlay = false;
+    try { const info = await nativePlugin('App').getInfo(); fromPlay = !/-(full|sms)/.test(info.version || ''); } catch (e) { fromPlay = false; }
+    updateReady = updateFrom(d, fromPlay);
+    updateRow();
+    offerUpdate();
+};
 const NEWS_KEY = 'vela-news-seen';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) || ''; } catch (e) { return APP_VERSION; } };
 const markNews = () => { try { localStorage.setItem(NEWS_KEY, APP_VERSION); } catch (e) { /* shown again next time */ } };
-const newsFor = (since) => NEWS.filter((n) => num3(n.v) > num3(since || '0') && !(n.free && isPremium()));
+const newsFor = (since) => NEWS.filter((n) => num3(n.v) > num3(since || '0') && !(n.free && isPremium()) && !(n.android && !isNative()));
 const openNews = (since = '') => { const slides = newsFor(since); markNews(); openStory({ slides, name: 'What\u2019s new in Vela', last: 'Done' }); };
 // Once after a new version, when Home is there and nothing else is open. A new account had its welcome instead.
 const newsIfAny = (tries = 0) => {
@@ -16968,6 +17046,7 @@ const initEvents = () => {
         if (d.action === 'add-subscription') { openSubscriptions(); return; }
         if (d.action === 'start-tour') { startTour(); return; }
         if (d.action === 'open-news') { openNews(); return; }
+        if (d.action === 'open-update') { showUpdate(); return; }
         if (d.action === 'bank-nudge-open') { openBankSetup(); return; }
         if (d.action === 'bank-nudge-done') { state.config.bankNudgeDone = true; saveState(); renderBankNudge(); showToast('You can turn on bank tracking any time in Settings › Bank connections.', 'info'); return; }
         if (d.action === 'trip-start') { startTrip(); return; }
@@ -18911,6 +18990,8 @@ const init = () => {
     fetchLiveExchangeRate();
     setTimeout(showPaymentsPopup, 1200);
     if (!devPreview()) setTimeout(newsIfAny, 3200); // once after a new version
+    setTimeout(checkUpdate, 6000); // the Android app: is there a newer one?
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2500); });
     if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
     loadPayConfig();
     loadPriceZone();
