@@ -1,0 +1,33 @@
+<!-- Vela: "Change email address" email. Paste into Supabase -> Authentication -> Emails -> Change email address
+     (subject: {{ .Token }} is your Vela Money code). It goes to the new and the old address, each with its own code. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>Your Vela Money code</title>
+</head>
+<body style="margin:0;padding:0;background:#f4f2fb;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f4f2fb" style="background:#f4f2fb;"><tr><td align="center" style="padding:30px 12px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+<tr><td align="center" style="padding:0 0 18px;font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#17122b;">Vela Money</td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e6e0f3;border-radius:28px;overflow:hidden;">
+  <div style="height:6px;background:#a855f7;background-image:linear-gradient(90deg,#7c3aed,#db2777);font-size:0;line-height:0;">&nbsp;</div>
+  <div style="padding:30px 28px 30px;text-align:center;">
+    <span style="display:inline-block;padding:6px 14px;border-radius:999px;background:#f3ecff;font-size:12px;font-weight:700;color:#6d28d9;">Change email</span>
+    <h1 style="margin:16px 0 0;font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-0.5px;color:#17122b;">Change your email</h1>
+    <p style="margin:10px 0 0;font-size:15.5px;line-height:1.6;color:#4a4560;">Type this code in Vela Money to change the email of your account to <strong style="color:#17122b;">{{ .NewEmail }}</strong>.</p>
+    <div style="margin:24px auto 0;padding:18px 10px;border-radius:20px;background:#f6f1ff;border:1px solid #e4d8fd;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:#4c1d95;">{{ .Token }}</div>
+    <p style="margin:14px 0 0;font-size:13px;color:#8a839e;">Works for 1 hour &middot; use it once</p>
+  </div>
+</td></tr>
+<tr><td style="padding:22px 18px 0;font-size:12.5px;line-height:1.65;color:#8a839e;text-align:center;">
+  Didn't ask for this? Don't share this code. Your email can't change without it.<br>
+  Vela never asks for this code by phone, chat or another email.
+  <div style="padding-top:12px;font-size:12px;color:#a39cb8;">You get this email because someone asked to change the email of a Vela Money account. Vela Money is made by <strong style="color:#6d28d9;">Zyton Labs</strong>, Sri Lanka.</div>
+</td></tr>
+</table></td></tr></table>
+</body>
+</html>

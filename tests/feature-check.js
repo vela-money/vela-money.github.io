@@ -4515,6 +4515,51 @@ export async function run() {
         return out;
     });
 
+    await T('Change email: needs the code from the new address and the one from the old address; a wrong or taken one changes nothing', async () => {
+        const keepUser = s().auth.user; const keepMock = s().auth.isMock;
+        const asked = []; const proved = []; let refreshed = 0;
+        window.__mailReal = g('supabaseClient');
+        window.__mailProof = g('delMe').client;
+        window.__mailFake = { auth: { getSession: async () => ({ data: { session: { user: { app_metadata: { providers: ['email', 'google'] } } } } }), refreshSession: async () => { refreshed++; return {}; },
+            updateUser: async (x) => { asked.push(x.email); return { error: x.email === 'taken@example.com' ? { message: 'A user with this email address has already been registered' } : null }; } } };
+        g('delMe').client = { auth: { signOut: async () => ({}), verifyOtp: async (x) => {
+            const right = x.type === 'email_change' && x.token === (x.email === 'new@example.com' ? '111111' : '222222');
+            if (!right) return { data: {}, error: { message: 'Token has expired or is invalid' } };
+            proved.push(x.email);
+            return { data: { session: proved.length === 2 ? {} : null, user: proved.length === 2 ? { email: 'new@example.com' } : null }, error: null };
+        } } };
+        let out;
+        try {
+            (0, eval)('supabaseClient = window.__mailFake');
+            s().auth.user = { id: 'mail-u', email: 'old@example.com', full_name: 'Kamal', named: true, about_done: true, phone: null, phone_ok: false, avatar_url: null };
+            s().auth.isMock = false;
+            g('updateUserProfileUI')();
+            const row = !$('btn-email').hidden && $('email-state').textContent === 'Change';
+            $('btn-email').click(); await wait(400);
+            const open = g('isSheetOpen')('modal-email') && /old@example/.test($('em-now').textContent) && /Google/.test($('em-hint').textContent);
+            for (const bad of ['', 'abc', 'OLD@example.com']) { $('em-new').value = bad; $('btn-em-go').click(); await wait(60); }
+            const refusedEarly = asked.length === 0;
+            $('em-new').value = 'taken@example.com'; $('btn-em-go').click(); await wait(80);
+            const taken = !$('em-step-form').hidden && s().auth.user.email === 'old@example.com';
+            $('em-new').value = ' New@Example.com '; $('btn-em-go').click(); await wait(200);
+            const first = asked[1] === 'new@example.com' && !$('em-step-code').hidden && /new@example/.test($('em-sent').textContent);
+            const type = async (c) => { $('em-code').value = c; $('em-code').dispatchEvent(new Event('input')); await wait(120); };
+            await type('999999');
+            const wrong = $('em-msg').textContent !== '' && s().auth.user.email === 'old@example.com' && $('em-code').value === '';
+            await type('111111');
+            const second = /old@example/.test($('em-sent').textContent) && s().auth.user.email === 'old@example.com' && $('em-count').textContent === 'Step 3 of 3';
+            await type('222222'); await wait(400);
+            const done = s().auth.user.email === 'new@example.com' && refreshed === 1 && !g('isSheetOpen')('modal-email') && $('profile-email').textContent === 'new@example.com';
+            out = (row && open && refusedEarly && taken && first && wrong && second && done) || `row ${row}, open ${open}, early ${refusedEarly}, taken ${taken}, first ${first}, wrong ${wrong}, second ${second}, done ${done} (${JSON.stringify({ asked, proved, refreshed })})`;
+        } finally {
+            if (g('isSheetOpen')('modal-email')) await close('modal-email');
+            (0, eval)('supabaseClient = window.__mailReal');
+            g('delMe').client = window.__mailProof;
+            s().auth.user = keepUser; s().auth.isMock = keepMock; s().sync = {}; g('saveState')(); g('updateUserProfileUI')();
+        }
+        return out;
+    });
+
     await T('Verify with WhatsApp: the number is kept only when the message came from it', async () => {
         const keepUser = s().auth.user; const keepMock = s().auth.isMock;
         window.__waKeep = { c: g('supabaseClient'), w: g('waOn'), p: g('phoneAuthOn') };

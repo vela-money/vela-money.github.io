@@ -4580,6 +4580,7 @@ body.approve-waiting { overflow: hidden; }
 .mfa-secret { font-size: var(--fs-sm); letter-spacing: 0.08em; word-break: break-all; text-align: center; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); user-select: all; }
 .mfa-code { font-size: 1.6rem; letter-spacing: 0.4em; text-align: center; }
 .mfa-row { margin: var(--sp-2) 0; }
+.sync-row .btn { flex: none; } /* its words never touch the edge */
 .mfa-state { flex: none; font-size: var(--fs-sm); font-weight: 700; color: var(--text-3); }
 .mfa-state[data-on="true"] { color: var(--income); }
 

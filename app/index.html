@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.1.7">
+    <link rel="stylesheet" href="style.css?v=5.1.8">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -553,6 +553,11 @@
                                 <button class="btn btn-secondary" type="button" id="btn-save-profile">Save</button>
                             </div>
                         </div>
+                        <button class="row-btn mfa-row" type="button" id="btn-email" hidden>
+                            <span class="row-icon tint"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 8l8 5 8-5"/></svg></span>
+                            <span class="row-label"><span>Email</span><span id="email-sub">Used to sign in</span></span>
+                            <span class="mfa-state" id="email-state">Change</span>
+                        </button>
                         <button class="row-btn mfa-row" type="button" id="btn-about" hidden>
                             <span class="row-icon tint"><svg class="ic"><use href="#i-phone"/></svg></span>
                             <span class="row-label"><span>Phone number</span><span id="about-phone">Add your phone number</span></span>
@@ -1266,6 +1271,37 @@
             <div class="sheet-foot">
                 <button type="button" class="btn btn-secondary" id="btn-ab-later">Not now</button>
                 <button type="button" class="btn btn-primary" id="btn-ab-go">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="sheet-overlay" id="modal-email" aria-hidden="true">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="em-title">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-head"><h2 class="sheet-title" id="em-title">Change your email</h2><button type="button" class="icon-btn" data-close-sheet aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-body">
+                <p class="step-count" id="em-count">Step 1 of 3</p>
+                <div class="ph-step" id="em-step-form">
+                    <p class="card-sub" id="em-now"></p>
+                    <div class="field">
+                        <label class="field-label" for="em-new">New email</label>
+                        <input type="email" id="em-new" class="input" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="you@example.com" aria-describedby="em-hint">
+                        <span class="field-hint" id="em-hint"></span>
+                    </div>
+                </div>
+                <div class="ph-step" id="em-step-code" hidden>
+                    <p class="card-sub" id="em-sent"></p>
+                    <div class="otp" id="em-otp">
+                        <input type="text" id="em-code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="6-digit code from the email">
+                        <div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                    </div>
+                    <p class="otp-msg" id="em-msg" role="status"></p>
+                    <div class="ph-links"><button type="button" class="link-btn" id="btn-em-resend" disabled>Send again</button></div>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button type="button" class="btn btn-secondary" id="btn-em-back">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-em-go">Send codes</button>
             </div>
         </div>
     </div>
@@ -2601,7 +2637,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.1.7"></script>
+    <script src="app.js?v=5.1.8"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

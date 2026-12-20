@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.1.7';
+const APP_VERSION = '5.1.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1599,6 +1599,7 @@ const hideSheet = (id) => {
     if (!openSheets.length) document.body.classList.remove('sheet-open');
     if (id === 'modal-look' || id === 'modal-premium') lookSheetClosed(id);
     if (id === 'modal-about') aboutClosed();
+    if (id === 'modal-email') clearInterval(mailMove.timer);
     if (id === 'modal-setup') setupClosed();
     if (id === 'modal-pin' && pinAfter && !(state.config.lock && state.config.lock.enabled)) {
         // Closed without choosing a PIN while setting up: the app asks again (required); the website moves on.
@@ -12901,6 +12902,11 @@ const updateUserProfileUI = () => {
         $('about-phone').textContent = proven ? user.phone : 'Add and verify your number';
         $('about-state').textContent = proven ? 'Verified' : 'Add';
     }
+    if ($('btn-email')) {
+        $('btn-email').hidden = !cloud;
+        $('email-sub').textContent = cloud && delMail() ? 'Used to sign in' : 'Add an email to sign in with';
+        $('email-state').textContent = cloud && delMail() ? 'Change' : 'Add';
+    }
     const logout = $('btn-auth-logout');
     if (logout) {
         logout.className = cloud ? 'btn btn-danger btn-block' : 'btn btn-primary btn-block';
@@ -14286,6 +14292,110 @@ const aboutVerify = async () => {
         closeSheet('modal-about');
         showToast('Phone number verified', 'success');
     });
+};
+/* ---- Change the email of an account. The server sends one code to the new address and another to the old one (its
+   "Secure email change" setting), and moves the account only when both are typed, so nobody can take an account with
+   only an unlocked phone or only a new address. Everything saved stays: the account is the same one. ---- */
+const mailMove = { step: 'form', to: '', from: '', timer: 0, busy: false };
+const mailMoveShow = (step) => {
+    mailMove.step = step; // form, then the code sent to the new address, then the code sent to the old one
+    const code = step !== 'form';
+    $('em-step-form').hidden = code;
+    $('em-step-code').hidden = !code;
+    $('em-count').textContent = `Step ${step === 'form' ? 1 : step === 'new' ? 2 : 3} of ${mailMove.from ? 3 : 2}`;
+    $('btn-em-go').textContent = code ? 'Check' : mailMove.from ? 'Send codes' : 'Send code';
+    $('btn-em-back').textContent = code ? 'Back' : 'Cancel';
+    if (!code) { clearInterval(mailMove.timer); return; }
+    $('em-sent').textContent = step === 'new' ? `Type the code we sent to your new email, ${mailMove.to}.` : `Now type the other code, the one we sent to your old email, ${mailMove.from}.`;
+    $('em-code').value = '';
+    $('em-msg').textContent = '';
+    paintOtp($('em-otp'), $('em-code'));
+    setTimeout(() => $('em-code').focus(), 120);
+};
+const openMailMove = async () => {
+    if (!canSync() || !state.auth.user) return;
+    Object.assign(mailMove, { to: '', from: delMail(), busy: false });
+    $('em-title').textContent = mailMove.from ? 'Change your email' : 'Add an email';
+    $('em-now').textContent = mailMove.from ? `Now: ${mailMove.from}` : 'You can sign in with this email too.';
+    $('em-hint').textContent = mailMove.from ? 'We send one code to the new email and one to the old email. You need to open both.' : 'We send a 6-digit code to it.';
+    $('em-new').value = '';
+    $('em-new').dispatchEvent(new Event('input')); // an error from last time goes
+    mailMoveShow('form');
+    openOrSwap('modal-email');
+    try {
+        const { data } = await supabaseClient.auth.getSession();
+        const meta = (data && data.session && data.session.user && data.session.user.app_metadata) || {};
+        if (mailMove.from && [].concat(meta.providers || meta.provider || []).includes('google')) $('em-hint').textContent += ' \u201cContinue with Google\u201d keeps using your Google account.';
+    } catch (e) { /* only a hint */ }
+};
+const mailMoveError = (error) => {
+    const m = String((error && error.message) || '');
+    if (/already|registered|exists/i.test(m)) return 'Another Vela account already uses this email.';
+    if (/rate|security purposes|too many/i.test(m)) return 'Too many emails for now. Wait a little, then try again.';
+    if (/aal|insufficient/i.test(m)) return 'Sign out and sign in again with your authenticator code, then try this.';
+    if (/invalid.*(email|address)|(email|address).*invalid|validate/i.test(m)) return 'That email doesn\u2019t look right. Check it and try again.';
+    return 'Couldn\u2019t send the codes. Check the internet and try again.';
+};
+const mailMoveSend = async () => {
+    const to = $('em-new').value.trim().toLowerCase();
+    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(to)) { fieldError($('em-new'), 'Type a full email, like name@gmail.com.'); return; }
+    if (to === mailMove.from.toLowerCase()) { fieldError($('em-new'), 'That is already your email.'); return; }
+    let error = null;
+    try { ({ error } = await supabaseClient.auth.updateUser({ email: to })); } catch (e) { error = e; }
+    if (!isSheetOpen('modal-email')) return; // closed meanwhile
+    if (error) {
+        if (mailMove.step === 'form') fieldError($('em-new'), mailMoveError(error));
+        else { $('em-msg').textContent = mailMoveError(error); $('em-msg').dataset.error = 'true'; }
+        return;
+    }
+    mailMove.to = to;
+    mailMoveShow('new'); // new codes replace both old ones, so it starts again from the first
+    clearInterval(mailMove.timer);
+    const until = Date.now() + 60000;
+    const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        $('btn-em-resend').disabled = left > 0;
+        $('btn-em-resend').textContent = left > 0 ? `Send again in ${left}s` : 'Send again';
+        if (left <= 0) clearInterval(mailMove.timer);
+    };
+    tick();
+    mailMove.timer = setInterval(tick, 1000);
+};
+const mailMoveCheck = async () => {
+    if (mailMove.busy || mailMove.step === 'form') return;
+    const box = $('em-otp');
+    const code = paintOtp(box, $('em-code'));
+    const say = (text, bad = true) => { $('em-msg').textContent = text; $('em-msg').dataset.error = String(bad); };
+    if (code.length !== 6) { say('Type all 6 digits.'); return; }
+    mailMove.busy = true;
+    const { to, step } = mailMove;
+    box.classList.add('checking');
+    say('Checking\u2026', false);
+    await withBusy($('btn-em-go'), async () => {
+        let data = null;
+        let error = null;
+        // Checked on a separate connection, so the sign-in on this phone (and its two-step) isn't touched.
+        try { ({ data, error } = await proofClient().auth.verifyOtp({ email: step === 'new' ? to : mailMove.from, token: code, type: 'email_change' })); } catch (e) { error = e; }
+        if (!isSheetOpen('modal-email') || mailMove.to !== to) return;
+        if (error) {
+            say(/expired|invalid|token/i.test(error.message || '') ? 'That code isn\u2019t right or it expired. Check the newest email.' : 'Couldn\u2019t check the code. Check the internet and try again.');
+            $('em-code').value = '';
+            paintOtp(box, $('em-code'));
+            $('em-code').focus();
+            return;
+        }
+        // The server signs in only after the last code: without a session, the code of the old address is still needed.
+        if (!(data && data.session)) { if (step === 'new' && mailMove.from) mailMoveShow('old'); else say('The server hasn\u2019t finished the change. Go back and send the codes again.'); return; }
+        proofClient().auth.signOut({ scope: 'local' }).catch(() => {});
+        state.auth.user.email = (data.user && data.user.email) || to;
+        saveState();
+        try { await supabaseClient.auth.refreshSession(); } catch (e) { /* it refreshes by itself within the hour */ }
+        updateUserProfileUI();
+        closeSheet('modal-email');
+        showToast(`Your email is now ${state.auth.user.email}`, 'success');
+    });
+    box.classList.remove('checking');
+    mailMove.busy = false;
 };
 /* ---- Setting Vela up, right after a new account is made (the same for Google, email and phone): About you (1), then
    the money you use and a monthly budget (2), your main account and what is in it (3), then the PIN (4). ---- */
@@ -16696,6 +16806,12 @@ const initEvents = () => {
     $('btn-phone-login').addEventListener('click', () => { if (!needConsent()) openPhoneSignIn(); });
     $('btn-ph-go').addEventListener('click', () => { if (phone.step === 'number') phoneSend(); else phoneVerify(); });
     $('btn-about').addEventListener('click', () => { $('about-count').hidden = true; openAbout(); });
+    $('btn-email').addEventListener('click', openMailMove);
+    $('btn-em-go').addEventListener('click', () => (mailMove.step === 'form' ? withBusy($('btn-em-go'), mailMoveSend) : mailMoveCheck()));
+    $('btn-em-back').addEventListener('click', () => (mailMove.step === 'form' ? closeSheet('modal-email') : mailMoveShow('form')));
+    $('btn-em-resend').addEventListener('click', mailMoveSend);
+    $('em-new').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btn-em-go').click(); } });
+    $('em-code').addEventListener('input', () => { if (paintOtp($('em-otp'), $('em-code')).length === 6) mailMoveCheck(); });
     $('setup-currency').addEventListener('change', setupBudgetFill);
     $('btn-setup-go').addEventListener('click', setupNext);
     $('btn-setup-skip').addEventListener('click', setupSkip);
