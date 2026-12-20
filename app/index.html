@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.3.1">
+    <link rel="stylesheet" href="style.css?v=5.4.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -837,6 +837,11 @@
                     <div class="settings-group" id="app-group">
                         <h2 class="section-label">App</h2>
                         <div class="card list-card">
+                            <button class="row-btn" type="button" data-action="open-news">
+                                <span class="row-icon tint"><svg class="ic"><use href="#i-bell"/></svg></span>
+                                <span class="row-label"><span>What's new</span><span>See the newest things in Vela, with moving pictures</span></span>
+                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            </button>
                             <button class="row-btn" type="button" data-action="start-tour">
                                 <span class="row-icon tint"><svg class="ic"><use href="#i-info"/></svg></span>
                                 <span class="row-label"><span>Show the introduction again</span><span>A step-by-step tour of Vela, about a minute</span></span>
@@ -2638,7 +2643,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.3.1"></script>
+    <script src="app.js?v=5.4.0"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

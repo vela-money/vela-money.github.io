@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.3.1';
+const APP_VERSION = '5.4.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -2303,7 +2303,7 @@ const animStill = (pic) => {
     const [a, outline] = animAt(pic.dataset.animPic);
     if (outline) animDraw(pic, outline({ rain: 0.42, sky: 0.5, fire: 0.55, portal: 0.52, galaxy: 0.42, bolt: 0.62, glass: 0.42, firework: 0.46, heart: 0.42, code: 0.5 }[a[0]] || 0.5), 1); else animDraw(pic, [INK_ALL, 'M0 0'], 0.5);
 };
-const animPlay = (pic) => new Promise((end) => {
+const animPlay = (pic, rest = 650) => new Promise((end) => {
     const [a, outline] = animAt(pic.dataset.animPic);
     const run = pic.animRun = (pic.animRun || 0) + 1;
     const long = Math.max(700, a[2]);
@@ -2314,7 +2314,7 @@ const animPlay = (pic) => new Promise((end) => {
         const k = Math.min(1, (now - from) / long);
         if (outline) animDraw(pic, k < 1 ? outline(a[4](k)) : [INK_ALL, 'M0 0'], 1); else animDraw(pic, [INK_ALL, 'M0 0'], a[4](k));
         if (k < 1) { requestAnimationFrame(step); return; }
-        setTimeout(() => { if (pic.isConnected && pic.animRun === run) animStill(pic); end(true); }, 650);
+        setTimeout(() => { if (pic.isConnected && pic.animRun === run) animStill(pic); end(true); }, rest);
     };
     requestAnimationFrame(step);
 });
@@ -13565,6 +13565,7 @@ const goToStep = (step) => {
     dots.hidden = step === 1;
     dots.querySelectorAll('span').forEach((d) => d.classList.toggle('active', Number(d.dataset.step) === step));
     $('auth-overlay-container').scrollTop = 0;
+    if (step === 2 && !devPreview()) setTimeout(welcomeStory, 60);
 };
 
 // Vela needs an account: everyone signs in or creates one. Entries already on this phone stay and are sent to the
@@ -14969,6 +14970,242 @@ const setAuthMode = (mode) => {
     $('form-signup').hidden = signin;
 };
 
+
+/* =========================================================================
+   Stories: full-screen moving pages with bars on top. Two uses: the welcome of a new account, and "What's new",
+   shown once after Vela gets a new version with something to show (and any time from Settings).
+   FOR EACH NEW VERSION: add its slides at the top of NEWS, with a picture from STORY_ART.
+   ========================================================================= */
+const artPhone = (key) => `<div class="story-phone">${animPreview([key], 'story')}</div>`;
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const artCount = (el, from, to, ms, alive) => new Promise((end) => {
+    let t0 = 0;
+    const step = (now) => {
+        if (!alive()) { end(); return; }
+        t0 = t0 || now;
+        const k = calmMotion() ? 1 : Math.min(1, (now - t0) / ms);
+        el.textContent = formatCurrency(round2(from + (to - from) * evenly(k)), dcur());
+        if (k < 1) requestAnimationFrame(step); else end();
+    };
+    requestAnimationFrame(step);
+});
+// Each picture: its html, and what moves in it (alive() is false once the slide is left).
+const STORY_ART = {
+    hello: {
+        html: () => `<div class="art-hello"><i></i><i></i><i></i>${Array.from({ length: 14 }, (_, i) => `<s style="--a:${Math.round(i * 25.7)}deg;--d:${(i % 5) * 0.22}s;--r:${[118, 150, 134][i % 3]}px"></s>`).join('')}<span><svg aria-hidden="true"><use href="#logo-sail"/></svg></span></div>`
+    },
+    anims: {
+        html: () => `${artPhone('galaxy')}<b class="story-name" aria-hidden="true">Galaxy</b>`,
+        run: async (box, alive) => {
+            const list = ['fire', 'galaxy', 'firework', 'portal', 'sky', 'glass', 'heart', 'bolt', 'ink'];
+            if (calmMotion()) { animStill(box.querySelector('[data-anim-pic]')); return; }
+            for (let i = 0; alive(); i = (i + 1) % list.length) {
+                const a = THEME_ANIMS.find((x) => x[0] === list[i]);
+                box.querySelector('.story-phone').innerHTML = animPreview(a, 'story');
+                const name = box.querySelector('.story-name');
+                name.textContent = a[1];
+                name.classList.remove('is-in'); void name.offsetWidth; name.classList.add('is-in');
+                if (!(await animPlay(box.querySelector('[data-anim-pic]'), 250))) return;
+            }
+        }
+    },
+    colors: {
+        html: () => `<div class="art-colors">${artPhone('circle')}<ul aria-hidden="true">${['#9b51e0', '#3b82f6', '#14b8a6', '#22c55e', '#f97316', '#ec4899'].map((c) => `<li style="background:${c}"></li>`).join('')}</ul><b class="art-aa" aria-hidden="true">Aa</b></div>`,
+        run: async (box, alive) => {
+            const pic = box.querySelector('[data-anim-pic]');
+            animDraw(pic, ['M0 0', 'M0 0'], 1);
+            const dots = [...box.querySelectorAll('li')];
+            const fonts = LOOK_FONTS.map((f) => f[3]);
+            for (let i = 0; alive(); i++) {
+                const on = dots[i % dots.length];
+                dots.forEach((d) => d.classList.toggle('is-on', d === on));
+                pic.style.setProperty('--primary', on.style.backgroundColor);
+                box.querySelector('.art-aa').style.fontFamily = fonts[i % fonts.length];
+                if (calmMotion()) return;
+                await nap(900);
+            }
+        }
+    },
+    funds: {
+        html: () => `<div class="art-card art-funds"><p><span>Not in a fund</span><b data-n="a"></b></p><div class="art-flow" aria-hidden="true">${'<i></i>'.repeat(6)}</div><p class="is-to"><span class="art-ic">${icon('i-target')}</span><span>Savings</span><b data-n="b"></b></p><u><em></em></u></div>`,
+        run: async (box, alive) => {
+            const v = sampleAmount(60, dcur());
+            const [a, b] = ['a', 'b'].map((k) => box.querySelector(`[data-n="${k}"]`));
+            while (alive()) {
+                box.firstElementChild.classList.remove('is-go');
+                a.textContent = formatCurrency(v, dcur()); b.textContent = formatCurrency(v * 2, dcur());
+                await nap(800);
+                if (!alive()) return;
+                box.firstElementChild.classList.add('is-go');
+                await Promise.all([artCount(a, v, 0, 1500, alive), artCount(b, v * 2, v * 3, 1500, alive)]);
+                if (calmMotion()) return;
+                await nap(1700);
+            }
+        }
+    },
+    email: {
+        html: () => `<div class="art-mail">${['New email', 'Old email'].map((t) => `<div class="art-card"><p><span class="art-ic"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 8l8 5 8-5"/></svg></span><span>${t}</span><svg class="ic art-ok"><use href="#i-check"/></svg></p><div class="art-code">${'<i></i>'.repeat(6)}</div></div>`).join('')}</div>`,
+        run: async (box, alive) => {
+            const cards = [...box.querySelectorAll('.art-card')];
+            while (alive()) {
+                cards.forEach((c) => { c.classList.remove('is-ok'); c.querySelectorAll('i').forEach((i) => { i.textContent = ''; }); });
+                await nap(500);
+                for (const [n, c] of cards.entries()) {
+                    for (const [i, d] of [...c.querySelectorAll('i')].entries()) { if (!alive()) return; d.textContent = '482915730264'[n * 6 + i]; await nap(calmMotion() ? 0 : 130); }
+                    c.classList.add('is-ok');
+                    await nap(450);
+                }
+                if (calmMotion()) return;
+                await nap(1800);
+            }
+        }
+    },
+    pay: { html: () => { fillWelcome(); const h = document.querySelector('#auth-step-2 .onb-hero'); return h ? h.outerHTML : ''; } },
+    plan: {
+        html: () => `<div class="art-plan"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle cx="100" cy="100" r="82" class="art-ring" pathLength="100"/></svg><span><b>72%</b><small>New phone</small></span><div class="art-tag" style="--d:.5s">${icon('i-bell')}Phone bill in 3 days</div><div class="art-tag" style="--d:.9s">${icon('i-check')}Budget on track</div></div>`
+    },
+    chat: {
+        html: () => `<div class="art-chat"><p class="is-me">Where did my money go?</p><div class="art-card"><p>${icon('i-bot')}<span>Mostly food this month</span></p>${[['Food', 86, '#ff4d79'], ['Bills', 62, '#b17aff'], ['Transport', 34, '#22c8e5']].map(([n, w, c], i) => `<div class="art-bar" style="--w:${w}%;--c:${c};--d:${1 + i * 0.18}s"><span>${n}</span><i></i></div>`).join('')}</div></div>`
+    },
+    lock: {
+        html: () => `<div class="art-lock"><div class="art-pin" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>${icon('i-lock')}</span><b>Only you</b></div>`
+    },
+    premium: {
+        html: () => `<div class="art-perks">${PREMIUM_FEATURES.slice(0, 9).map(([ic, c], i) => `<span style="--c:${c};--d:${i * 0.07}s">${icon(ic)}</span>`).join('')}</div>`
+    }
+};
+const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
+// Newest first. v: the version it came with; free / premium: shown only to that kind of account.
+const NEWS = [
+    { v: '5.3.1', art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: '18 ways to go dark or light', text: 'Fire, Galaxy, Fireworks, Neon portal and more. The whole screen plays it when you change the theme.', note: 'Circle and Soft fade are free. Try all of them now.', go: ['See them', () => openLook('anim')] },
+    { v: '5.3.1', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Make Vela yours', text: 'Customize Vela is a full page now. Pick a color, a font and your Home cards, and watch it change.', go: ['Customize', () => openLook('color')] },
+    { v: '5.1.9', art: 'funds', tint: '#12b981', tint2: '#2b7bff', title: 'Put loose money in a fund', text: 'Money that is not in a fund has its own button. One tap, and it goes where you choose.', go: ['Open Funds', () => goToPlan('sections')] },
+    { v: '5.1.8', art: 'email', tint: '#7c3aed', tint2: '#db2777', title: 'Change your email', text: 'A code to the new email and one to the old. Your account and your data stay the same.', go: ['Open Settings', () => switchTab('settings')] },
+    { v: '5.3.1', art: 'premium', tint: '#ff2a5f', tint2: '#7b2cbf', title: 'Everything, switched on', text: 'All 18 animations, every color, Vela AI, automatic bank tracking and all six widgets.', free: true, go: ['See Premium', () => openPremium()] }
+];
+const WELCOME = () => {
+    const first = String((state.auth.user && state.auth.user.full_name) || '').trim().split(/\s+/)[0];
+    const name = first && first.length <= 18 && !/^vela$/i.test(first) && !/@/.test(first) ? `, ${first}` : '';
+    return [
+        { art: 'hello', tint: '#8b3dff', tint2: '#ff2a5f', title: `Welcome${name}`, text: 'Your account is ready. See what Vela does for you, in half a minute.' },
+        { art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Every payment, in one place', text: 'Add one in seconds, or let Vela read your bank alerts in the Android app.' },
+        { art: 'plan', tint: '#2b7bff', tint2: '#22c8e5', title: 'Know what is left', text: 'A budget, reminders before bills are due, and goals you can watch grow.' },
+        { art: 'chat', tint: '#b13dff', tint2: '#22c8e5', title: 'Just ask Vela AI', text: 'Answers from your own entries, in plain words. Part of Premium.' },
+        { art: 'anims', tint: '#ff5a36', tint2: '#8b3dff', title: 'And make it yours', text: '18 ways to change between dark and light. Circle and Soft fade are free.' },
+        { art: 'lock', tint: '#0ea5a4', tint2: '#7c3aed', title: 'Safe and private', text: 'Only you see your data. Lock Vela with a PIN or your fingerprint.' }
+    ];
+};
+let story = null;
+const closeStory = (then) => {
+    if (!story) return;
+    const { el, done } = story;
+    clearTimeout(story.timer);
+    story = null;
+    document.removeEventListener('keydown', storyKey);
+    if (history.state && history.state.vela === 'story') history.back();
+    el.classList.remove('is-open');
+    setTimeout(() => el.remove(), calmMotion() ? 0 : 300);
+    document.body.classList.remove('story-open');
+    setTimeout(() => { if (done) done(); if (then) then(); }, 60); // after the step back in the history
+};
+const storyGo = (to) => {
+    if (!story) return;
+    const { el, slides, last } = story;
+    if (to >= slides.length) { closeStory(); return; }
+    const n = Math.max(0, to), s = slides[n], mine = ++story.turn;
+    const alive = () => !!story && story.turn === mine;
+    clearTimeout(story.timer);
+    const back = n < story.at;
+    story.at = n;
+    el.style.setProperty('--t1', s.tint);
+    el.style.setProperty('--t2', s.tint2);
+    el.querySelectorAll('.story-bars i').forEach((b, i) => { b.className = i < n ? 'is-done' : i === n ? 'is-now' : ''; });
+    const end = n === slides.length - 1;
+    const page = el.querySelector('.story-page');
+    page.innerHTML = `<div class="story-art" aria-hidden="true">${STORY_ART[s.art].html()}</div>
+        <div class="story-text">${s.v ? `<span class="story-v">New in ${escapeHtml(s.v)}</span>` : ''}<h2 id="story-title">${escapeHtml(s.title)}</h2><p>${escapeHtml(s.text)}</p>${s.note ? `<p class="story-note">${escapeHtml(s.note)}</p>` : s.free && !payOpen() ? '<p class="story-note">Opening soon.</p>' : ''}</div>`;
+    page.dataset.way = back ? 'back' : 'on';
+    page.classList.remove('is-in'); void page.offsetWidth; page.classList.add('is-in');
+    el.querySelector('.story-foot').innerHTML = `${s.go ? `<button type="button" class="story-btn" data-story="go">${escapeHtml(s.go[0])}</button>` : n ? '<button type="button" class="story-btn" data-story="back">Back</button>' : ''}<button type="button" class="story-btn is-main" data-story="next">${end ? escapeHtml(last) : 'Next'}</button>`;
+    if (finePointer()) el.querySelector('[data-story="next"]').focus({ preventScroll: true });
+    const art = STORY_ART[s.art];
+    if (art.run) art.run(page.querySelector('.story-art'), alive);
+    // It goes on by itself, like a story; the last page waits. Reading with a screen reader or calm motion: it never moves alone.
+    if (!end && !calmMotion()) story.timer = setTimeout(() => { if (alive() && !story.held) storyGo(n + 1); }, STORY_MS);
+};
+const STORY_MS = 8000;
+const storyKey = (e) => {
+    if (!story) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeStory(); } else if (e.key === 'ArrowRight') storyGo(Math.min(story.at + 1, story.slides.length - 1)); else if (e.key === 'ArrowLeft') storyGo(story.at - 1);
+    else if (e.key === 'Tab') { // the rest of the page is covered: stay on these buttons
+        const b = [...story.el.querySelectorAll('button')], i = b.indexOf(document.activeElement);
+        e.preventDefault();
+        b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus();
+    }
+};
+const openStory = ({ slides, name, last, done }) => {
+    if (story || !slides.length) return;
+    const el = document.createElement('div');
+    el.id = 'story';
+    el.className = 'story';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'story-title');
+    el.style.setProperty('--ms', `${STORY_MS}ms`);
+    el.innerHTML = `<div class="story-in"><div class="story-bars" aria-hidden="true">${slides.map(() => '<i><b></b></i>').join('')}</div>
+        <div class="story-top"><svg aria-hidden="true"><use href="#logo-sail"/></svg><b>${escapeHtml(name)}</b><button type="button" data-story="close" aria-label="Close">${icon('i-x')}</button></div>
+        <div class="story-page"></div><div class="story-foot"></div></div>`;
+    document.body.appendChild(el);
+    document.body.classList.add('story-open');
+    story = { el, slides, last, done, at: 0, turn: 0, timer: 0, held: false };
+    history.pushState({ vela: 'story', tab: currentTab }, '');
+    document.addEventListener('keydown', storyKey);
+    let x0 = null;
+    let down = 0;
+    const page = el.querySelector('.story-page');
+    page.addEventListener('pointerdown', (e) => { if (!story) return; x0 = e.clientX; down = Date.now(); story.held = true; el.classList.add('is-held'); clearTimeout(story.timer); });
+    const up = (e) => {
+        if (!story || x0 === null) return;
+        const dx = e.clientX - x0, quick = Date.now() - down < 350, r = page.getBoundingClientRect();
+        x0 = null;
+        story.held = false;
+        el.classList.remove('is-held');
+        const at = story.at, most = story.slides.length - 1;
+        if (e.type === 'pointerup' && Math.abs(dx) > 45) storyGo(dx < 0 ? Math.min(at + 1, most) : at - 1);
+        else if (e.type === 'pointerup' && quick) storyGo(e.clientX < r.left + r.width * 0.3 ? at - 1 : Math.min(at + 1, most));
+        else if (at < most && !calmMotion()) { const mine = story.turn; story.timer = setTimeout(() => { if (story && story.turn === mine) storyGo(at + 1); }, STORY_MS / 2); }
+    };
+    page.addEventListener('pointerup', up);
+    page.addEventListener('pointercancel', up);
+    el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-story]');
+        if (!b || !story) return;
+        haptic();
+        const what = b.dataset.story;
+        if (what === 'next') storyGo(story.at + 1);
+        else if (what === 'back') storyGo(story.at - 1);
+        else if (what === 'go') closeStory(story.slides[story.at].go[1]);
+        else closeStory();
+    });
+    storyGo(0);
+    requestAnimationFrame(() => el.classList.add('is-open'));
+};
+const NEWS_KEY = 'vela-news-seen';
+const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) || ''; } catch (e) { return APP_VERSION; } };
+const markNews = () => { try { localStorage.setItem(NEWS_KEY, APP_VERSION); } catch (e) { /* shown again next time */ } };
+const newsFor = (since) => NEWS.filter((n) => num3(n.v) > num3(since || '0') && !(n.free && isPremium()));
+const openNews = (since = '') => { const slides = newsFor(since); markNews(); openStory({ slides, name: 'What\u2019s new in Vela', last: 'Done' }); };
+// Once after a new version, when Home is there and nothing else is open. A new account had its welcome instead.
+const newsIfAny = (tries = 0) => {
+    const since = newsSeen();
+    if (num3(since) >= num3(APP_VERSION)) return;
+    if (!newsFor(since).some((n) => !n.free)) { markNews(); return; } // only fixes this time: nothing to show
+    const busy = !signedIn() || !state.auth.completedOnboarding || isLocked() || openSheets.length || document.hidden || story || isConfirmOpen() || $('prm-welcome') || $('protect-welcome') || $('auth-overlay-container').classList.contains('active') || document.querySelector('.tour.active, #tour.active') || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+    if (busy) { if (tries < 60) setTimeout(() => newsIfAny(tries + 1), 2000); return; }
+    openNews(since);
+};
+// A new account: the story in front of the plain welcome page. Its end (or closing it) starts Vela.
+const welcomeStory = () => openStory({ slides: WELCOME(), name: 'Vela Money', last: 'Start using Vela', done: () => { markNews(); if ($('auth-step-2').classList.contains('active')) $('btn-complete-onboarding').click(); } });
 
 // Vela's own emails (welcome, Premium), sent by the vela-mail Edge Function to the signed-in person's own
 // address only. Quiet if mail isn't set up on the server yet; the server sends each one once.
@@ -16730,6 +16967,7 @@ const initEvents = () => {
         if (d.action === 'add-trip') { openTrips(); return; }
         if (d.action === 'add-subscription') { openSubscriptions(); return; }
         if (d.action === 'start-tour') { startTour(); return; }
+        if (d.action === 'open-news') { openNews(); return; }
         if (d.action === 'bank-nudge-open') { openBankSetup(); return; }
         if (d.action === 'bank-nudge-done') { state.config.bankNudgeDone = true; saveState(); renderBankNudge(); showToast('You can turn on bank tracking any time in Settings › Bank connections.', 'info'); return; }
         if (d.action === 'trip-start') { startTrip(); return; }
@@ -16878,6 +17116,7 @@ const initEvents = () => {
     window.addEventListener('popstate', (e) => {
         if (fileCard.isOpen()) fileCard.close();
         if (isConfirmOpen()) closeConfirm();
+        if (story) { closeStory(); return; } // Back leaves a story
         if (openSheets.length) {
             const top = openSheets[openSheets.length - 1];
             if (sheetLocked(top)) { history.pushState({ vela: 'sheet', id: top, tab: currentTab }, ''); nudgeSheet(top); return; }
@@ -18671,6 +18910,7 @@ const init = () => {
     scheduleReminders();
     fetchLiveExchangeRate();
     setTimeout(showPaymentsPopup, 1200);
+    if (!devPreview()) setTimeout(newsIfAny, 3200); // once after a new version
     if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
     loadPayConfig();
     loadPriceZone();

@@ -1880,6 +1880,47 @@ export async function run() {
         return out;
     });
 
+    await T('Stories: What is new shows once per version with its pages, and not again; free accounts also get the Premium page; the welcome ends in the app', async () => {
+        const keep = { seen: localStorage.getItem('vela-news-seen'), demo: s().config.premiumDemo, user: s().auth.user, mock: s().auth.isMock };
+        let out;
+        try {
+            s().config.premiumDemo = null;
+            const free = g('newsFor')('').length, some = g('newsFor')('5.1.9').length;
+            s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true };
+            const prem = g('newsFor')('').length;
+            s().config.premiumDemo = null;
+            s().auth.user = { id: 'st-u', email: 'a@b.co', full_name: 'Kamal Perera', named: true }; s().auth.isMock = false;
+            localStorage.removeItem('vela-news-seen');
+            if (document.activeElement) document.activeElement.blur();
+            const auth = $('auth-overlay-container').classList; keep.auth = auth.contains('active'); auth.add('active');
+            g('newsIfAny')(99); await wait(100);
+            if ($('story')) return 'opened over the sign-in page';
+            auth.remove('active');
+            g('newsIfAny')(); await wait(300);
+            if (!$('story')) return `did not open: signed in ${g('signedIn')()}, set up ${s().auth.completedOnboarding}, locked ${g('isLocked')()}, sheets ${g('openSheets')}, hidden ${document.hidden}, sign-in page ${$('auth-overlay-container').classList.contains('active')}, typing in ${document.activeElement && document.activeElement.id}, confirm ${g('isConfirmOpen')()}`;
+            const pages = document.querySelectorAll('#story .story-bars i').length;
+            const first = document.querySelector('#story h2').textContent;
+            document.querySelector('#story [data-story="next"]').click(); await wait(150);
+            const second = document.querySelector('#story h2').textContent;
+            document.querySelector('#story [data-story="close"]').click(); await wait(600);
+            const closed = !$('story') && localStorage.getItem('vela-news-seen') === g('APP_VERSION');
+            g('newsIfAny')(); await wait(200);
+            const once = !$('story');
+            let ended = 0;
+            g('openStory')({ slides: g('WELCOME')(), name: 'Vela Money', last: 'Start', done: () => { ended++; } }); await wait(200);
+            const hi = document.querySelector('#story h2').textContent === 'Welcome, Kamal';
+            for (let i = 0; i < 6; i++) { document.querySelector('#story [data-story="next"]').click(); await wait(80); }
+            await wait(500);
+            out = (free === prem + 1 && some < free && some > 0 && pages === free && first !== second && closed && once && hi && ended === 1 && !$('story')) || JSON.stringify({ free, some, prem, pages, first, second, closed, once, hi, ended });
+        } finally {
+            if ($('story')) { g('closeStory')(); await wait(400); }
+            s().config.premiumDemo = keep.demo; s().auth.user = keep.user; s().auth.isMock = keep.mock; s().sync = {}; g('saveState')();
+            $('auth-overlay-container').classList.toggle('active', !!keep.auth);
+            if (keep.seen === null) localStorage.removeItem('vela-news-seen'); else localStorage.setItem('vela-news-seen', keep.seen);
+        }
+        return out;
+    });
+
     await T('Quick picks: local prices and auto category', () => {
         const list = g('priceList')('LKR');
         const rice = list.items.find((i) => i.name === 'Rice & curry');
