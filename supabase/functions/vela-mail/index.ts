@@ -50,7 +50,7 @@ function premium(name: string, plan: string, until: string, paid: string) {
   const price = `${paid} for ${yearly ? "1 year" : "1 month"}`;
   return {
     subject: `Vela Premium is on until ${until}`,
-    text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nThank you for your payment: ${price}. Premium is on until ${until}. It doesn't renew by itself; Vela reminds you a few days before it ends.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Sync and daily backup on every phone\n\nOpen Vela: ${APP_URL}\n\nPayHere sends its own receipt for the card payment. Refunds: ${SITE}refund`,
+    text: `Vela Premium is on${name ? `, ${name}` : ""}\n\nThank you for your payment: ${price}. Premium is on until ${until}. It doesn't renew by itself; Vela reminds you a few days before it ends.\n\n- Automatic bank tracking from SMS and bank app alerts\n- Vela AI: ask about your money in plain words\n- Monthly PDF report and spreadsheet export\n- Receipt photos, all widgets, unlimited goals and funds\n\nOpen Vela: ${APP_URL}\n\nPayHere sends its own receipt for the card payment. Refunds: ${SITE}refund`,
     html: layout({
       preheader: `Thank you. Premium is on until ${until}.`,
       badge: yearly ? "Premium · 1 year" : "Premium · 1 month",
@@ -60,7 +60,7 @@ function premium(name: string, plan: string, until: string, paid: string) {
         "<b>Automatic bank tracking</b> from SMS and bank app alerts.",
         "<b>Vela AI</b>: ask about your money in plain words.",
         "<b>Reports</b>: a monthly PDF and a spreadsheet export.",
-        "<b>Sync and daily backup</b>, the same money on every phone.",
+        "<b>Receipt photos</b>, all widgets, unlimited goals and funds.",
       ]),
       button: ["Open Vela", APP_URL],
       foot: `Premium doesn't renew by itself. Vela reminds you a few days before it ends, and you can add more time in Settings → Vela Premium.<br>PayHere sends its own receipt for the card payment. <a href="${SITE}refund">Refund policy</a>.`,
