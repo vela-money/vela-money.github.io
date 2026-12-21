@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.1';
+const APP_VERSION = '5.8.2';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -7095,13 +7095,21 @@ const scanSms = async (show = true) => {
     refreshBankStatus();
     return added;
 };
-const enableSmsTracking = async (on) => {
+// Google Play's Prominent Disclosure: before Android's SMS permission question, Vela says in its own words what it
+// reads, why, and that it stays on the phone, and the person must tap "Agree and continue" (owner, 2026-12-22).
+const SMS_DISCLOSURE = 'Vela reads the text messages your banks and wallets send (for example “Rs. 3,450.00 debited at Keells”) to prepare expense and income entries that you confirm. One-time codes, offers and personal messages are ignored. Messages are read only on this phone and are never sent to Vela’s servers or anyone else. You can turn this off at any time in Settings.';
+const enableSmsTracking = async (on, agreed = false) => {
     const plugin = smsPlugin();
     if (!plugin) { showToast('Reading bank SMS works in the Android app. Here you can paste a bank SMS instead.', 'info'); setSwitch($('switch-sms'), false); return; }
     if (on && bankStatus && bankStatus.smsAvailable === false) { setSwitch($('switch-sms'), false); showToast('This version can’t read SMS. Share or paste a bank SMS instead.', 'info'); return; }
     if (on) {
         let perm = 'prompt';
         try { perm = (await plugin.checkPermissions()).sms; } catch (e) { /* ignore */ }
+        if (perm !== 'granted' && !agreed) {
+            setSwitch($('switch-sms'), false);
+            showConfirm({ title: 'Let Vela read your bank SMS?', message: SMS_DISCLOSURE, confirmLabel: 'Agree and continue', cancelLabel: 'Not now', danger: false, onConfirm: () => enableSmsTracking(true, true) });
+            return;
+        }
         if (perm !== 'granted') {
             try { perm = (await plugin.requestPermissions({ permissions: ['sms'] })).sms; } catch (e) { perm = 'denied'; }
             const q = smsPrefs(); q.smsRequestedAt = Date.now(); saveSmsPrefs(q);
@@ -15291,9 +15299,9 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
-    { v: '5.8.1', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Bank SMS, read for you', text: 'Turn on SMS tracking in Settings and Vela reads your bank SMS on this phone and prepares each entry. You confirm it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
-    { v: '5.8.1', art: 'colors', tint: '#ec4899', tint2: '#8b3dff', title: 'Customize, with a new look', text: 'Your look card shows your color, font and animation, and every part has its own bright button, inside and out.', go: ['See it', () => switchTab('settings')] },
-    { v: '5.8.1', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'New versions, every time', text: 'Each time you open Vela, it checks for a newer version and shows what is in it, until you update.', android: true, go: ['Open Settings', () => switchTab('settings')] },
+    { v: '5.8.2', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Bank SMS, read for you', text: 'Turn on SMS tracking in Settings and Vela reads your bank SMS on this phone and prepares each entry. You confirm it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
+    { v: '5.8.2', art: 'colors', tint: '#ec4899', tint2: '#8b3dff', title: 'Customize, with a new look', text: 'Your look card shows your color, font and animation, and every part has its own bright button, inside and out.', go: ['See it', () => switchTab('settings')] },
+    { v: '5.8.2', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'New versions, every time', text: 'Each time you open Vela, it checks for a newer version and shows what is in it, until you update.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.8.0', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'One payment, one entry', text: 'When your bank app’s alert comes a day after the SMS, Vela knows it is the same payment and does not ask you again.', android: true, go: ['See entries', () => switchTab('activity')] },
     { v: '5.8.0', art: 'lock', tint: '#0ea5a4', tint2: '#7c3aed', title: 'Sign-ins come to your phone', text: 'When someone signs in to your Vela, this phone gets a notification, even with Vela closed. Tap the number only if it is you.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.7.0', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Your look, one tap away', text: 'Customize Vela is at the top of Settings now, with its own button for colors, animations, text and your Home page.', go: ['Open Settings', () => switchTab('settings')] },

@@ -1,6 +1,6 @@
 {
-  "v": "5.8.1",
+  "v": "5.8.2",
   "playV": "5.8.0",
   "get": "",
-  "new": ["One entry when the SMS and bank app alert are the same payment", "Sign-in requests come to your phone, even with Vela closed", "The sign-in question says computer or phone"]
+  "new": ["Bank SMS tracking in the Play app", "Customize has a new look, inside and out", "The update notice shows each time you open Vela"]
 }

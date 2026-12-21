@@ -1,0 +1,53 @@
+// Uploads a Vela Money app bundle to a Google Play testing track and saves the release (not sent for review unless
+// --send). Uses the service account vela-play-upload (release-to-testing rights only), key in
+// owner/play-service-account.json (never in git). No packages needed.
+// node scripts/play-upload.mjs <file.aab> [--track=alpha|internal] [--notes="line one|line two"] [--send] [--library-only]
+// Note: Vela's Play account sends changes for review automatically, so a release can't be saved unsent from here:
+// without --send it commits with ?changesNotSentForReview only where Play allows it; use --library-only when a form
+// (for example the SMS permission declaration) must be filled in Play Console before review.
+import { readFileSync, statSync } from 'node:fs';
+import { createSign } from 'node:crypto';
+
+const PKG = 'app.velamoney';
+const args = process.argv.slice(2);
+const file = args.find((a) => !a.startsWith('--'));
+const opt = (k, d) => { const a = args.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
+const track = opt('track', 'alpha');
+const notes = opt('notes', '').split('|').map((s) => s.trim()).filter(Boolean);
+const send = args.includes('--send');
+const libraryOnly = args.includes('--library-only'); // only put the bundle in the app bundle library (no release)
+if (!file) { console.error('Usage: node scripts/play-upload.mjs <file.aab> [--track=alpha] [--notes="a|b"] [--send]'); process.exit(1); }
+
+const key = JSON.parse(readFileSync(new URL('../owner/play-service-account.json', import.meta.url), 'utf8'));
+const b64 = (x) => Buffer.from(x).toString('base64url');
+const now = Math.floor(Date.now() / 1000);
+const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+const claim = b64(JSON.stringify({ iss: key.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+const sig = createSign('RSA-SHA256').update(`${head}.${claim}`).sign(key.private_key).toString('base64url');
+const tok = await (await fetch('https://oauth2.googleapis.com/token', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claim}.${sig}` }),
+})).json();
+if (!tok.access_token) { console.error('Sign-in failed:', JSON.stringify(tok)); process.exit(1); }
+const auth = { Authorization: `Bearer ${tok.access_token}` };
+const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PKG}`;
+const call = async (method, url, body, extra = {}) => {
+  const r = await fetch(url, { method, headers: { ...auth, ...(body && !(body instanceof Buffer) ? { 'Content-Type': 'application/json' } : {}), ...extra }, body: body instanceof Buffer ? body : body ? JSON.stringify(body) : undefined });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`${method} ${url.replace(API, '')} -> ${r.status} ${t.slice(0, 900)}`);
+  return t ? JSON.parse(t) : {};
+};
+
+const edit = await call('POST', `${API}/edits`, {});
+console.log('Edit opened');
+const bytes = readFileSync(file);
+console.log(`Uploading ${file} (${(statSync(file).size / 1048576).toFixed(1)} MB)...`);
+const up = await call('POST', `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PKG}/edits/${edit.id}/bundles?uploadType=media`, bytes, { 'Content-Type': 'application/octet-stream' });
+console.log(`Uploaded: versionCode ${up.versionCode}`);
+if (!libraryOnly) await call('PUT', `${API}/edits/${edit.id}/tracks/${track}`, {
+  track,
+  releases: [{ versionCodes: [String(up.versionCode)], status: 'completed', ...(notes.length ? { releaseNotes: [{ language: 'en-US', text: notes.join('\n') }] } : {}) }],
+});
+if (!libraryOnly) console.log(`Release set on track "${track}"`);
+await call('POST', `${API}/edits/${edit.id}:commit${send || libraryOnly ? '' : '?changesNotSentForReview=true'}`);
+console.log(libraryOnly ? 'Saved in the app bundle library (no release yet).' : send ? 'Saved and sent for review.' : 'Saved, not sent for review yet.');
