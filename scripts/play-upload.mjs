@@ -15,8 +15,10 @@ const opt = (k, d) => { const a = args.find((x) => x.startsWith(`--${k}=`)); ret
 const track = opt('track', 'alpha');
 const notes = opt('notes', '').split('|').map((s) => s.trim()).filter(Boolean);
 const send = args.includes('--send');
+const code = opt('code', ''); // a bundle already in the library: release it instead of uploading a file
+const show = args.includes('--show'); // only print what is on each track
 const libraryOnly = args.includes('--library-only'); // only put the bundle in the app bundle library (no release)
-if (!file) { console.error('Usage: node scripts/play-upload.mjs <file.aab> [--track=alpha] [--notes="a|b"] [--send]'); process.exit(1); }
+if (!file && !code && !show) { console.error('Usage: node scripts/play-upload.mjs <file.aab> [--track=alpha] [--notes="a|b"] [--send]'); process.exit(1); }
 
 const key = JSON.parse(readFileSync(new URL('../owner/play-service-account.json', import.meta.url), 'utf8'));
 const b64 = (x) => Buffer.from(x).toString('base64url');
@@ -40,10 +42,19 @@ const call = async (method, url, body, extra = {}) => {
 
 const edit = await call('POST', `${API}/edits`, {});
 console.log('Edit opened');
+if (show) {
+  const { tracks = [] } = await call('GET', `${API}/edits/${edit.id}/tracks`);
+  tracks.forEach((t) => (t.releases || []).forEach((x) => console.log(t.track, x.status, x.name, (x.versionCodes || []).join(','), JSON.stringify((x.releaseNotes || []).map((n) => n.text)))));
+  await call('DELETE', `${API}/edits/${edit.id}`);
+  process.exit(0);
+}
+let up = { versionCode: code };
+if (!code) {
 const bytes = readFileSync(file);
 console.log(`Uploading ${file} (${(statSync(file).size / 1048576).toFixed(1)} MB)...`);
-const up = await call('POST', `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PKG}/edits/${edit.id}/bundles?uploadType=media`, bytes, { 'Content-Type': 'application/octet-stream' });
+up = await call('POST', `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PKG}/edits/${edit.id}/bundles?uploadType=media`, bytes, { 'Content-Type': 'application/octet-stream' });
 console.log(`Uploaded: versionCode ${up.versionCode}`);
+}
 if (!libraryOnly) await call('PUT', `${API}/edits/${edit.id}/tracks/${track}`, {
   track,
   releases: [{ versionCodes: [String(up.versionCode)], status: 'completed', ...(notes.length ? { releaseNotes: [{ language: 'en-US', text: notes.join('\n') }] } : {}) }],
