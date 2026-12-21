@@ -1,6 +1,6 @@
 {
-  "v": "5.7.0",
-  "playV": "",
+  "v": "5.8.0",
+  "playV": "5.8.0",
   "get": "",
-  "new": ["Customize Vela at the top of Settings", "Open every Premium feature with one tap", "Home is lighter on your phone"]
+  "new": ["One entry when the SMS and bank app alert are the same payment", "Sign-in requests come to your phone, even with Vela closed", "The sign-in question says computer or phone"]
 }

@@ -21,6 +21,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppIconPlugin.class);
         // Reports and spreadsheets saved to Downloads > Vela, with a "Downloaded" notification.
         registerPlugin(DownloadsPlugin.class);
+        // Push (sign-in requests): only started when this build has Firebase.
+        registerPlugin(PushCheckPlugin.class);
         ScreenPrivacyPlugin.apply(this, ScreenPrivacyPlugin.isOn(this));
         // Android 15+ draws apps edge to edge; Vela's layout pads for the status and navigation bars.
         EdgeToEdge.enable(this);

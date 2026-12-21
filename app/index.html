@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.7.0">
+    <link rel="stylesheet" href="style.css?v=5.8.0">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -1403,7 +1403,7 @@
             <div class="sheet-body approve-ask">
                 <div class="approve-who"><span class="row-icon tint"><svg class="ic"><use href="#i-lock"/></svg></span>
                     <span class="row-label"><span id="approve-ask-device">A phone</span><span id="approve-ask-when">Just now</span></span></div>
-                <p class="card-sub">Tap the number shown on that phone. Only say yes if it's you.</p>
+                <p class="card-sub" id="approve-ask-hint">Tap the number shown on that phone. Only say yes if it's you.</p>
                 <div class="approve-numbers" id="approve-ask-numbers"></div>
             </div>
             <div class="sheet-foot"><button type="button" class="btn btn-danger btn-block approve-deny" data-action="approve-deny">No, it's not me</button></div>
@@ -2656,7 +2656,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.7.0"></script>
+    <script src="app.js?v=5.8.0"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

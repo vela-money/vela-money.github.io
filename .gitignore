@@ -8,3 +8,7 @@ supabase/.temp/
 logos-check/
 .sample-preview.json
 store/raw/
+
+# Firebase (push): never on GitHub
+*service-account*.json
+mobile/android/app/google-services.json

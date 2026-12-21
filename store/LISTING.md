@@ -3,7 +3,7 @@
 The full launch guide is owner/Vela-Play-Store-guide.pdf. Words below go to Play Console › Grow users › Store presence.
 
 ## App name (max 30)
-Vela Money: Budget Tracker
+Vela Money: Expense Tracker
 
 ## Short description (max 80)
 See what's left this month: spending, budgets, bills and goals in one place.

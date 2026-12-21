@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.7.0';
+const APP_VERSION = '5.8.0';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -6128,6 +6128,10 @@ const sameDetection = (a, b) => {
         // money on the same day is still that payment (once joined, a second payment's messages can't join it again).
         const nameless = !merchantWord(a.merchant) || !merchantWord(b.merchant);
         if (nameless && Math.abs(a.amount - b.amount) <= 0.005 && a.date && a.date === b.date && gap <= 12 * 3600000) return 'same';
+        // ePassbook often posts the next day or later. The exact same amount (every digit, cents too) from the other
+        // source within 3 days is that payment, never a new one (owner, 2026-12-21).
+        if (nameless && Math.abs(a.amount - b.amount) <= 0.005 && a.date && b.date
+            && Math.abs(daysBetween(parseDate(a.date), parseDate(b.date))) <= 3 && (gap === Infinity || gap <= 4 * 86400000)) return 'same';
         return null;
     }
     if (a.merchant && b.merchant && !merchantsAgree(a.merchant, b.merchant)) return 'maybe';
@@ -6142,7 +6146,30 @@ const recordedAsDetection = (t) => ({
 });
 // The confirmed transaction a detection is already recorded as (by id, reference, same text, or the other source).
 const recordedMatch = (i) => state.transactions.find((t) => t.bank && (
-    t.bank.smsId === i.id || (t.bank.sourceIds || []).includes(i.id) || (i.dedupe && i.ref && t.bank.dedupe === i.dedupe) || sameDetection(i, recordedAsDetection(t)) === 'same'));
+    t.bank.smsId === i.id || (t.bank.sourceIds || []).includes(i.id) || (i.dedupe && i.ref && t.bank.dedupe === i.dedupe)))
+    // Otherwise the closest in date of the entries it matches (the same amount on two days joins the right one).
+    || state.transactions.filter((t) => t.bank && sameDetection(i, recordedAsDetection(t)) === 'same')
+        .sort((x, y) => Math.abs(daysBetween(parseDate(x.date), parseDate(i.date))) - Math.abs(daysBetween(parseDate(y.date), parseDate(i.date))))[0];
+// Cards still waiting that are already in Vela (the SMS was added, the bank app's alert came later): note the
+// source on the entry and take the card away, so it is never offered twice.
+const foldRecordedWaiting = () => {
+    const gone = [];
+    smsQueue.forEach((i) => {
+        if (i.type === 'reversal') return;
+        const rec = recordedMatch(i);
+        if (!rec) return;
+        const had = rec.bank.sources || ['sms'];
+        rec.bank.sources = [...new Set(had.concat(i.sources || []))];
+        rec.bank.sourceIds = [...new Set((rec.bank.sourceIds || [rec.bank.smsId]).concat(i.sourceIds || [i.id]))];
+        if (!rec.bank.ref && i.ref) rec.bank.ref = i.ref;
+        queueSync('transaction', rec.id, 'upsert');
+        gone.push(i.id);
+    });
+    if (!gone.length) return 0;
+    saveState();
+    smsHandled(gone);
+    return gone.length;
+};
 const smsAlreadyRecorded = (i) => !!recordedMatch(i);
 // Two detections of one transaction become one: sources are listed together and missing details filled in.
 const fxPairFits = (usd, lkr, acc) => {
@@ -6420,6 +6447,7 @@ const renderSmsSheet = () => {
     list.innerHTML = smsQueue.map((i) => (firstOfPair.has(i.id) ? smsPairHtml(firstOfPair.get(i.id)) : inPair.has(i.id) ? '' : smsCardHtml(i))).join('');
 };
 const showSmsSheet = () => {
+    foldRecordedWaiting();
     if (!smsQueue.length) return;
     renderSmsSheet();
     if (!isSheetOpen('modal-sms')) openOrSwap('modal-sms');
@@ -13936,6 +13964,38 @@ const askForApproval = async () => {
     approvalGate.number = r.number;
     approvalGate.since = Date.now();
     showApproveWait();
+    // Your other phones get "Is this you signing in?" as a push, even when Vela is closed there (supabase/functions/vela-push).
+    try { supabaseClient.functions.invoke('vela-push', { body: { request: r.request_id } }).catch(() => {}); } catch (e) { /* push not set up */ }
+};
+// Push on this phone: Firebase gives a token, saved on this phone's own row (supabase/push-tokens.sql), so sign-in
+// requests reach it when Vela is closed. Only in builds that have Firebase (PushCheck), or Android would close Vela.
+let pushStarted = false;
+const initPush = async () => {
+    if (pushStarted || !isNative() || !canSync() || !handledUserId) return;
+    const check = nativePlugin('PushCheck');
+    const push = nativePlugin('PushNotifications');
+    if (!check || !push) return;
+    try { if (!(await check.available()).available) return; } catch (e) { return; }
+    pushStarted = true;
+    try {
+        let perm = await push.checkPermissions();
+        if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await push.requestPermissions();
+        if (perm.receive !== 'granted') { pushStarted = false; return; }
+        try { await push.createChannel({ id: 'vela-signin', name: 'Sign-in requests', description: 'Someone is signing in to your Vela account', importance: 5, visibility: 1, vibration: true }); } catch (e) { /* older Android */ }
+        await push.removeAllListeners();
+        push.addListener('registration', async (t) => {
+            const k = deviceKey();
+            try { await deviceRpc('vela_set_push_token', { p_device: k.id, p_secret: k.secret, p_token: t.value }); } catch (e) { /* push-tokens.sql not run yet */ }
+        });
+        push.addListener('registrationError', () => { pushStarted = false; });
+        // A push while Vela is open, or tapping one: show the question now.
+        push.addListener('pushNotificationReceived', (n) => { if (n && n.data && n.data.kind === 'signin') pollSignInRequests(); });
+        push.addListener('pushNotificationActionPerformed', (a) => {
+            const d = (a && a.notification && a.notification.data) || {};
+            if (d.kind === 'signin') splashDone.then(() => setTimeout(pollSignInRequests, 600));
+        });
+        await push.register();
+    } catch (e) { pushStarted = false; }
 };
 const checkApproval = async () => {
     const g = approvalGate;
@@ -13976,7 +14036,11 @@ const recheckDevice = async () => {
 // A phone you already use: someone is signing in somewhere else. Show "Is this you?" with three numbers.
 let askingRequest = null;
 const pollSignInRequests = async () => {
-    if (!canSync() || !handledUserId || approvalGate || askingRequest || document.hidden) return;
+    // In the phone app it keeps looking for 15 minutes after you leave Vela (while Android lets it run) and says so
+    // with a phone notification. A request when Vela is fully closed needs push (Firebase), not set up yet.
+    const away = document.hidden || (isNative() && !!hiddenAt);
+    if (!canSync() || !handledUserId || approvalGate || askingRequest) return;
+    if (away && (!isNative() || !hiddenAt || Date.now() - hiddenAt > 15 * 60000)) return;
     try {
         const since = new Date(Date.now() - 10 * 60000).toISOString();
         const { data, error } = await supabaseClient.from('vela_login_requests').select('id, device_id, device_name, number, created_at')
@@ -13985,7 +14049,19 @@ const pollSignInRequests = async () => {
         const r = data[0];
         if (r.device_id === deviceKey().id || askingRequest) return;
         showApproveAsk(r);
+        if (away) signInNotice(r);
     } catch (e) { /* not set up on the server, or offline */ }
+};
+// A phone notification for a sign-in request that came while you were away; tapping it opens Vela on the question.
+const signInNotice = async (r) => {
+    const ln = nativePlugin('LocalNotifications');
+    if (!ln) return;
+    try {
+        if (!(await ensureNotifPermission(ln, false))) return;
+        await ensureChannel(ln);
+        await ln.schedule({ notifications: [{ ...notifStyle, id: 900000 + (hashToInt(String(r.id)) % 99999), title: 'Is this you signing in?',
+            body: `${r.device_name || 'A device'} wants to open your Vela account. Open Vela and tap the number it shows.`, extra: { signin: String(r.id) } }] });
+    } catch (e) { /* notifications off */ }
 };
 const showApproveAsk = (r) => {
     askingRequest = r;
@@ -13993,6 +14069,8 @@ const showApproveAsk = (r) => {
     while (choices.length < 3) { const n = 10 + Math.floor(Math.random() * 90); if (!choices.includes(n)) choices.push(n); }
     choices.sort(() => Math.random() - 0.5);
     $('approve-ask-device').textContent = r.device_name || 'A phone';
+    const where = /computer|windows|mac|linux|chromebook|browser|desktop|laptop/i.test(r.device_name || '') ? 'computer' : /tablet|ipad/i.test(r.device_name || '') ? 'tablet' : 'phone';
+    $('approve-ask-hint').textContent = `Tap the number shown on that ${where}. Only say yes if it's you.`;
     $('approve-ask-when').textContent = relTime(new Date(r.created_at).getTime());
     $('approve-ask-numbers').innerHTML = choices.map((n) => `<button type="button" class="approve-num" data-approve-num="${n}">${n}</button>`).join('');
     logNotif({ key: `signin:${r.id}`, kind: 'signin', title: 'Someone is signing in', text: `${r.device_name || 'A phone'} wants to open your Vela account` });
@@ -14077,6 +14155,7 @@ const handleSession = async (session) => {
         await finishSession(user);
         signStep('Done');
         clearAuthProblem();
+        setTimeout(initPush, 3000);
     } catch (err) {
         // Don't remember a half-finished sign-in: the next try must run again, not be skipped.
         handledUserId = null;
@@ -15199,6 +15278,8 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.0', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'One payment, one entry', text: 'When your bank app’s alert comes a day after the SMS, Vela knows it is the same payment and does not ask you again.', android: true, go: ['See entries', () => switchTab('activity')] },
+    { v: '5.8.0', art: 'lock', tint: '#0ea5a4', tint2: '#7c3aed', title: 'Sign-ins come to your phone', text: 'When someone signs in to your Vela, this phone gets a notification, even with Vela closed. Tap the number only if it is you.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.7.0', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Your look, one tap away', text: 'Customize Vela is at the top of Settings now, with its own button for colors, animations, text and your Home page.', go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.7.0', art: 'premium', tint: '#7b2cbf', tint2: '#ff2a5f', title: 'Go straight to it', text: 'On the Premium page, tap any feature and it opens. Back brings you to where you were.', go: ['See them', () => { if (window.innerWidth >= 960) switchTab('premium'); else openPremium(); }] },
     { v: '5.6.0', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ec4899', tint2: '#8b3dff', title: 'Your month, as a story', text: 'Where your money went, your favorite place and what you kept, with your own numbers.', note: 'Play the start free. The whole story is in Premium.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
@@ -17089,6 +17170,7 @@ const onAppVisible = () => {
     refreshBankStatus();
     setTimeout(showPaymentsPopup, 900);
     recheckDevice();
+    initPush();
     pollSignInRequests();
 };
 
@@ -19046,6 +19128,7 @@ const initNative = () => {
     const ln = nativePlugin('LocalNotifications');
     if (ln) ln.addListener('localNotificationActionPerformed', (a) => {
         const extra = (a && a.notification && a.notification.extra) || {};
+        if (extra.signin) return; // the "Is this you?" question is already open in Vela
         const key = extra.payKey || (extra.txId ? `tx:${extra.txId}` : null);
         if (key) splashDone.then(() => setTimeout(() => { payPopupShownAt = Date.now(); askMarkPaid(key); }, 400));
         else goToPlan('bills');
