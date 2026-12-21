@@ -3669,6 +3669,10 @@ html.native textarea {
 :root.theme-switching *,
 :root.theme-switching *::before,
 :root.theme-switching *::after { transition: none !important; }
+/* The pictures of the screen lie over the page while it changes: touches go through them, so it can be used at once. */
+::view-transition { pointer-events: none; }
+/* Closed sheets get the new colours later, a few at a time (restSheets in app.js). */
+.sheet-overlay:not(.active) > .sheet.is-resting { content-visibility: hidden; }
 
 /* No page scrollbar on phones and in the Android app (the page scrolls by touch; the bar only got in the way). */
 html.native,

@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.2';
+const APP_VERSION = '5.8.3';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -1738,8 +1738,28 @@ const recolorCharts = () => {
     } catch (e) { /* charts not ready yet */ } finally { chartsInstant = false; }
 };
 
+// The closed sheets hold more than half of the page. Working out their colours at the moment of the switch is what froze
+// the screen, so they rest (style.css) and get the new colours a few at a time, when nothing else is going on.
+// One that is opened meanwhile gets them at once (only closed ones rest).
+let sheetWake = 0;
+const restSheets = () => {
+    clearTimeout(sheetWake);
+    document.querySelectorAll('.sheet-overlay:not(.active) > .sheet').forEach((el) => el.classList.add('is-resting'));
+};
+const wakeSheets = () => {
+    clearTimeout(sheetWake);
+    const next = () => {
+        const el = document.querySelector('.sheet.is-resting');
+        if (!el || document.documentElement.classList.contains('theme-ink')) return; // a new switch wakes them itself
+        el.classList.remove('is-resting');
+        sheetWake = setTimeout(next, 40);
+    };
+    sheetWake = setTimeout(next, 300);
+};
+
 const applyTheme = (theme) => {
     const root = document.documentElement;
+    restSheets();
     state.config.theme = theme === 'light' ? 'light' : 'dark';
     // While the whole palette changes, per-element colour transitions are switched off: hundreds of them
     // running at once is what made the switch stutter. They come back two frames later.
@@ -1750,7 +1770,7 @@ const applyTheme = (theme) => {
     recolorCharts();
     // While the ink runs they stay off until it has finished: bringing them back works out the whole page once more,
     // which would stop the ink half way on a slower phone.
-    const done = () => { if (!root.classList.contains('theme-ink')) root.classList.remove('theme-switching'); };
+    const done = () => { if (!root.classList.contains('theme-ink')) { root.classList.remove('theme-switching'); wakeSheets(); } };
     requestAnimationFrame(() => requestAnimationFrame(done));
     setTimeout(done, 400);
     // Saving (and syncing the setting) can wait until the screen has changed.
@@ -2253,17 +2273,43 @@ const setTheme = (theme, originEvent) => {
     root.classList.toggle('theme-lit', lit);
     const transition = document.startViewTransition(run);
     setTimeout(run, 400);
-    const cleanup = () => { if (mine === themeSwitchNo) root.classList.remove('theme-ink', 'theme-masked', 'theme-lit', 'theme-switching'); };
+    // The page can be used while it runs. The old picture can't move along, so touching or scrolling ends it quickly. The
+    // browser gives a tap made on the pictures to the page itself, not to the button below: it is passed on to that button.
+    let hurry = 1;
+    let plain = null;
+    const finishFast = () => { hurry = 6; if (plain) plain.playbackRate = 4; };
+    const passTap = (e) => {
+        if (e.target !== root || !e.isTrusted) return;
+        const { clientX, clientY } = e;
+        const pass = () => {
+            const el = document.elementFromPoint(clientX, clientY);
+            if (el && el !== root) el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX, clientY }));
+        };
+        transition.finished.then(pass, pass);
+        transition.skipTransition();
+    };
+    const listen = (on) => {
+        const way = on ? 'addEventListener' : 'removeEventListener';
+        ['scroll', 'pointerdown'].forEach((name) => document[way](name, finishFast, { capture: true, passive: true }));
+        document[way]('click', passTap, true);
+    };
+    const cleanup = () => {
+        listen(false);
+        if (mine !== themeSwitchNo) return;
+        root.classList.remove('theme-ink', 'theme-masked', 'theme-lit', 'theme-switching');
+        wakeSheets();
+    };
     transition.finished.then(cleanup, cleanup);
     // A second tap or a background tab skips the animation (the theme is still applied): that is not an error.
     const ready = transition.ready.then(() => true, () => false);
     ready.then((ok) => {
         if (!ok) return;
+        listen(true);
         const pic = { pseudoElement: '::view-transition-new(root)' };
         if (!outline) {
             try {
-                if (key === 'fade') root.animate({ opacity: [0, 1] }, { ...pic, duration: LONG, easing: 'ease-in-out' });
-                else root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${farCorner(x, y, W, H)}px at ${x}px ${y}px)`] }, { ...pic, duration: LONG, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
+                if (key === 'fade') plain = root.animate({ opacity: [0, 1] }, { ...pic, duration: LONG, easing: 'ease-in-out' });
+                else plain = root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${farCorner(x, y, W, H)}px at ${x}px ${y}px)`] }, { ...pic, duration: LONG, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
             } catch (e) { /* the theme simply changes */ }
             return;
         }
@@ -2280,7 +2326,7 @@ const setTheme = (theme, originEvent) => {
         let shown = 0;
         const step = (now) => {
             if (mine !== themeSwitchNo) { hold.cancel(); return; }
-            ran += last ? Math.min(50, now - last) : 0; // after a busy moment it goes on from where it was, it never jumps
+            ran += last ? Math.min(50, now - last) * hurry : 0; // after a busy moment it goes on from where it was, it never jumps
             if (last) pace += (Math.min(80, now - last) - pace) * 0.2;
             last = now;
             const k = Math.min(1, ran / LONG);

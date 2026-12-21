@@ -12,3 +12,6 @@ store/raw/
 # Firebase (push): never on GitHub
 *service-account*.json
 mobile/android/app/google-services.json
+
+# Owner-only files (chats, forms, keys): never in the public repo
+owner/
