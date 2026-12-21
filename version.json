@@ -1,5 +1,5 @@
 {
-  "v": "5.8.0",
+  "v": "5.8.1",
   "playV": "5.8.0",
   "get": "",
   "new": ["One entry when the SMS and bank app alert are the same payment", "Sign-in requests come to your phone, even with Vela closed", "The sign-in question says computer or phone"]

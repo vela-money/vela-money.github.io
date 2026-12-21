@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.0';
+const APP_VERSION = '5.8.1';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15278,6 +15278,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.1', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'New versions, every time', text: 'Each time you open Vela, it checks for a newer version and shows what is in it, until you update.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.8.0', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'One payment, one entry', text: 'When your bank app’s alert comes a day after the SMS, Vela knows it is the same payment and does not ask you again.', android: true, go: ['See entries', () => switchTab('activity')] },
     { v: '5.8.0', art: 'lock', tint: '#0ea5a4', tint2: '#7c3aed', title: 'Sign-ins come to your phone', text: 'When someone signs in to your Vela, this phone gets a notification, even with Vela closed. Tap the number only if it is you.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.7.0', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Your look, one tap away', text: 'Customize Vela is at the top of Settings now, with its own button for colors, animations, text and your Home page.', go: ['Open Settings', () => switchTab('settings')] },
@@ -15471,21 +15472,26 @@ const updateRow = () => {
     if (updateReady) $('update-desc').textContent = `Vela ${updateReady.v} is out. You have ${APP_VERSION}`;
 };
 // Shown by itself once for each new version, when nothing else is open; Settings keeps a line about it until it is installed.
-const offerUpdate = (tries = 0) => {
+// Every fresh start (Vela fully closed, then opened) shows the card again until the update is installed (owner,
+// 2026-12-21); coming back from another app does not, so it never nags every few seconds.
+let updateShownThisStart = false;
+const offerUpdate = (tries = 0, freshStart = false) => {
     if (!updateReady) return;
     let told = {};
     try { told = JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}'); } catch (e) { told = {}; }
-    if (told.told === updateReady.v) return;
-    if (!isQuiet()) { if (tries < 60) setTimeout(() => offerUpdate(tries + 1), 2500); return; }
+    if (told.told === updateReady.v && !(freshStart && !updateShownThisStart)) return;
+    if (!isQuiet()) { if (tries < 60) setTimeout(() => offerUpdate(tries + 1, freshStart), 2500); return; }
+    updateShownThisStart = true;
     try { localStorage.setItem(UPDATE_KEY, JSON.stringify({ ...told, told: updateReady.v })); } catch (e) { /* told again next time */ }
     showUpdate();
 };
-const checkUpdate = async () => {
+const checkUpdate = async (freshStart = false) => {
     if (!isNative()) return;
     let last = {};
     try { last = JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}'); } catch (e) { last = {}; }
     let d = last.data;
-    if (!d || !(Date.now() - (last.at || 0) < UPDATE_EVERY) || last.from !== APP_VERSION) {
+    // A fresh start always asks the website again (a new version may have come out a minute ago).
+    if (freshStart || !d || !(Date.now() - (last.at || 0) < UPDATE_EVERY) || last.from !== APP_VERSION) {
         try {
             const r = await fetch('https://vela-money.app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
             if (!r.ok) return;
@@ -15497,7 +15503,7 @@ const checkUpdate = async () => {
     try { const info = await nativePlugin('App').getInfo(); fromPlay = !/-(full|sms)/.test(info.version || ''); } catch (e) { fromPlay = false; }
     updateReady = updateFrom(d, fromPlay);
     updateRow();
-    offerUpdate();
+    offerUpdate(0, freshStart === true);
 };
 /* ---- Premium specials on Insights: the month as a moving story, and what will be left at month end. ----
    Everything is worked out on this device from the person's own entries; nothing is sent anywhere. A free account
@@ -19328,7 +19334,7 @@ const init = () => {
     setTimeout(showPaymentsPopup, 1200);
     if (!devPreview()) setTimeout(newsIfAny, 3200); // once after a new version
     if (!devPreview()) setTimeout(monthStoryReady, 9000); // the first days of a month, with Premium
-    setTimeout(checkUpdate, 6000); // the Android app: is there a newer one?
+    setTimeout(() => checkUpdate(true), 6000); // the Android app: is there a newer one? (asked again on every fresh start)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkUpdate, 2500); });
     if (window.VELA_MOVE) setTimeout(showMovePrompt, 1400);
     loadPayConfig();
