@@ -105,13 +105,13 @@
     .anim.from-page .rise { animation: none; }
     .anim .rise.later { animation: none; opacity: 0; transform: translateY(18px); }
     .anim .rise.later.in { opacity: 1; transform: none; transition: opacity .4s var(--ease), transform .5s var(--ease); }
-    @view-transition { navigation: auto; }
-    .nav { view-transition-name: site-nav; }
-    ::view-transition-old(root) { animation: pageOut .16s ease both; }
-    ::view-transition-new(root) { animation: pageIn .4s cubic-bezier(.22, 1, .36, 1) .07s both; }
-    @keyframes pageOut { to { opacity: 0; } }
-    @keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-    @keyframes glide { from { transform: translateY(18px); } to { transform: none; } }
+    @view-transition { navigation: auto; }
+    .nav { view-transition-name: site-nav; }
+    ::view-transition-old(root) { animation: pageOut .16s ease both; }
+    ::view-transition-new(root) { animation: pageIn .4s cubic-bezier(.22, 1, .36, 1) .07s both; }
+    @keyframes pageOut { to { opacity: 0; } }
+    @keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    @keyframes glide { from { transform: translateY(18px); } to { transform: none; } }
     @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
     @media (max-width: 960px) {
         .body { grid-template-columns: 1fr; gap: 16px; }
@@ -150,8 +150,8 @@
     @media (max-width: 345px) { .nav .brand svg { display: none; } }
     @media (max-width: 400px) { .nav .brand { font-size: 1rem; gap: 6px; } }
 </style>
-<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/app/*"}}]}, "eagerness": "moderate"}]}</script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://vela-money.app/privacy#page", "url": "https://vela-money.app/privacy", "name": "Privacy Policy | Vela Money", "description": "What Vela Money stores, why, how bank SMS and bank app alerts are read on your phone, and how to delete your data.", "isPartOf": {"@id": "https://vela-money.app/#site"}, "about": {"@id": "https://vela-money.app/#app"}, "publisher": {"@id": "https://vela-money.app/#org"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Vela Money", "item": "https://vela-money.app/"}, {"@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": "https://vela-money.app/privacy"}]}]}</script>
+<script type="speculationrules">{"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/app/*"}}]}, "eagerness": "moderate"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://vela-money.app/privacy#page", "url": "https://vela-money.app/privacy", "name": "Privacy Policy | Vela Money", "description": "What Vela Money stores, why, how bank SMS and bank app alerts are read on your phone, and how to delete your data.", "isPartOf": {"@id": "https://vela-money.app/#site"}, "about": {"@id": "https://vela-money.app/#app"}, "publisher": {"@id": "https://vela-money.app/#org"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Vela Money", "item": "https://vela-money.app/"}, {"@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": "https://vela-money.app/privacy"}]}]}</script>
 </head>
 <body>
 <header class="nav">
@@ -172,7 +172,7 @@
         <div class="frame-in">
             <span class="eyebrow rise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6 L8.5 18 L4 17 Z" fill="rgba(164,108,245,0.35)" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/><line x1="9.5" y1="4" x2="9.5" y2="20" stroke="#4a4366" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 5 Q17 11 19 16 L10.5 19 Z" fill="#ff2a5f" stroke="#ff2a5f" stroke-width="1.5" stroke-linejoin="round"/></svg>Vela Privacy Policy</span>
             <h1 class="rise" style="--d:.1s">Your money, <em>kept private.</em></h1>
-            <p class="meta rise" style="--d:.2s">Last updated: 14 December 2026 · Applies to the Vela app on Android and the web · Written to meet Sri Lanka's Personal Data Protection Act, No. 9 of 2022 (PDPA)</p>
+            <p class="meta rise" style="--d:.2s">Last updated: 22 December 2026 · Applies to the Vela app on Android and the web · Written to meet Sri Lanka's Personal Data Protection Act, No. 9 of 2022 (PDPA)</p>
             <div class="promises"><div class="promise rise" style="--c:#7c3aed;--d:0.3s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></i><b>Bank messages stay on your phone</b><span>Never sent to Vela's servers or to any AI.</span></div><div class="promise rise" style="--c:#e11d48;--d:0.4s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></i><b>No passwords, PINs or codes</b><span>Vela never asks for them.</span></div><div class="promise rise" style="--c:#0f9d63;--d:0.5s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></i><b>No ads, no tracking</b><span>No analytics either.</span></div><div class="promise rise" style="--c:#d97706;--d:0.6s"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M12 3v18"/><circle cx="12" cy="12" r="9"/></svg></i><b>Never sold or shared</b><span>Your data is yours.</span></div></div>
         </div>
     </div>
@@ -214,7 +214,7 @@
 <li>From a bank message Vela keeps only what's needed to record the transaction: amount, currency, date, reference, shop, bank name and the last 4 digits of the card or account.</li>
 <li>A detected transaction waits on your phone, encrypted with the Android Keystore, until it is added or ignored. Waiting detections are left out of phone backups and are deleted when you Disconnect or tap Delete detection records.</li>
 <li>When first turned on, Vela also looks once at bank messages from the last 3 days, so you can add recent transactions.</li>
-<li>Without the SMS permission (and in the Google Play version) you can share or paste a bank SMS into Vela. It's read on your phone in the same way.</li>
+<li>Without the SMS permission you can share or paste a bank SMS into Vela. It's read on your phone in the same way.</li>
 </ul>
 </section>
 <section class="sec rise" id="bank-app-tracking-optional-android">
