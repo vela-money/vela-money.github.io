@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  "Vela" Google Play edition.
-  Google Play only allows READ_SMS / RECEIVE_SMS after Google approves a Permissions Declaration
-  (the "SMS-based money management" exception). Until that's approved, this edition leaves SMS out:
-  ComBank transactions are added by sharing or pasting a bank SMS. Once approved, publish the "full"
-  edition instead (it reads incoming bank SMS automatically).
+  "Vela" Google Play edition. Since 5.8.2 (owner, 2026-12-22) it reads bank SMS like the Full edition:
+  READ_SMS / RECEIVE_SMS are kept, under Google Play's "SMS-based money management" exception. A Permissions
+  Declaration must be sent in Play Console (App content > Sensitive app permissions) with this release, or Google
+  rejects it. Answers and video steps: owner/Vela-Play-SMS-declaration.txt. If Google says no, put the three
+  tools:node="remove" lines back (READ_SMS, RECEIVE_SMS and the .SmsReceiver receiver) and release again.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
-    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
-    <application>
-        <receiver android:name=".SmsReceiver" tools:node="remove" />
-    </application>
 </manifest>

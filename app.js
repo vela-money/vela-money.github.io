@@ -15291,6 +15291,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.1', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Bank SMS, read for you', text: 'Turn on SMS tracking in Settings and Vela reads your bank SMS on this phone and prepares each entry. You confirm it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.8.1', art: 'colors', tint: '#ec4899', tint2: '#8b3dff', title: 'Customize, with a new look', text: 'Your look card shows your color, font and animation, and every part has its own bright button, inside and out.', go: ['See it', () => switchTab('settings')] },
     { v: '5.8.1', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'New versions, every time', text: 'Each time you open Vela, it checks for a newer version and shows what is in it, until you update.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.8.0', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'One payment, one entry', text: 'When your bank app’s alert comes a day after the SMS, Vela knows it is the same payment and does not ask you again.', android: true, go: ['See entries', () => switchTab('activity')] },
