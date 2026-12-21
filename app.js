@@ -4071,6 +4071,7 @@ const lookPreview = (what, value, free) => {
     renderLook();
     return true;
 };
+const LOOK_TAB_TINT = { color: '#ec4899', anim: '#fb7185', text: '#60a5fa', icon: '#f59e0b', home: '#2dd4bf' };
 const renderLook = () => {
     const body = $('look-body');
     if (!body) return;
@@ -4118,6 +4119,7 @@ const renderLook = () => {
     const font = (LOOK_FONTS.find((f) => f[0] === show.font) || LOOK_FONTS[0])[1];
     const iconOf = show.icon && (show.icon === 'color' || show.icon.startsWith('c_') ? ['color', 'My color', colorIconColors(lookTriedKey()), true] : LOOK_ICONS.find((x) => x[0] === show.icon));
     const trying = free && Object.keys(lookTried).length > 0;
+    // Same colors as the buttons on the Settings card, so inside and outside match.
     const tabs = [['color', 'i-palette', 'Color'], ['anim', 'i-moon', 'Animation'], ['text', 'i-edit', 'Text'], ['icon', 'i-image', 'App icon'], ['home', 'i-home', 'Home']].filter((t) => t[0] !== 'icon' || icons);
     if (!tabs.some((t) => t[0] === lookTab)) lookTab = 'color';
     const panels = {
@@ -4140,7 +4142,7 @@ const renderLook = () => {
                 <ul><li><i style="background:var(--primary-grad, var(--primary))"></i>${escapeHtml(color)}</li><li><b>Aa</b>${escapeHtml(font)}</li></ul>
                 <button type="button" class="look-try" data-look-try>${icon(state.config.theme === 'light' ? 'i-moon' : 'i-sun', 'ic ic-sm')}Full screen</button></div>
         </section>${keep}</div>
-        <div class="look-main"><div class="look-tabs" role="group" aria-label="What to change">${tabs.map(([k, ic, name]) => `<button type="button" data-look-tab="${k}" ${pressed(lookTab === k)}>${icon(ic, 'ic ic-sm')}<span>${name}</span></button>`).join('')}</div>
+        <div class="look-main"><div class="look-tabs" role="group" aria-label="What to change">${tabs.map(([k, ic, name]) => `<button type="button" data-look-tab="${k}" style="--tint:${LOOK_TAB_TINT[k] || 'var(--primary-solid)'}" ${pressed(lookTab === k)}><i class="look-tab-ic">${icon(ic, 'ic ic-sm')}</i><span>${name}</span></button>`).join('')}</div>
         <div class="look-panel${was && was.dataset.tab === lookTab ? '' : ' is-new'}" data-tab="${lookTab}">${panels[lookTab]}</div>
         <button type="button" class="btn btn-secondary look-reset" data-look-reset>Back to Vela\u2019s look</button></div>${bar}`;
     body.classList.toggle('is-trying', trying);
@@ -4235,8 +4237,19 @@ const premiumClick = (e) => {
         showToast('Premium demo ended', 'info');
     }
 };
+// Settings › Your look: the card shows what is on now (color, font, dark and light animation) in its own color.
+const renderLookChips = () => {
+    const chips = $('look-chips');
+    if (!chips) return;
+    const s = lookShown();
+    const acc = s.accent === 'custom' ? 'Your color' : (LOOK_ACCENTS.find((a) => a[0] === s.accent) || LOOK_ACCENTS[0])[1];
+    const font = (LOOK_FONTS.find((f) => f[0] === s.font) || LOOK_FONTS[0])[1];
+    const html = [acc, `${font} font`, themeAnim()[1]].map((x) => `<span>${escapeHtml(x)}</span>`).join('');
+    if (chips.innerHTML !== html) chips.innerHTML = html;
+};
 const updatePremiumDesc = () => {
     if ($('look-go-icon')) $('look-go-icon').hidden = !nativePlugin('AppIcon'); // only the Android app has app icons
+    try { renderLookChips(); } catch (e) { /* look not ready yet */ }
     // With Premium on, Vela's name becomes "Vela Premium" (top bar, side bar), the way other apps show it.
     const on = !!premiumDemo();
     if (document.body.classList.contains('is-premium') !== on) document.body.classList.toggle('is-premium', on);
@@ -15278,6 +15291,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.1', art: 'colors', tint: '#ec4899', tint2: '#8b3dff', title: 'Customize, with a new look', text: 'Your look card shows your color, font and animation, and every part has its own bright button, inside and out.', go: ['See it', () => switchTab('settings')] },
     { v: '5.8.1', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'New versions, every time', text: 'Each time you open Vela, it checks for a newer version and shows what is in it, until you update.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.8.0', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'One payment, one entry', text: 'When your bank app’s alert comes a day after the SMS, Vela knows it is the same payment and does not ask you again.', android: true, go: ['See entries', () => switchTab('activity')] },
     { v: '5.8.0', art: 'lock', tint: '#0ea5a4', tint2: '#7c3aed', title: 'Sign-ins come to your phone', text: 'When someone signs in to your Vela, this phone gets a notification, even with Vela closed. Tap the number only if it is you.', android: true, go: ['Open Settings', () => switchTab('settings')] },

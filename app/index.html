@@ -587,10 +587,14 @@
                     <div class="settings-group" id="look-group">
                         <h2 class="section-label">Your look</h2>
                         <div class="card list-card look-home-card">
-                            <button class="row-btn" type="button" data-action="open-look">
-                                <span class="row-icon tint"><svg class="ic"><use href="#i-palette"/></svg></span>
-                                <span class="row-label"><span>Customize Vela <span class="look-pro">Premium</span></span><span id="look-desc">Color, font, dark and light animation, app icon</span></span>
-                                <svg class="ic chev"><use href="#i-chevron"/></svg>
+                            <button class="lcard" type="button" data-action="open-look" aria-describedby="look-chips">
+                                <span class="lcard-orbs" aria-hidden="true"><i></i><i></i><i></i></span>
+                                <span class="lcard-icon" aria-hidden="true"><svg class="ic"><use href="#i-palette"/></svg></span>
+                                <span class="lcard-text">
+                                    <span class="lcard-title">Customize Vela <span class="lcard-pro">Premium</span></span>
+                                    <span class="look-chips" id="look-chips"><span>Color</span><span>Font</span><span>Animation</span></span>
+                                </span>
+                                <svg class="ic lcard-go" aria-hidden="true"><use href="#i-chevron"/></svg>
                             </button>
                             <div class="look-go" role="group" aria-label="What to change">
                                 <button type="button" data-action="open-look" data-look-go="color" style="--tint:#ec4899"><span><svg class="ic"><use href="#i-palette"/></svg></span>Color</button>
