@@ -32,7 +32,7 @@ await p.evaluate(`(() => {
   }
   state = st; saveState(); return 1; })()`);
 const load = async () => { await p.open(U); await p.evaluate(APP_READY); await w(2600); await p.evaluate(`document.documentElement.classList.remove('is-december');document.documentElement.classList.add('no-snow');document.querySelectorAll('canvas.snow,.snow').forEach(n=>n.remove());setDisplayCurrency('${CUR}');[...openSheets].forEach((x)=>closeSheet(x));document.querySelectorAll('.toast').forEach(n=>n.remove());1`); await w(500); };
-const snap = async (name, js, y = 0) => { await p.evaluate(`[...openSheets].forEach((x)=>closeSheet(x));${js};1`); await w(1300); await p.evaluate(`document.querySelectorAll('#tab-dashboard *').forEach((n) => { if (!n.children.length && /^(Up late\\?|Good (morning|afternoon|evening|night)!?)$/.test(n.textContent.trim())) n.textContent = 'Good morning!'; });document.querySelectorAll('.toast').forEach(n=>n.remove());scrollTo({top:${y},behavior:'instant'});1`); await w(500); await p.screenshot(out + name + '.png'); };
+const snap = async (name, js, y = 0) => { await p.evaluate(`[...openSheets].forEach((x)=>closeSheet(x));${js};1`); await w(1300); await p.evaluate(`document.querySelectorAll('#tab-dashboard *').forEach((n) => { if (!n.children.length && /^(Up late\\?|Good (morning|afternoon|evening|night)!?)$/.test(n.textContent.trim())) n.textContent = 'Good morning!'; });document.querySelectorAll('.toast').forEach(n=>n.remove());scrollTo({top:${y === 'chart' ? "(() => { const e = [...document.querySelectorAll('#tab-analytics *')].find((n) => !n.children.length && n.textContent.trim() === 'Expenses' && n.getClientRects().length); return e ? e.getBoundingClientRect().top + scrollY - 375 : 700; })()" : y},behavior:'instant'});1`); await w(500); await p.screenshot(out + name + '.png'); };
 for (const theme of ['light', 'dark']) {
   await p.evaluate(`state.config.theme='${theme}';saveState();1`); await load();
   await snap(`home-${theme}`, `switchTab('dashboard')`);
@@ -42,5 +42,6 @@ for (const theme of ['light', 'dark']) {
   await snap(`goals-${theme}`, `goToPlan('goals')`);
   await snap(`funds-${theme}`, `goToPlan('sections')`);
   await snap(`insights-${theme}`, `switchTab('analytics')`);
+  await snap(`chart-${theme}`, `switchTab('analytics')`, 'chart');
 }
 console.log(p.pageErrors.slice(0, 3)); await p.close(); process.exit(0);

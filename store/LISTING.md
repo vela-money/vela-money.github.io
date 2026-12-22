@@ -56,5 +56,5 @@ Finance. Budgeting, Expense tracker, Personal finance
 
 Alt texts: 1 Home screen with the balance, income and spending. 2 List of entries by day. 3 A bank alert turning into an entry. 4 Spending by category for the month. 5 Savings goals with progress. 6 Monthly budget and funds. 7 Bills with due dates. 8 Vela in dark and light with several currencies.
 
-Made with: node store/shoot.mjs usd|lkr, then node store/make.mjs usd|lkr (app served on port 5510).
+Made with: node store/shoot.mjs usd|lkr, then node store/3d/make.mjs usd|lkr (app served on port 5510; three.js in store/raw/vendor). Video: make.mjs film + owner/social/intro/sound.mjs, saved in owner/social/play. The older flat style: store/make.mjs.
 Not used on purpose: bank or shop logos, "free", "best", "download now" (Google's rules), and Premium (not sold in the Play app).
