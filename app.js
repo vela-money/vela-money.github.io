@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.4';
+const APP_VERSION = '5.8.5';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15331,7 +15331,11 @@ const STORY_ART = {
     wrapCats: { html: (w) => `<div class="art-cats">${w.cats.map(([c, v], i) => `<p style="--w:${Math.max(14, Math.round((v / w.cats[0][1]) * 100))}%;--d:${0.15 + i * 0.2}s">${catBadge(c, 'expense')}<span><b>${escapeHtml(catById(c).name)}</b><i></i></span><em>${escapeHtml(wrapMoney(v))}</em></p>`).join('')}</div>` },
     wrapShop: { html: (w) => `<div class="art-shop"><i></i><i></i><span>${entryBadge(w.shop.name, w.shop.cat, 'expense')}</span><b>\u00d7${w.shop.n}</b></div>` },
     wrapDays: { html: (w) => { const most = Math.max(1, ...Object.values(w.days)), lead = new Date(w.y, w.m, 1).getDay(); return `<div class="art-days">${'<i class="is-off"></i>'.repeat(lead)}${Array.from({ length: daysInMonth(w.y, w.m) }, (_, i) => { const d = i + 1, v = w.days[d] || 0; return `<i class="${d > w.last ? 'is-later' : v ? (v / most < 0.35 ? 'is-dim' : '') : 'is-quiet'}${w.top.d === d ? ' is-top' : ''}" style="--o:${v ? Math.max(0.25, Math.min(1, v / most + 0.15)).toFixed(2) : 1};--d:${(i * 0.025).toFixed(2)}s">${d}</i>`; }).join('')}</div>`; } },
-    wrapKept: { html: (w) => `<div class="art-plan"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle cx="100" cy="100" r="82" class="art-ring" pathLength="100" style="stroke-dasharray:${Math.max(0, Math.min(100, w.rate))} 100"/></svg><span><b>${w.income > 0 ? `${w.rate}%` : '\u2013'}</b><small>${w.rate >= 0 ? 'kept' : 'over'}</small></span></div>` },
+    // Kept: a white ring of the income that stayed. Over: a red ring of how much more was spent than came in.
+    wrapKept: { html: (w) => {
+        const over = w.income > 0 && w.net < 0, pct = Math.abs(w.rate), fill = w.income > 0 ? Math.min(100, pct) : 0;
+        return `<div class="art-plan${over ? ' is-over' : ''}"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/>${fill ? `<circle cx="100" cy="100" r="82" class="art-ring" pathLength="100" style="stroke-dasharray:${fill} 100"/>` : ''}</svg><span><b>${w.income > 0 ? `${pct}%` : '\u2013'}</b><small>${over ? 'over' : 'kept'}</small></span></div>`;
+    } },
     member: { html: () => `<div class="art-member">${Array.from({ length: 12 }, (_, i) => `<s style="--a:${i * 30}deg;--d:${(i % 4) * 0.3}s"></s>`).join('')}${memberCard()}</div>` },
     report: { html: () => `<div class="art-page"><i></i><i></i><div>${[46, 82, 60, 95, 70].map((h, i) => `<b style="--h:${h}%;--d:${0.2 + i * 0.12}s"></b>`).join('')}</div><i></i><i></i><i></i><span>PDF</span></div>` },
     nolimit: { html: () => `<div class="art-open">${LIMITED_FEATURES.map(([ic, c, t], i) => `<span style="--c:${c};--d:${i * 0.12}s">${icon(ic)}<b>${escapeHtml(t)}</b><em>\u221e</em></span>`).slice(0, 4).join('')}</div>` },

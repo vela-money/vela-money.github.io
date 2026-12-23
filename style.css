@@ -8443,9 +8443,10 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 .story .onb-hero { --surface-2: rgba(255, 255, 255, 0.1); --text: #fff; --text-2: rgba(255, 255, 255, 0.75); --income: #4ade80; width: min(100%, 340px); }
 .story .onb-phone { background: rgba(16, 13, 28, 0.86); border-color: rgba(255, 255, 255, 0.16); }
 .art-plan { position: relative; display: grid; place-items: center; width: min(62vw, 32vh, 260px); aspect-ratio: 1; }
-.art-plan > svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.art-plan > svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .art-plan circle { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 17; }
 .art-plan .art-ring { stroke: #fff; stroke-linecap: round; stroke-dasharray: 72 100; animation: artFill 1.7s cubic-bezier(0.3, 0, 0.2, 1) both; filter: drop-shadow(0 0 10px var(--t2)); }
+.art-plan.is-over .art-ring { stroke: #ff5c7f; }
 @keyframes artFill { from { stroke-dasharray: 0 100; } }
 .art-plan > span { position: absolute; display: grid; justify-items: center; }
 .art-plan > span b { font-family: var(--font-display); font-size: 2.9rem; line-height: 1; }
