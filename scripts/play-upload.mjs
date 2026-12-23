@@ -45,6 +45,8 @@ console.log('Edit opened');
 if (show) {
   const { tracks = [] } = await call('GET', `${API}/edits/${edit.id}/tracks`);
   tracks.forEach((t) => (t.releases || []).forEach((x) => console.log(t.track, x.status, x.name, (x.versionCodes || []).join(','), JSON.stringify((x.releaseNotes || []).map((n) => n.text)))));
+  // Review state of each release (IN_REVIEW, PUBLISHED, NOT_APPROVED, QUEUED...)
+  for (const t of ['alpha', 'internal', 'production']) { try { const { releases = [] } = await call('GET', `${API}/tracks/${t}/releases`); releases.forEach((x) => console.log('state', t, x.releaseName, (x.releaseLifecycleState || '').replace('RELEASE_LIFECYCLE_STATE_', ''))); } catch (e) { console.log('state', t, e.message.slice(0, 160)); } }
   await call('DELETE', `${API}/edits/${edit.id}`);
   process.exit(0);
 }
@@ -60,5 +62,6 @@ if (!libraryOnly) await call('PUT', `${API}/edits/${edit.id}/tracks/${track}`, {
   releases: [{ versionCodes: [String(up.versionCode)], status: 'completed', ...(notes.length ? { releaseNotes: [{ language: 'en-US', text: notes.join('\n') }] } : {}) }],
 });
 if (!libraryOnly) console.log(`Release set on track "${track}"`);
-await call('POST', `${API}/edits/${edit.id}:commit${send || libraryOnly ? '' : '?changesNotSentForReview=true'}`);
+// Google cancels a running review by default; stop with an error instead, unless --restart-review.
+await call('POST', `${API}/edits/${edit.id}:commit?changesInReviewBehavior=${args.includes('--restart-review') ? 'CANCEL_IN_REVIEW_AND_SUBMIT' : 'ERROR_IF_IN_REVIEW'}${send || libraryOnly ? '' : '&changesNotSentForReview=true'}`);
 console.log(libraryOnly ? 'Saved in the app bundle library (no release yet).' : send ? 'Saved and sent for review.' : 'Saved, not sent for review yet.');
