@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.8.5">
+    <link rel="stylesheet" href="style.css?v=5.8.6">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -1341,6 +1341,13 @@
                 <div class="ph-step" id="setup-step-3" hidden>
                     <div class="field"><label class="field-label" for="setup-bank">Bank or account name</label><input type="text" id="setup-bank" class="input" list="setup-banks" autocomplete="off" maxlength="40" placeholder="Like Commercial Bank"><datalist id="setup-banks"></datalist></div>
                     <div class="field"><label class="field-label" for="setup-opening">Money in it now (<span id="setup-opening-cur">Rs.</span>)</label><input type="text" id="setup-opening" class="input" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="0.00"><span class="field-hint">Only the name and the balance. Vela never asks for your bank password, PIN or OTP.</span></div>
+                </div>
+                <div class="ph-step" id="setup-step-4" hidden>
+                    <div class="su-art" aria-hidden="true"><span class="su-msg"><svg class="ic"><use href="#i-bank"/></svg><i></i><i></i></span><span class="su-line"></span><span class="su-sail"><svg><use href="#logo-sail"/></svg></span></div>
+                    <p class="su-lead">You pay, your bank sends an alert, and Vela prepares the entry. Turn on one or both.</p>
+                    <ul class="su-ways" id="setup-ways"></ul>
+                    <p class="su-found" id="setup-found" role="status" hidden></p>
+                    <p class="su-safe"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-lock"/></svg><span>Read on this phone only. Codes and personal messages are ignored, and Vela asks before it adds anything.</span></p>
                 </div>
             </div>
             <div class="sheet-foot">
@@ -2627,6 +2634,7 @@
 
             <div class="auth-step" id="auth-step-2">
                 <!-- A small picture of Vela at work: a month's money and three entries landing (amounts filled in by app.js in the person's own money) -->
+                <div class="onb-wait" role="status"><svg aria-hidden="true"><use href="#logo-sail"/></svg><b>Getting Vela ready</b></div>
                 <div class="onb-hero" aria-hidden="true">
                     <div class="onb-phone">
                         <div class="onb-bal"><small>Left to spend this month</small><b data-onb="left">Rs. 84,250</b><i><span></span></i></div>
@@ -2660,7 +2668,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.8.5"></script>
+    <script src="app.js?v=5.8.6"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

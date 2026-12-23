@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.5';
+const APP_VERSION = '5.8.6';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -496,10 +496,11 @@ const fitAmounts = (els, heroes = []) => {
         let f = fontOf.get(fk);
         if (!f) {
             const cs = getComputedStyle(el);
-            f = { font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, ls: parseFloat(cs.letterSpacing) || 0, tabular: /tabular/.test(cs.fontVariantNumeric || '') };
+            f = { font: `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, size: parseFloat(cs.fontSize) || 0, ls: parseFloat(cs.letterSpacing) || 0, tabular: /tabular/.test(cs.fontVariantNumeric || '') };
             fontOf.set(fk, f);
         }
         it.font = f.font;
+        it.size = f.size;
         it.ls = f.ls;
         it.tabular = f.tabular;
     });
@@ -515,9 +516,10 @@ const fitAmounts = (els, heroes = []) => {
         };
         const pick = it.tries.find(([text, scale]) => width(text) * scale <= it.avail - 1) || it.tries[it.tries.length - 1];
         if (it.el.textContent !== pick[0]) it.el.textContent = pick[0];
-        it.el.style.fontSize = pick[1] === 1 ? '' : `${pick[1]}em`;
+        // From the amount's own size (an em would count from the text around it, and came out far too small).
+        it.el.style.fontSize = pick[1] === 1 ? '' : `${Math.round(it.size * pick[1] * 100) / 100}px`;
     });
-    bigs.forEach((el, i) => { if (bigSize[i]) el.style.fontSize = `${Math.max(18, Math.floor((bigSize[i] / bigOver[i]) * 0.98))}px`; });
+    bigs.forEach((el, i) => { if (bigSize[i]) el.style.fontSize = `${Math.max(18, Math.floor((bigSize[i] / bigOver[i]) * 0.96))}px`; });
 };
 const fitAmount = (el) => fitAmounts([el]);
 // Amounts set while a screen is being drawn are fitted together right after (one batch, not one each).
@@ -4058,7 +4060,12 @@ const applyLook = () => {
     if (look.accent === 'violet' || lookPlain() || lookLocked()) root.removeAttribute('data-accent'); else root.setAttribute('data-accent', look.accent);
     applyCustomAccent();
     if (look.font === 'vela' || lookLocked()) root.removeAttribute('data-font'); else { loadLookFont(look.font); root.setAttribute('data-font', look.font); }
+    const letters = `${look.size}|${root.getAttribute('data-font') || ''}`, first = !root.dataset.letters;
     root.style.fontSize = (LOOK_SIZES.find((s) => s[0] === look.size) || LOOK_SIZES[1])[2];
+    root.setAttribute('data-size', look.size); // the tight phone layouts in style.css follow it
+    // Other letters: every amount is measured again, or it stays cut (or small) until the next screen is drawn.
+    if (!first && root.dataset.letters !== letters) requestAnimationFrame(() => refitAmounts());
+    root.dataset.letters = letters;
     applyHomeLayout();
     cssVarCache.clear();
     recolorCharts();
@@ -7137,7 +7144,7 @@ const scanSms = async (show = true) => {
         } catch (e) { /* permission removed */ }
     }
     const q2 = smsPrefs(); q2.lastSync = Date.now(); saveSmsPrefs(q2);
-    if (show && smsQueue.length) showSmsSheet();
+    if (show && smsQueue.length && !inSetup()) showSmsSheet(); // while setting up they wait: the setup says how many
     refreshBankStatus();
     return added;
 };
@@ -7162,7 +7169,7 @@ const enableSmsTracking = async (on, agreed = false) => {
         }
         if (perm !== 'granted') {
             setSwitch($('switch-sms'), false);
-            showSmsHelp();
+            if (inSetup()) { setup.no.sms = true; paintSetupBank(); } else showSmsHelp();
             return;
         }
         const ln = nativePlugin('LocalNotifications');
@@ -7177,7 +7184,7 @@ const enableSmsTracking = async (on, agreed = false) => {
     showToast(on ? 'SMS tracking is on. Vela asks before adding anything.' : 'SMS tracking is off', 'success');
     if (on) {
         const n = await scanSms();
-        if (!n) showToast('No new bank transactions in the last 3 days.', 'info');
+        if (!n && !inSetup()) showToast('No new bank transactions in the last 3 days.', 'info');
     }
 };
 // When Android won't give SMS access: say how to allow it, and offer sharing or pasting instead.
@@ -7457,6 +7464,7 @@ const refreshBankStatus = async () => {
     } else bankStatus = null;
     await tickNewBankApps(plugin);
     if ($('bank-card')) renderBankConnections();
+    paintSetupBank();
     bankStatusKnown = true;
     renderBankNudge();
     return bankStatus;
@@ -13744,7 +13752,10 @@ const goToStep = (step) => {
     dots.hidden = step === 1;
     dots.querySelectorAll('span').forEach((d) => d.classList.toggle('active', Number(d.dataset.step) === step));
     $('auth-overlay-container').scrollTop = 0;
-    if (step === 2 && !devPreview()) setTimeout(welcomeStory, 60);
+    // The moving welcome is the page now. The older one under it is only a fallback: until Home is ready, a calm
+    // "Getting Vela ready" is there instead, so it never shows behind the story or after it.
+    $('auth-step-2').classList.toggle('is-story', step === 2 && !devPreview());
+    if (step === 2 && !devPreview()) setTimeout(() => { welcomeStory(); if (!story) $('auth-step-2').classList.remove('is-story'); }, 60);
 };
 
 // Vela needs an account: everyone signs in or creates one. Entries already on this phone stay and are sent to the
@@ -14932,6 +14943,7 @@ const askAboutIfNeeded = async (then = null, first = false) => {
     if (canSync() && (waOn === null || phoneAuthOn === null)) await askPhoneWays();
     if (!needAbout()) { if (then) then(); return; }
     $('about-count').hidden = !first;
+    $('about-count').textContent = `Step 1 of ${setupSteps()}`;
     openAbout(then);
 };
 const aboutSave = async () => {
@@ -15155,20 +15167,50 @@ const mailMoveCheck = async () => {
     mailMove.busy = false;
 };
 /* ---- Setting Vela up, right after a new account is made (the same for Google, email and phone): About you (1), then
-   the money you use and a monthly budget (2), your main account and what is in it (3), then the PIN (4). ---- */
-const setup = { then: null, step: 2 };
+   the money you use and a monthly budget (2), your main account and what is in it (3), in the Android app how the
+   bank's payments come in (4: bank SMS, bank app alerts, or later), then the PIN (the last one). ---- */
+const setup = { then: null, step: 2, no: {} };
+const inSetup = () => isSheetOpen('modal-setup');
+const setupHasBank = () => !!smsPlugin() && !(bankStatus && bankStatus.smsAvailable === false && bankStatus.notifAvailable === false);
+const setupSteps = () => (setupHasBank() ? 5 : 4);
+// The two ways, each with what Android really says about it (never "on" before it is).
+const paintSetupBank = () => {
+    if (!inSetup() || setup.step !== 4) return;
+    const s = bankStatus || {}, apps = s.apps || [], sms = smsConnState(bankStatus), ntf = ntfConnState(bankStatus);
+    const way = (k, ic, tint, title, text, st) => {
+        const on = st.state === 'on', fix = st.state === 'warn' || (setup.no[k] && !on);
+        return `<li class="su-way${on ? ' is-on' : ''}" style="--tint:${tint}"><span class="su-ic" aria-hidden="true">${icon(ic)}</span><span class="su-text"><b>${title}</b><span>${text}</span>${fix ? `<em>${escapeHtml(k === 'sms' ? 'Android has not allowed it yet. Try again, or do it later in Settings.' : !apps.length ? 'No bank app was found on this phone.' : `${st.state === 'warn' ? st.text : 'Not allowed yet'}. Switch on Vela Money in the list Android opens.`)}</em>` : ''}</span>${on
+            ? `<span class="su-on">${icon('i-check', 'ic ic-sm')}On</span>` : `<button type="button" class="btn btn-secondary btn-sm" data-setup-bank="${k}">${fix ? 'Try again' : 'Turn on'}</button>`}</li>`;
+    };
+    const names = apps.slice(0, 3).map((a) => a.name).join(', ');
+    $('setup-ways').innerHTML = [
+        s.smsAvailable === false ? '' : way('sms', 'i-file', '#22c55e', 'Bank SMS', 'Vela reads the SMS your bank sends for each payment.', sms),
+        s.notifAvailable === false ? '' : way('ntf', 'i-bell', '#8b5cf6', 'Bank app alerts', names ? `Found on this phone: ${escapeHtml(names)}${apps.length > 3 ? ` and ${apps.length - 3} more` : ''}.` : 'Alerts from your bank\u2019s own app, like ePassbook.', ntf)
+    ].join('');
+    const any = sms.state === 'on' || ntf.state === 'on';
+    $('setup-found').hidden = !smsQueue.length;
+    $('setup-found').textContent = smsQueue.length ? `${plural(smsQueue.length, 'payment')} found already. You can check and add ${smsQueue.length === 1 ? 'it' : 'them'} after this.` : '';
+    $('btn-setup-skip').hidden = any;
+    $('btn-setup-go').hidden = !any;
+};
 const setupShow = (step) => {
     setup.step = step;
     $('setup-step-2').hidden = step !== 2;
     $('setup-step-3').hidden = step !== 3;
-    $('setup-count').textContent = `Step ${step} of 4`;
-    $('setup-title').textContent = step === 2 ? 'Your money' : 'Your main account';
+    $('setup-step-4').hidden = step !== 4;
+    $('setup-count').textContent = `Step ${step} of ${setupSteps()}`;
+    $('setup-title').textContent = step === 2 ? 'Your money' : step === 3 ? 'Your main account' : 'Let your bank do the typing';
+    $('btn-setup-skip').hidden = $('btn-setup-go').hidden = false;
+    $('btn-setup-skip').textContent = step === 4 ? 'Do this later' : 'Skip';
+    document.querySelector('#modal-setup .sheet-body').scrollTop = 0;
+    if (step === 4) { paintSetupBank(); refreshBankStatus(); }
     if (step === 3) $('setup-opening-cur').textContent = symbolFor(dcur()).trim();
 };
 const setupBudgetFill = () => { $('setup-budget').value = String(tidyBudget(convertAmount(state.config.budget, budgetCur(), normCur($('setup-currency').value)))); };
 const openSetup = (then = null) => {
     if (state.transactions.length || state.accounts.length > 1) { if (then) then(); return; } // not a new account
     setup.then = then;
+    setup.no = {};
     $('setup-currency').innerHTML = Object.keys(CURRENCIES).map((c) => `<option value="${c}"${c === dcur() ? ' selected' : ''}>${c} · ${escapeHtml(CURRENCIES[c].name)}</option>`).join('');
     setupBudgetFill();
     $('setup-bank').value = '';
@@ -15182,7 +15224,10 @@ const setupClosed = () => {
     setup.then = null;
     if (t) setTimeout(t, 350);
 };
+// After the account: the bank step in the Android app, or done.
+const setupBankOrDone = () => { if (setupHasBank()) setupShow(4); else closeSheet('modal-setup'); };
 const setupNext = () => {
+    if (setup.step === 4) { closeSheet('modal-setup'); return; }
     if (setup.step === 2) {
         const value = toNumber($('setup-budget').value.replace(/,/g, ''), NaN);
         if (!(value > 0)) { fieldError($('setup-budget'), 'Enter how much you want to spend in a month, more than zero.'); return; }
@@ -15207,9 +15252,9 @@ const setupNext = () => {
     else state.accounts.push({ id: generateId(), name, kind: 'bank', createdAt: Date.now(), ...now });
     state.syncSettings = true;
     saveState(); flushSync(); renderActive();
-    closeSheet('modal-setup');
+    setupBankOrDone();
 };
-const setupSkip = () => { if (setup.step === 2) setupShow(3); else closeSheet('modal-setup'); };
+const setupSkip = () => { if (setup.step === 2) setupShow(3); else if (setup.step === 3) setupBankOrDone(); else closeSheet('modal-setup'); };
 const setAuthMode = (mode) => {
     const signin = mode === 'signin';
     $('btn-toggle-signin').setAttribute('aria-pressed', String(signin));
@@ -15694,7 +15739,7 @@ const newsIfAny = (tries = 0) => {
     openNews(since);
 };
 // A new account: the story in front of the plain welcome page. Its end (or closing it) starts Vela.
-const welcomeStory = () => openStory({ slides: WELCOME(), name: 'Vela Money', last: 'Start using Vela', done: () => { markNews(); if ($('auth-step-2').classList.contains('active')) $('btn-complete-onboarding').click(); } });
+const welcomeStory = () => openStory({ slides: WELCOME(), name: 'Vela Money', last: 'Start using Vela', done: () => { markNews(); if ($('auth-step-2').classList.contains('active')) { $('btn-complete-onboarding').click(); setTimeout(() => $('auth-step-2').classList.remove('is-story'), 20000); } } });
 
 // Vela's own emails (welcome, Premium), sent by the vela-mail Edge Function to the signed-in person's own
 // address only. Quiet if mail isn't set up on the server yet; the server sends each one once.
@@ -17282,7 +17327,7 @@ const initEvents = () => {
     let refitTimer = null;
     window.addEventListener('resize', () => { clearTimeout(refitTimer); refitTimer = setTimeout(() => refitAmounts(), 150); });
     // The display font arrives after the first paint and is wider than the fallback: fit the amounts again then.
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => refitAmounts()).catch(() => {});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { refitAmounts(); document.fonts.addEventListener('loadingdone', () => { clearTimeout(refitTimer); refitTimer = setTimeout(() => refitAmounts(), 60); }); }).catch(() => {});
     document.addEventListener('click', (e) => {
         const el = e.target.closest('button, [data-tab], [data-goto]');
         if (!el) return;
@@ -18063,6 +18108,7 @@ const initEvents = () => {
     $('setup-currency').addEventListener('change', setupBudgetFill);
     $('btn-setup-go').addEventListener('click', setupNext);
     $('btn-setup-skip').addEventListener('click', setupSkip);
+    $('setup-ways').addEventListener('click', (e) => { const b = e.target.closest('[data-setup-bank]'); if (!b) return; haptic(); if (b.dataset.setupBank === 'sms') enableSmsTracking(true); else { setup.no.ntf = !((bankStatus && bankStatus.apps) || []).length; enableNotifTracking(true); } });
     $('btn-del-go').addEventListener('click', delNext);
     $('btn-del-back').addEventListener('click', delBack);
     $('del-send').addEventListener('click', delSendCode);

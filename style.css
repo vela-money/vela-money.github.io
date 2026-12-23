@@ -4411,9 +4411,9 @@ body:has(#modal-quick-add.active) .fab .ic { transform: rotate(135deg); }
 @keyframes bot-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .bot-msg, .bot-typing span { animation: none; } }
 
-/* Small phones (360 px wide or less): the page title and the exchange rate get the room. The Vela mark is already the
+/* Small phones (up to 430 px wide): the page title and the exchange rate get the room. The Vela mark is already the
    app's icon, and the buttons stay at least 40 px for easy tapping. */
-@media (max-width: 360px) {
+@media (max-width: 430px) {
     .appbar .appbar-lead > .brand-mark { display: none; }
     .appbar .appbar-actions { gap: 6px; }
     .appbar .icon-btn { width: 40px; height: 40px; }
@@ -8712,3 +8712,126 @@ body.is-premium .lcard-pro { display: none; }
 .premium-open:focus-visible::after { outline: 2px solid var(--primary); outline-offset: 2px; }
 .premium-grid li { transition: transform 0.15s ease; }
 .premium-grid li:has(.premium-open:active) { transform: scale(0.98); }
+
+/* ---- Every text size on every phone (Small, Normal, Large, Larger; 320 px and up). ----
+   Nothing is squeezed into a narrow column or cut in the middle of a word: what doesn't fit beside goes below.
+   data-size is on <html> (applyLook). Rows wrap by themselves, so the phone's own bigger text works too. */
+@media (max-width: 767px) {
+    /* The top bar: the page's name and the rate are always whole. */
+    .appbar .page-title { font-size: min(var(--fs-xl), 5.7vw); }
+    .appbar .rate-chip { font-size: max(10px, min(var(--fs-xs), 3vw)); }
+    .appbar .currency-chip { font-size: min(var(--fs-sm), 16px); }
+    :root:is([data-size="large"], [data-size="larger"]) .appbar .appbar-lead > .brand-mark { display: none; }
+    :root:is([data-size="large"], [data-size="larger"]) .appbar .appbar-actions { gap: 6px; }
+
+    /* Names in small tiles and in the rows of a list go to a second line instead of losing their end. */
+    .cat-picker { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+    .brand-choice > span:last-child, .pay-name { white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .sec-line-name > span, .metric-sub { white-space: normal; }
+    .fund-stats, .fund-split { grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr)); }
+    .card-head { flex-wrap: wrap; }
+    .card-head > .btn { flex: none; }
+    .split-name > span, .sec-h-main > span { white-space: normal; }
+    .fund-check { grid-template-columns: minmax(0, 1fr); }
+    .fund-check-row { flex-wrap: wrap; row-gap: 0; }
+    .fund-check-row > span { flex: 1 1 7.6rem; min-width: 0; }
+    #bubbles-top .bubble-tile-amt { font-size: min(var(--fs-lg), 4.5vw); }
+    .tx .tx-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .cat-manage-list .row-label > span { white-space: normal; }
+    .divide-total { flex-wrap: wrap; }
+    .divide-total strong { white-space: nowrap; }
+    #category-breakdown .breakdown-val, #income-breakdown .breakdown-val, #section-breakdown .breakdown-val { font-size: min(var(--fs-lg), 4.4vw); }
+
+    /* Accounts: the name has the row, the balance is under it. */
+    .acc-list .acc-row .row-btn { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--sp-3); row-gap: 2px; padding: 10px; }
+    .acc-list .acc-row .row-btn > :first-child { grid-column: 1; grid-row: 1 / span 2; }
+    .acc-list .acc-row .row-label { grid-column: 2; grid-row: 1; }
+    .acc-list .acc-row .row-label > span { overflow-wrap: break-word; }
+    .acc-list .acc-row .row-label > span:first-child { font-size: min(1em, 5.2vw); }
+    .acc-list .acc-row { gap: 0; }
+    .acc-list .acc-edit, .acc-list .acc-gap { width: 40px; }
+    .acc-list .acc-row .row-btn > .amount { grid-column: 2; grid-row: 2; justify-self: start; white-space: nowrap; font-weight: 700; }
+    .acc-list .acc-row .acc-current { grid-column: 1; grid-row: 1 / span 2; align-self: center; justify-self: end; margin: 30px -5px 0 0; box-shadow: 0 0 0 2px var(--bg-elevated); z-index: 1; } /* on the corner of the logo */
+
+    /* Which account you see */
+    .view-bar .view-bar-text .amount { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* A label and its amount */
+    .fx-row { flex-wrap: wrap; row-gap: 0; }
+    .fx-row > span:first-child { flex: 1 1 8rem; min-width: 0; }
+    .fx-row > .amount { margin-left: auto; }
+    .goal-figures { flex-wrap: wrap; row-gap: 0; }
+    .goal-figures .amount { white-space: nowrap; }
+    .subs-card { flex-wrap: wrap; row-gap: 4px; }
+    .subs-card .row-label { flex: 1 1 9rem; }
+    .subs-card .amount { margin-left: auto; }
+
+    /* Buttons side by side keep all their words; one that doesn't fit takes the next line. */
+    .row-actions, .trip-actions, .sec-divide-actions, .sheet-foot { flex-wrap: wrap; }
+    .row-actions .btn, .sec-summary .row-actions .btn, .trip-actions .btn, .sec-divide-actions .btn, .sheet-foot .btn:not(.btn-danger) { min-width: max-content; }
+    .sec-home > .btn { height: auto; min-height: 46px; white-space: normal; padding-top: 8px; padding-bottom: 8px; }
+
+    /* Forms: two boxes side by side only while both can be read */
+    .field-label { flex-wrap: wrap; }
+    .cat-option .cat-option-box > span:last-child { padding: 0; }
+    .look-card > .btn { height: auto; white-space: normal; }
+    .field-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr)); }
+
+    /* Bank connections */
+    .bank-head { flex-wrap: wrap; }
+    .bank-id { flex: 1 1 9rem; }
+    .bank-chips, .bank-privacy { min-width: 0; }
+    .bank-chip { max-width: 100%; }
+    .bank-chip.is-more { white-space: normal; }
+    .look-go { grid-template-columns: repeat(auto-fit, minmax(max(58px, 4.4rem), 1fr)); }
+}
+.su-art { display: flex; align-items: center; justify-content: center; height: 104px; margin-bottom: 14px; border-radius: 24px; color: #fff; background: linear-gradient(120deg, #1f9d63, #5b3fd6 62%, #c2265f); overflow: hidden; }
+.su-msg { display: flex; align-items: center; gap: 7px; padding: 10px 14px; border-radius: 16px 16px 16px 5px; background: rgba(255, 255, 255, 0.2); }
+.su-msg .ic { width: 20px; height: 20px; }
+.su-msg i { width: 34px; height: 7px; border-radius: 9px; background: rgba(255, 255, 255, 0.85); }
+.su-msg i + i { width: 18px; opacity: 0.6; }
+.su-line { position: relative; width: 62px; height: 2px; margin: 0 10px; background: rgba(255, 255, 255, 0.3); }
+.su-line::after { content: ''; position: absolute; top: -4px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: suGo 1.9s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+@keyframes suGo { 0% { transform: translateX(0); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(52px); opacity: 0; } }
+.su-sail { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: #fff; }
+.su-sail svg { width: 34px; height: 34px; }
+.su-lead { margin: 0 0 12px; color: var(--text-2); }
+.su-ways { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.su-way { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px; border-radius: 20px; background: var(--surface-2); border: 1px solid var(--border); }
+.su-way.is-on { border-color: color-mix(in srgb, var(--tint) 60%, transparent); background: color-mix(in srgb, var(--tint) 12%, var(--surface)); }
+.su-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--tint); background: color-mix(in srgb, var(--tint) 18%, transparent); }
+.su-text { flex: 1 1 9rem; min-width: 0; display: grid; gap: 2px; }
+.su-text > span { font-size: var(--fs-sm); color: var(--text-2); }
+.su-text > em { font-style: normal; font-size: var(--fs-sm); font-weight: 600; color: var(--warning); }
+.su-way > .btn { flex: 0 0 auto; margin-left: auto; min-height: 44px; }
+.su-on { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--income); }
+.su-found { margin: 12px 0 0; font-weight: 600; color: var(--income); }
+.su-safe { display: flex; gap: 8px; margin: 14px 0 0; font-size: var(--fs-sm); color: var(--text-3); }
+.su-safe .ic { flex: none; margin-top: 2px; }
+/* The older welcome page stays out of sight while the moving one is on, and until Home opens. */
+.onb-wait { display: none; }
+#auth-step-2.is-story > * { display: none; }
+#auth-step-2.is-story > .onb-wait { display: grid; justify-items: center; align-content: center; gap: 16px; min-height: 50vh; }
+.onb-wait svg { width: 64px; height: 64px; animation: velaBob 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .su-line::after, .onb-wait svg { animation: none; } .su-line::after { left: 26px; } }
+
+/* The bottom bar: the chosen tab's word is whole on 360 px phones too. */
+@media (min-width: 360px) and (max-width: 385px) { .tab { flex-basis: 45px; } .tab-icon { width: 34px !important; }
+    html .tabbar .tab, html[data-theme] .tabbar .tab { font-size: 12.5px !important; } html .tabbar .tab.active { padding-left: 8px !important; padding-right: 8px !important; } }
+
+/* The tightest: a small phone, or bigger letters on a usual one. */
+@media (max-width: 345px) {
+    .summary-strip.hero-card .summary-item { padding-left: 8px; padding-right: 6px; }
+    .acc-list .acc-row .row-btn { padding-right: 4px; }
+    .acc-list .acc-edit, .acc-list .acc-gap { width: 36px; }
+    .pay-row { grid-template-columns: auto minmax(0, 1fr); }
+    .pay-row > .pay-end { grid-column: 2; justify-self: start; text-align: left; align-items: flex-start; }
+    .view-bar .view-bar-switch { font-size: 0; padding: 8px; gap: 0; }
+    .month-nav { flex-wrap: wrap; }
+    .month-nav .month-label { order: -1; flex: 1 0 100%; }
+}
+@media (max-width: 400px) {
+    :root:is([data-size="large"], [data-size="larger"]) .view-bar .view-bar-switch { font-size: 0; padding: 8px; gap: 0; }
+    :root:is([data-size="large"], [data-size="larger"]) .month-nav { flex-wrap: wrap; }
+    :root:is([data-size="large"], [data-size="larger"]) .month-nav .month-label { order: -1; flex: 1 0 100%; }
+}

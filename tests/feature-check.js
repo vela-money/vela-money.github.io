@@ -975,8 +975,8 @@ export async function run() {
         g('switchTab')('settings'); await wait(200);
         const { calls } = fakeBankPlugin({ smsEnabled: false, smsPermission: 'denied', restrictedSettings: 'restricted' });
         await g('enableSmsTracking')(true); await wait(300);
-        if (g('isConfirmOpen')()) $('btn-confirm-cancel').click();
-        await wait(200);
+        if (g('isConfirmOpen')()) $('btn-confirm-ok').click(); // yes to Vela's own question, then Android is asked
+        await wait(500);
         const asked = calls.requested === 1;
         const st = window.Capacitor.Plugins.SmsReader;
         (await st.status()).smsEnabled = true;
@@ -5022,6 +5022,33 @@ export async function run() {
         st.transactions = keep.t; st.accounts = keep.a; Object.assign(st.config, { budget: keep.b, budgetCurrency: keep.bc, budgetMode: keep.m, currency: keep.c });
         g('saveState')(); g('renderActive')();
         return (skipped && shown && budget && made) || `skipped ${skipped}, shown ${shown}, budget ${budget}, account ${made} (went ${went})`;
+    });
+
+    await T('New account setup in the Android app: a bank step with SMS and app alerts, on only when Android allowed it; what is found waits until the setup is done', async () => {
+        const st = s(); const keep = { t: st.transactions, a: st.accounts, cap: window.Capacitor, sms: localStorage.getItem('vela-sms') }; let went = 0;
+        const phone = { smsAvailable: true, smsEnabled: false, smsPermission: 'prompt', notifAvailable: true, notifEnabled: false, notifAccess: false, notifState: 'not_requested', listenerConnected: false, postNotifications: true, apps: [{ pkg: 'x', name: 'ComBank Digital', bank: 'Commercial Bank', selected: true }] };
+        const plugin = { status: async () => ({ ...phone }), checkPermissions: async () => ({ sms: phone.smsPermission }), requestPermissions: async () => { phone.smsPermission = phone.next; return { sms: phone.next }; }, setEnabled: async ({ enabled }) => { phone.smsEnabled = enabled; }, setNotifTracking: async ({ enabled }) => { phone.notifEnabled = enabled; }, openNotificationAccess: async () => { phone.opened = true; }, getPending: async () => ({ messages: [] }), readInbox: async () => ({ messages: [] }), clearHandled: async () => {}, setPaused: async () => {} };
+        let out;
+        try {
+            window.Capacitor = { isNativePlatform: () => true, Plugins: { SmsReader: plugin } }; await g('refreshBankStatus')();
+            st.transactions = []; st.accounts = [{ id: 'acc-cash', name: 'Cash', kind: 'cash', currency: g('dcur')(), opening: 0, createdAt: 0 }];
+            g('openSetup')(() => { went++; }); await wait(350); const five = /of 5/.test($('setup-count').textContent);
+            $('btn-setup-skip').click(); await wait(60); $('btn-setup-skip').click(); await wait(200);
+            const btn = (k) => document.querySelector(`[data-setup-bank="${k}"]`);
+            const shown = !$('setup-step-4').hidden && !!btn('sms') && !!btn('ntf') && /ComBank Digital/.test($('setup-ways').textContent) && $('btn-setup-go').hidden && /later/.test($('btn-setup-skip').textContent);
+            const agree = async () => { await wait(250); $('btn-confirm-ok').click(); await wait(500); };
+            phone.next = 'denied'; btn('sms').click(); await agree(); const refused = !!btn('sms') && /not allowed it yet/.test($('setup-ways').textContent) && g('isSheetOpen')('modal-setup');
+            phone.next = 'granted'; btn('sms').click(); await agree(); const on = !btn('sms') && !$('btn-setup-go').hidden && $('btn-setup-skip').hidden && g('isSheetOpen')('modal-setup');
+            btn('ntf').click(); await agree(); const asked = phone.opened === true && !!btn('ntf');
+            Object.assign(phone, { notifAccess: true, notifState: 'granted', listenerConnected: true }); await g('refreshBankStatus')(); await wait(50); const both = !btn('ntf');
+            $('btn-setup-go').click(); await wait(900); const done = went === 1 && !g('isSheetOpen')('modal-setup');
+            out = (five && shown && refused && on && asked && both && done) || JSON.stringify({ five, shown, refused, on, asked, both, done, text: $('setup-ways').textContent });
+        } finally {
+            if (g('isSheetOpen')('modal-setup')) await close('modal-setup');
+            const q = g('smsPrefs')(); q.enabled = false; q.smsRequestedAt = 0; g('saveSmsPrefs')(q);
+            window.Capacitor = keep.cap; await g('refreshBankStatus')(); st.transactions = keep.t; st.accounts = keep.a; g('saveState')(); g('renderActive')();
+        }
+        return out;
     });
 
     await T('PDPA: sign-in needs the privacy tick; Vela AI asks once before sending anything to Google', async () => {
