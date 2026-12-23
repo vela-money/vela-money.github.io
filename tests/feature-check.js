@@ -2091,10 +2091,12 @@ export async function run() {
             $('auth-overlay-container').classList.remove('active');
             s().accounts = [{ id: 'ws-a', name: 'Wrap Bank', kind: 'bank', currency: cur, opening: 100000, createdAt: 0 }]; s().recurring = []; s().savings = [];
             const lm = new Date(y, m - 1, 1); const L = (d) => iso(new Date(lm.getFullYear(), lm.getMonth(), d)); const P = iso(new Date(y, m - 2, 4));
-            s().transactions = [ex('w1', 'Keells', 100, L(3)), ex('w2', 'keells', 200, L(3)), ex('w3', 'Keells', 300, L(9)), ex('w4', 'Bus', 50, L(10), 'Travel'), { ...ex('w5', 'Pay', 1300, L(1), 'Salary'), type: 'income' }, ex('w6', 'Old', 400, P), { ...ex('w7', 'Move', 999, L(4), 'Transfer'), type: 'transfer', toAccountId: 'ws-a' }];
+            s().transactions = [ex('w1', 'Keells', 100, L(3)), ex('w2', 'keells', 200, L(3), 'Food', { beforeBalance: true }), ex('w3', 'Keells', 300, L(9)), ex('w4', 'Bus', 50, L(10), 'Travel'), { ...ex('w5', 'Pay', 1300, L(1), 'Salary'), type: 'income' }, ex('w6', 'Old', 400, P), { ...ex('w7', 'Move', 999, L(4), 'Transfer'), type: 'transfer', toAccountId: 'ws-a' }];
             g('saveState')(); g('setViewAccount')('all');
             const w = g('wrapData')(lm.getFullYear(), lm.getMonth());
-            const numbers = w.spent === 650 && w.income === 1300 && w.prev === 400 && w.shop.n === 3 && w.shop.sum === 600 && w.top.d === 3 && w.top.v === 300 && w.cats[0][0] === 'Food' && w.quiet === g('daysInMonth')(lm.getFullYear(), lm.getMonth()) - 3;
+            const same = g('monthStats')(lm.getFullYear(), lm.getMonth()).spent === w.spent; // an entry already in the balance is still spending, as on Insights
+            const q = g('smsQueue'); q.push({ id: 'wq', type: 'expense', date: L(5), amount: 5, currency: cur }); const told = /^1 bank payment still waiting/.test(g('wrapSlides')(w)[0].note); q.pop(); const quietNote = q.length || !g('wrapSlides')(w)[0].note;
+            const numbers = same && told && quietNote && w.spent === 650 && w.income === 1300 && w.prev === 400 && w.shop.n === 3 && w.shop.sum === 600 && w.top.d === 3 && w.top.v === 300 && w.cats[0][0] === 'Food' && w.quiet === g('daysInMonth')(lm.getFullYear(), lm.getMonth()) - 3;
             s().config.premiumDemo = null; const free = g('wrapSlides')(w); const two = free.length === 3 && /Premium/.test(free[2].title);
             s().config.premiumDemo = { plan: 'year', method: 'card', since: Date.now(), test: true }; const all = g('wrapSlides')(w); const full = all.length === 6 && /Food/.test(all[2].title) && /3 times/.test(all[3].text) && /50%/.test(all[5].text);
             // forecast: 10 a day for the last 10 days

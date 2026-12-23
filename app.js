@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.3';
+const APP_VERSION = '5.8.4';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15582,7 +15582,8 @@ const wrapData = (y, m) => {
     const keep = scopeAll;
     scopeAll = true; // the whole person, not one account
     try {
-        const inIt = (yy, mm) => viewTx().filter((t) => inMonth(t, yy, mm) && !isUpcoming(t) && !t.beforeBalance);
+        // The same entries as the rest of Insights. One already inside a typed balance was still spent this month.
+        const inIt = (yy, mm) => viewTx().filter((t) => inMonth(t, yy, mm) && !isUpcoming(t));
         const list = inIt(y, m), out = list.filter((t) => t.type === 'expense'), spent = sumDisplay(out), income = sumDisplay(list.filter((t) => t.type === 'income'));
         const before = new Date(y, m - 1, 1), prev = sumDisplay(inIt(before.getFullYear(), before.getMonth()).filter((t) => t.type === 'expense'));
         const cats = {}, shops = {}, days = {};
@@ -15603,8 +15604,11 @@ const wrapData = (y, m) => {
 const wrapSlides = (w) => {
     const diff = w.spent - w.prev, part = (v) => (w.spent > 0 ? Math.round((v / w.spent) * 100) : 0);
     const net = w.income - w.spent, rate = w.income > 0 ? Math.round((net / w.income) * 100) : 0;
+    // Bank messages found but not added yet are not in these numbers: say so.
+    const wait = smsQueue.filter((i) => i.type === 'expense' && i.date && inMonth(i, w.y, w.m)).length;
+    const note = wait ? `${plural(wait, 'bank payment')} still waiting for you to add, not counted here.` : '';
     const first = [
-        { art: 'wrapHello', data: w, tint: '#8b3dff', tint2: '#ff2a5f', title: `Your ${w.name}`, text: `${plural(w.n, 'entry', 'entries')}${w.live ? ' so far' : ''}. Here is the story of your money.` },
+        { art: 'wrapHello', data: w, note, tint: '#8b3dff', tint2: '#ff2a5f', title: `Your ${w.name}`, text: `${plural(w.n, 'entry', 'entries')}${w.live ? ' so far' : ''}. Here is the story of your money.` },
         { art: 'wrapSpent', data: w, tint: '#ff2a5f', tint2: '#ff8a3d', title: w.live ? 'You spent so far' : 'You spent', text: !w.prev ? 'This is your first month to compare with.' : Math.abs(diff) < 1 ? 'The same as the month before.' : `${wrapMoney(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${w.live ? 'the whole month before' : 'the month before'}.` }
     ];
     if (!isPremium()) return first.concat({ art: 'premium', tint: '#7b2cbf', tint2: '#ff2a5f', title: 'The rest is in Premium', text: 'Where it went, your favorite place, your quiet days, and what you kept.', go: ['See Premium', () => openPremium()] });
