@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.6';
+const APP_VERSION = '5.8.7';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15394,6 +15394,8 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.7', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ec4899', tint2: '#8b3dff', title: 'Your story counts everything', text: 'Every payment of the month is in it now, also one from before you typed your balance. Bank payments still waiting are one tap away.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
+    { v: '5.8.7', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Bigger text, still neat', text: 'All four text sizes fit your phone now, on every screen.', go: ['Customize', () => openLook('color')] },
     { v: '5.8.2', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Bank SMS, read for you', text: 'Turn on SMS tracking in Settings and Vela reads your bank SMS on this phone and prepares each entry. You confirm it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
     { v: '5.8.2', art: 'colors', tint: '#ec4899', tint2: '#8b3dff', title: 'Customize, with a new look', text: 'Your look card shows your color, font and animation, and every part has its own bright button, inside and out.', go: ['See it', () => switchTab('settings')] },
     { v: '5.8.2', art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'New versions, every time', text: 'Each time you open Vela, it checks for a newer version and shows what is in it, until you update.', android: true, go: ['Open Settings', () => switchTab('settings')] },
@@ -15657,7 +15659,7 @@ const wrapSlides = (w) => {
     const wait = smsQueue.filter((i) => i.type === 'expense' && i.date && inMonth(i, w.y, w.m)).length;
     const note = wait ? `${plural(wait, 'bank payment')} still waiting for you to add, not counted here.` : '';
     const first = [
-        { art: 'wrapHello', data: w, note, tint: '#8b3dff', tint2: '#ff2a5f', title: `Your ${w.name}`, text: `${plural(w.n, 'entry', 'entries')}${w.live ? ' so far' : ''}. Here is the story of your money.` },
+        { art: 'wrapHello', data: w, note, tint: '#8b3dff', tint2: '#ff2a5f', title: `Your ${w.name}`, text: `${plural(w.n, 'entry', 'entries')}${w.live ? ' so far' : ''}. Here is the story of your money.`, go: wait ? ['Add them', () => showSmsSheet()] : null },
         { art: 'wrapSpent', data: w, tint: '#ff2a5f', tint2: '#ff8a3d', title: w.live ? 'You spent so far' : 'You spent', text: !w.prev ? 'This is your first month to compare with.' : Math.abs(diff) < 1 ? 'The same as the month before.' : `${wrapMoney(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${w.live ? 'the whole month before' : 'the month before'}.` }
     ];
     if (!isPremium()) return first.concat({ art: 'premium', tint: '#7b2cbf', tint2: '#ff2a5f', title: 'The rest is in Premium', text: 'Where it went, your favorite place, your quiet days, and what you kept.', go: ['See Premium', () => openPremium()] });

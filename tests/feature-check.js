@@ -2095,7 +2095,7 @@ export async function run() {
             g('saveState')(); g('setViewAccount')('all');
             const w = g('wrapData')(lm.getFullYear(), lm.getMonth());
             const same = g('monthStats')(lm.getFullYear(), lm.getMonth()).spent === w.spent; // an entry already in the balance is still spending, as on Insights
-            const q = g('smsQueue'); q.push({ id: 'wq', type: 'expense', date: L(5), amount: 5, currency: cur }); const told = /^1 bank payment still waiting/.test(g('wrapSlides')(w)[0].note); q.pop(); const quietNote = q.length || !g('wrapSlides')(w)[0].note;
+            const q = g('smsQueue'); q.push({ id: 'wq', type: 'expense', date: L(5), amount: 5, currency: cur }); const hi = g('wrapSlides')(w)[0], told = /^1 bank payment still waiting/.test(hi.note) && !!hi.go && hi.go[0] === 'Add them'; q.pop(); const quietNote = q.length || !g('wrapSlides')(w)[0].note;
             const ring = (net, rate, income = 100) => { const d = document.createElement('div'); d.innerHTML = g('STORY_ART').wrapKept.html({ net, rate, income }); const r = d.querySelector('.art-ring'); return `${r ? parseFloat(r.style.strokeDasharray) : 0} ${d.textContent}`; };
             const rings = ring(-43, -43) === '43 43%over' && ring(50, 50) === '50 50%kept' && ring(-250, -250) === '100 250%over' && /^0 /.test(ring(-5, 0, 0));
             const numbers = rings && same && told && quietNote && w.spent === 650 && w.income === 1300 && w.prev === 400 && w.shop.n === 3 && w.shop.sum === 600 && w.top.d === 3 && w.top.v === 300 && w.cats[0][0] === 'Food' && w.quiet === g('daysInMonth')(lm.getFullYear(), lm.getMonth()) - 3;
