@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.7';
+const APP_VERSION = '5.8.8';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15914,7 +15914,8 @@ const TOUR_STEPS = () => [
     { icon: 'logo', tint: '#b17aff', title: 'Welcome to Vela', text: 'A quick look around, one part at a time. You can jump to the next tab, or skip it any time.' },
     { tab: 'dashboard', target: '#tab-dashboard .hero, #dk-bal', icon: 'i-wallet', tint: '#b17aff', title: 'Your month at a glance', text: "What came in, what went out and what's left this month. Tap the eye to hide amounts when someone is looking." },
     { tab: 'dashboard', target: '#tab-dashboard .view-bar, #dk-pills', optional: true, icon: 'i-card', tint: '#22c8e5', title: 'All accounts, or one', text: 'Cash, bank accounts and cards: see them all together, or switch to just one.' },
-    { tab: 'dashboard', target: '#tab-dashboard .home-actions, .fab', icon: 'i-plus', tint: '#22c55e', title: 'Add money in and out', text: 'Tap Income or Expense (or the + button on any screen). Type the amount and Vela picks the category for you.' },
+    { tab: 'dashboard', target: '#tab-dashboard .home-actions, .fab, #tab-dashboard .dk-new, .sidebar [data-action="quick-add"]', icon: 'i-plus', tint: '#22c55e', title: 'Add money in and out',
+        text: window.matchMedia('(min-width: 1100px)').matches ? 'Press New entry (the + at the side, on every screen). Type the amount and Vela picks the category for you.' : 'Tap Income or Expense (or the + button on any screen). Type the amount and Vela picks the category for you.' },
     { tab: 'dashboard', target: '#tab-dashboard .recent-card, #dk-recent', optional: true, icon: 'i-list', tint: '#f59e0b', title: 'Recent entries', text: 'Your latest payments. Tap one to change it, add a receipt photo or mark it paid.' },
     { tab: 'dashboard', target: '#dash-fixed > *', optional: true, icon: 'i-repeat', tint: '#ff4d79', title: 'Fixed bills this month', text: 'Rent, phone, subscriptions: what is paid and what is still due. Vela reminds you before each one.' },
     { tab: 'dashboard', target: '#tab-dashboard .tile-row', optional: true, icon: 'i-target', tint: '#22c55e', title: 'Goals and debts', text: 'Money you are saving up, and money you lent or owe, always in view.' },

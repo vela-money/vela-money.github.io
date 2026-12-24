@@ -618,7 +618,7 @@ export async function run() {
         document.querySelector('.account-chip[data-view-account="acc-sw"]').click(); await wait(300);
         const bocSpent = g('monthStats')().spent;
         const bar = /BOC/.test((document.querySelector('#tab-dashboard .view-bar') || {}).innerText || '');
-        const noAll = !document.querySelector('[data-view-account="all"]');
+        const noAll = !document.querySelector('[data-view-account="all"]:not(.dk-pill)'); // the computer Home has an All accounts pill on purpose
         g('openAddTx')('expense'); await wait(250);
         const newGoesHere = $('tx-account').value === 'acc-sw';
         await close('modal-tx');
