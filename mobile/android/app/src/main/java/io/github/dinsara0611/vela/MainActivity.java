@@ -23,6 +23,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DownloadsPlugin.class);
         // Push (sign-in requests): only started when this build has Firebase.
         registerPlugin(PushCheckPlugin.class);
+        // "Update ready": Google Play says whether a newer Vela is out for this person.
+        registerPlugin(PlayUpdatePlugin.class);
         ScreenPrivacyPlugin.apply(this, ScreenPrivacyPlugin.isOn(this));
         // Android 15+ draws apps edge to edge; Vela's layout pads for the status and navigation bars.
         EdgeToEdge.enable(this);

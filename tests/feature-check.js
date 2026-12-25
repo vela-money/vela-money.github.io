@@ -1948,6 +1948,34 @@ export async function run() {
         return out;
     });
 
+    await T('Update ready asks Google Play: an internal tester hears about a version the website does not know; none there = no card; no answer = version.json', async () => {
+        const keep = { cap: window.Capacitor, told: localStorage.getItem('vela-update'), fetch: window.fetch, open: window.open };
+        const auth = $('auth-overlay-container').classList; const was = auth.contains('active'); const fails = [];
+        let answer = { available: true, code: 999 }, started = 0, opened = '', startOk = true, playV = '5.8.0';
+        const ready = () => (0, eval)('updateReady');
+        try {
+            auth.remove('active'); for (const id of [...g('openSheets')]) await close(id);
+            window.open = (u) => { opened = u; };
+            window.fetch = (u, o) => (/version\.json/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ v: '5.8.0', playV, new: ['A'] }))) : keep.fetch(u, o));
+            window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { getInfo: async () => ({ version: '5.8.10' }) }, PlayUpdate: { check: async () => { if (!answer) throw new Error('x'); return answer; }, start: async () => { started++; if (!startOk) throw new Error('x'); } } } };
+            localStorage.removeItem('vela-update'); (0, eval)('updateShownThisStart = false');
+            await g('checkUpdate')(true); await wait(300);
+            if (!$('update-card') || !/On Google Play/.test($('update-card').textContent)) fails.push('no card');
+            else { $('update-card').querySelector('[data-update="go"]').click(); await wait(450); if (started !== 1 || opened) fails.push(`start ${started} ${opened}`); }
+            startOk = false; await g('goUpdate')(ready()); if (!/play\.google\.com/.test(opened)) fails.push('no Play page after a failed start');
+            answer = { available: false, code: 0 }; playV = '99.0.0'; await g('checkUpdate')(true); await wait(200);
+            if (ready() || !$('btn-update').hidden || $('update-card')) fails.push('card with nothing on Play');
+            answer = null; await g('checkUpdate')(true); await wait(200);
+            if (!ready() || ready().v !== '99.0.0') fails.push('no fallback');
+        } finally {
+            window.Capacitor = keep.cap; window.fetch = keep.fetch; window.open = keep.open;
+            if ($('update-card')) $('update-card').remove();
+            (0, eval)('updateReady = null; updateShownThisStart = false'); g('updateRow')(); auth.toggle('active', was);
+            if (keep.told === null) localStorage.removeItem('vela-update'); else localStorage.setItem('vela-update', keep.told);
+        }
+        return !fails.length || fails.join('; ');
+    });
+
     await T('Free or Premium: sync, reminders and the lock are free; the five-fund set, a fourth fund, the app icon, AI, reports and receipts open Premium', async () => {
         const st = s(); const keep = { demo: st.config.premiumDemo, secs: JSON.stringify(st.config.sections || []), cap: window.Capacitor };
         const asks = async (fn) => { fn(); await wait(150); const yes = g('isSheetOpen')('modal-premium'); const why = yes ? (document.querySelector('.premium-why b') || {}).textContent : ''; for (const id of [...g('openSheets')]) await close(id); return why; };

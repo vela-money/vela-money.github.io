@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.9';
+const APP_VERSION = '5.8.10';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15459,6 +15459,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.10', android: true, art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Updates come to you', text: 'Vela asks Google Play for your newest version and updates right here.' },
     { v: '5.8.9', art: 'plan', tint: '#22c55e', tint2: '#2b7bff', title: 'Mark it Fixed later', text: 'Forgot? Open an old payment and tap Fixed. It joins Plan › Fixed with its next date.', go: ['Open Plan', () => { planTab = 'bills'; switchTab('plan'); }] },
     { v: '5.8.9', art: 'chat', tint: '#8b3dff', tint2: '#22c55e', title: 'Same amount? Vela asks', text: 'When two people send you the same amount, you pick who it is from.' },
     { v: '5.8.7', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ec4899', tint2: '#8b3dff', title: 'Your story counts everything', text: 'Every payment of the month is in it now, also one from before you typed your balance. Bank payments still waiting are one tap away.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
@@ -15630,6 +15631,22 @@ const updateFrom = (d, fromPlay) => {
     const page = /^https:\/\/vela-money\.app\//.test(String(d.get || '')) ? String(d.get) : '';
     return { v, to: onPlay ? PLAY_URL : page, list: (Array.isArray(d.new) ? d.new : []).filter((x) => typeof x === 'string').slice(0, 3).map((x) => x.slice(0, 80)) };
 };
+// Google Play itself knows best: each person's own version (internal testers get one before the others). null: it can't
+// say (not installed from Google Play, or an older Vela), so version.json is used.
+const updateFromPlay = async (d) => {
+    const plugin = nativePlugin('PlayUpdate');
+    if (!plugin) return null;
+    try {
+        const r = await plugin.check();
+        const known = updateFrom(d, true); // its name and what is new, when the website has them
+        return { ready: r && r.available ? { v: known ? known.v : '', key: `code${r.code}`, to: PLAY_URL, list: known ? known.list : [], play: true } : null };
+    } catch (e) { return null; }
+};
+const goUpdate = async (u) => {
+    if (u.play) { try { await nativePlugin('PlayUpdate').start(); return; } catch (e) { /* the Play Store page instead */ } }
+    window.open(u.to, '_blank', 'noopener');
+};
+const updateKeyOf = (u) => u.key || u.v;
 const closeUpdate = () => { const el = $('update-card'); if (el) { el.classList.remove('is-open'); setTimeout(() => el.remove(), calmMotion() ? 0 : 300); } };
 const showUpdate = () => {
     if (!updateReady || $('update-card')) return;
@@ -15638,7 +15655,7 @@ const showUpdate = () => {
     el.id = 'update-card';
     el.className = 'update-card';
     el.setAttribute('role', 'status');
-    el.innerHTML = `<div class="update-top"><span class="update-pic" aria-hidden="true"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><div><b>Update ready</b><small>Vela ${escapeHtml(u.v)} \u00b7 you have ${escapeHtml(APP_VERSION)}</small></div></div>
+    el.innerHTML = `<div class="update-top"><span class="update-pic" aria-hidden="true"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><div><b>Update ready</b><small>${u.v ? `Vela ${escapeHtml(u.v)}` : 'On Google Play'} \u00b7 you have ${escapeHtml(APP_VERSION)}</small></div></div>
         ${u.list.length ? `<ul>${u.list.map((x) => `<li>${icon('i-check', 'ic ic-sm')}${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
         ${u.to ? '' : '<p>Ask the person who gave you Vela for the new app file. Install it over this one: your entries stay.</p>'}
         <div class="update-btns"><button type="button" class="btn btn-secondary" data-update="later">${u.to ? 'Later' : 'OK'}</button>${u.to ? '<button type="button" class="btn btn-primary" data-update="go">Update</button>' : ''}</div>`;
@@ -15647,7 +15664,7 @@ const showUpdate = () => {
         if (!b) return;
         haptic();
         closeUpdate();
-        if (b.dataset.update === 'go') window.open(u.to, '_blank', 'noopener');
+        if (b.dataset.update === 'go') goUpdate(u);
     });
     document.body.appendChild(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
@@ -15656,7 +15673,7 @@ const updateRow = () => {
     const row = $('btn-update');
     if (!row) return;
     row.hidden = !updateReady;
-    if (updateReady) $('update-desc').textContent = `Vela ${updateReady.v} is out. You have ${APP_VERSION}`;
+    if (updateReady) $('update-desc').textContent = `${updateReady.v ? `Vela ${updateReady.v}` : 'A new Vela'} is out. You have ${APP_VERSION}`;
 };
 // Shown by itself once for each new version, when nothing else is open; Settings keeps a line about it until it is installed.
 // Every fresh start (Vela fully closed, then opened) shows the card again until the update is installed (owner,
@@ -15666,10 +15683,10 @@ const offerUpdate = (tries = 0, freshStart = false) => {
     if (!updateReady) return;
     let told = {};
     try { told = JSON.parse(localStorage.getItem(UPDATE_KEY) || '{}'); } catch (e) { told = {}; }
-    if (told.told === updateReady.v && !(freshStart && !updateShownThisStart)) return;
+    if (told.told === updateKeyOf(updateReady) && !(freshStart && !updateShownThisStart)) return;
     if (!isQuiet()) { if (tries < 60) setTimeout(() => offerUpdate(tries + 1, freshStart), 2500); return; }
     updateShownThisStart = true;
-    try { localStorage.setItem(UPDATE_KEY, JSON.stringify({ ...told, told: updateReady.v })); } catch (e) { /* told again next time */ }
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify({ ...told, told: updateKeyOf(updateReady) })); } catch (e) { /* told again next time */ }
     showUpdate();
 };
 const checkUpdate = async (freshStart = false) => {
@@ -15681,14 +15698,15 @@ const checkUpdate = async (freshStart = false) => {
     if (freshStart || !d || !(Date.now() - (last.at || 0) < UPDATE_EVERY) || last.from !== APP_VERSION) {
         try {
             const r = await fetch('https://vela-money.app/version.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
-            if (!r.ok) return;
+            if (!r.ok) throw new Error('version.json');
             d = await r.json();
             localStorage.setItem(UPDATE_KEY, JSON.stringify({ told: last.told, at: Date.now(), from: APP_VERSION, data: d }));
-        } catch (e) { if (!d) return; /* offline: looked at again later */ }
+        } catch (e) { /* offline: looked at again later */ }
     }
     let fromPlay = false;
     try { const info = await nativePlugin('App').getInfo(); fromPlay = !/-(full|sms)/.test(info.version || ''); } catch (e) { fromPlay = false; }
-    updateReady = updateFrom(d, fromPlay);
+    const play = fromPlay ? await updateFromPlay(d) : null;
+    updateReady = play ? play.ready : updateFrom(d, fromPlay);
     updateRow();
     offerUpdate(0, freshStart === true);
 };

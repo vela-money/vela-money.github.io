@@ -1,6 +1,6 @@
 {
   "name": "vela-mobile",
-  "version": "5.8.9",
+  "version": "5.8.10",
   "private": true,
   "description": "Vela Android app (Capacitor wrapper around the web app in the repository root).",
   "scripts": {
