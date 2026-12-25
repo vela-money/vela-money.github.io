@@ -3577,6 +3577,77 @@ export async function run() {
         return (emptied && gone && same) || `emptied ${emptied} (${JSON.stringify(bal)}), deleted ${gone}, balance same ${same}`;
     });
 
+    await T('An old bank payment marked Fixed later: it joins Plan with its next date, never logged twice, joins one that is there; off = only this time', async () => {
+        const st = s(); const fails = [];
+        const keep = { tx: st.transactions.slice(), rec: st.recurring.slice() };
+        const old = addDays(new Date(), -25); const oldIso = iso(old);
+        const mk = (id, date, extra = {}) => ({ id, type: 'expense', desc: 'Water Board', amount: 1569.11, currency: 'LKR', category: 'Utilities', date, time: '11:16', note: '', createdAt: 1, accountId: st.accounts[0].id, recurringId: null, receipt: null, fixed: false, pending: false, bank: { bank: 'Commercial Bank', sources: ['sms'], sourceIds: [], bodyKeys: [] }, ...extra });
+        st.transactions.push(mk('wb-1', oldIso)); g('saveState')();
+        const count = st.transactions.length;
+        g('openEditTx')('wb-1'); await wait(250);
+        if (!$('tx-repeat-row').hidden) fails.push('repeat shown while Variable');
+        document.querySelector('[data-tx-kind="fixed"]').click(); await wait(80);
+        if ($('tx-repeat-row').hidden || $('tx-repeat').getAttribute('aria-checked') !== 'true') fails.push('no repeat switch');
+        await g('submitTx')(); await wait(400);
+        const t = s().transactions.find((x) => x.id === 'wb-1');
+        const b = s().recurring.find((x) => x.name === 'Water Board');
+        if (t.date !== oldIso || t.time !== '11:16') fails.push(`date changed ${t.date} ${t.time}`);
+        if (!b || t.recurringId !== b.id || b.autoLog || b.nextDate < today || b.anchorDay !== old.getDate() || b.amount !== 1569.11) fails.push(`bill ${JSON.stringify(b)}`);
+        if (s().transactions.length !== count) fails.push('entries were added');
+        g('switchTab')('plan'); (0, eval)("planTab = 'bills'"); g('renderActive')(); await wait(200);
+        if (!/Water Board/.test($('tab-plan').innerText)) fails.push('not in Plan');
+        // a second old one joins the same payment
+        s().transactions.push(mk('wb-2', iso(addDays(old, -31)), { fixed: true }));
+        g('openEditTx')('wb-2'); await wait(250);
+        if ($('tx-repeat').getAttribute('aria-checked') !== 'true') fails.push('already fixed: switch off');
+        const nd = b && b.nextDate;
+        await g('submitTx')(); await wait(400);
+        const all = s().recurring.filter((x) => x.name === 'Water Board');
+        if (all.length !== 1 || s().transactions.find((x) => x.id === 'wb-2').recurringId !== all[0].id || all[0].nextDate !== nd) fails.push(`joined ${all.length} ${all[0] && all[0].nextDate} ${nd}`);
+        // only this time
+        s().transactions.push(mk('wb-3', oldIso, { desc: 'Plumber' }));
+        g('openEditTx')('wb-3'); await wait(250);
+        document.querySelector('[data-tx-kind="fixed"]').click(); $('tx-repeat').click();
+        await g('submitTx')(); await wait(400);
+        const p = g('normalizeTx')(s().transactions.find((x) => x.id === 'wb-3'));
+        if (!p.fixed || p.recurringId || !p.once || s().recurring.some((x) => x.name === 'Plumber')) fails.push('only once');
+        s().transactions = keep.tx; s().recurring = keep.rec; (0, eval)("planTab = 'budgets'"); g('saveState')(); g('renderActive')();
+        return !fails.length || fails.join('; ');
+    });
+
+    await T('Two people who send the same amount: Vela asks which one, only that one moves on; a name in the message picks it; one person is matched as before', async () => {
+        const st = s(); const fails = [];
+        const keep = { tx: st.transactions.slice(), rec: st.recurring.slice(), acc: st.accounts.slice() };
+        st.accounts.push({ id: 'acc-two', name: 'Two Bank', kind: 'bank', currency: 'LKR', opening: 0, createdAt: 0 });
+        const late = iso(addDays(new Date(), -10)); const next = iso(addDays(new Date(), 26));
+        const inc = (id, name, amount, nextDate) => ({ id, type: 'income', name, amount, currency: 'LKR', category: 'Gift', frequency: 'monthly', nextDate, anchorDay: Number(nextDate.slice(8)), autoLog: false, accountId: 'acc-two', createdAt: 1 });
+        st.recurring.push(inc('in-akka', 'Akka', 1000, late), inc('in-malik', 'Malik', 1000, next), inc('in-akka6', 'Akka', 600, next)); g('saveState')();
+        const msg = (id, extra = {}) => ({ id, type: 'income', amount: 1000, currency: 'LKR', desc: 'Money received', merchant: '', bank: 'Commercial Bank', kind: 'credit', kindLabel: 'Money received', category: 'Gift', date: today, time: '10:00', sources: ['sms'], sourceIds: [id], bodyKeys: [], checks: [], confidence: 'high', masked: '', refKeys: [], ...extra });
+        const q = (i) => ({ ...i, accountId: 'acc-two' });
+        const a = q(msg('two-a'));
+        const html = g('smsCardHtml')(a);
+        if (!/Which one is it\?/.test(html) || !/Akka/.test(html) || !/Malik/.test(html) || /600/.test(html) || g('smsMatchFor')(a)) fails.push('not asked');
+        if (g('smsAddAllReady')(a)) fails.push('added without asking (Add all)');
+        (0, eval)('smsQueue').push(a);
+        const n = s().transactions.length;
+        g('smsAdd')('two-a'); await wait(200);
+        if (s().transactions.length !== n) fails.push('added without asking');
+        (0, eval)('smsBillPick')['two-a'] = 'in-malik';
+        g('smsAdd')('two-a'); await wait(300);
+        const by = (id) => s().recurring.find((b) => b.id === id);
+        const rec = s().transactions.find((t) => t.recurringId === 'in-malik');
+        if (!rec || by('in-malik').nextDate <= next || by('in-akka').nextDate !== late || by('in-akka6').nextDate !== next) fails.push('wrong one moved');
+        by('in-malik').nextDate = next;
+        s().transactions = s().transactions.filter((t) => t.id !== (rec && rec.id));
+        if (g('smsPicked')(q(msg('two-b', { desc: 'Transfer from AKKA' }))) !== 'in-akka') fails.push('name not used');
+        s().recurring = s().recurring.filter((b) => b.id !== 'in-malik');
+        const one = g('smsMatchFor')(q(msg('two-c', { date: iso(addDays(new Date(), -8)) })));
+        if (!one || !one.pay || one.pay.id !== 'in-akka') fails.push('one person no longer matched');
+        await close('modal-sms');
+        s().transactions = keep.tx; s().recurring = keep.rec; s().accounts = keep.acc; g('saveState')(); g('renderActive')();
+        return !fails.length || fails.join('; ');
+    });
+
     await T('CEB SMS without an account number: "Which bill?" lists the CEB bills, the picked one is paid; drop-downs are styled pickers', async () => {
         const st = s();
         st.accounts.push({ id: 'acc-cb', name: 'Ceb Bank', kind: 'bank', currency: 'LKR', opening: 50000, createdAt: 0 });

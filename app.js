@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.8';
+const APP_VERSION = '5.8.9';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -909,6 +909,7 @@ const normalizeTx = (t, forcedType) => {
         ...(type === 'expense' && typeof t.sub === 'string' && t.sub.trim() ? { sub: t.sub.trim().slice(0, 30) } : {}),
         ...(type === 'expense' && typeof t.game === 'string' && t.game.trim() ? { game: t.game.trim().slice(0, 60) } : {}),
         ...(type === 'expense' && t.onCredit === true ? { onCredit: true } : {}),
+        ...(type !== 'transfer' && t.once === true && !t.recurringId ? { once: true } : {}), // fixed, but only this one time
         ...(type === 'income' && typeof t.inBudget === 'boolean' ? { inBudget: t.inBudget } : {}),
         ...(type === 'income' && t.shareOf ? { shareOf: String(t.shareOf).slice(0, 64) } : {}),
         ...(typeof t.paidAt === 'string' && !isNaN(Date.parse(t.paidAt)) ? { paidAt: t.paidAt } : {}),
@@ -6348,13 +6349,34 @@ const smsMatchFor = (i) => {
         const est = fxCharge(i.amount, i.currency, payAcc, i.date);
         return Math.abs(est - p.amount) <= p.amount * (sameShop(p) ? 0.06 : 0.015);
     };
-    const pay = paymentItems({ horizonDays: 7 }).find((p) => p.type === i.type && moneyFits(p) && Math.abs(daysBetween(parseDate(p.due), parseDate(i.date))) <= 7);
+    const pay = !smsSameIncome(i).length && paymentItems({ horizonDays: 7 }).find((p) => p.type === i.type && moneyFits(p) && Math.abs(daysBetween(parseDate(p.due), parseDate(i.date))) <= 7);
     if (pay) return { how: 'pay', pay };
     const t = state.transactions.find((x) => x.type === i.type && !x.pending && !x.bank && sameMoney(x.amount, x.currency, i.amount, i.currency) && Math.abs(daysBetween(parseDate(x.date), parseDate(i.date))) <= 2);
     return t ? { how: 'link', tx: t } : null;
 };
 
 const smsBillPick = {};
+// Money that came in and fits more than one expected income (two people who each send 1,000): Vela asks which one it is.
+const smsSameIncome = (i) => {
+    if (!i || i.type !== 'income' || i.kind === 'refund' || i.kind === 'interest') return [];
+    const acc = smsAccountMatch(i).id;
+    const fits = (amount, currency, accountId, due, days) => due && sameMoney(amount, currency, i.amount, i.currency)
+        && (!acc || !accountId || accountId === acc) && Math.abs(daysBetween(parseDate(due), parseDate(i.date))) <= days;
+    const list = state.recurring.filter((b) => b.type === 'income' && fits(billDue(b), b.currency, b.accountId, b.nextDate, 31)).map((b) => ({ id: b.id, name: b.name, due: b.nextDate }))
+        .concat(state.transactions.filter((t) => isWaitingPay(t) && t.type === 'income' && !billOfWaiting(t) && fits(t.amount, t.currency, t.accountId, t.date, 14)).map((t) => ({ id: t.id, name: t.desc, due: t.date })));
+    return list.length > 1 ? list.sort((a, b) => (a.due > b.due ? 1 : a.due < b.due ? -1 : 0)) : [];
+};
+// What was tapped, or the one named in the bank message.
+const smsPicked = (i) => {
+    if (smsBillPick[i.id]) return smsBillPick[i.id];
+    const words = ` ${`${i.desc || ''} ${i.merchant || ''}`.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+    const named = smsSameIncome(i).filter((x) => { const n = String(x.name).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return n.length >= 3 && words.includes(` ${n} `); });
+    return named.length === 1 ? named[0].id : null;
+};
+const smsAsksWho = (i) => smsSameIncome(i).length > 1 && !smsPicked(i);
+// A bill of this shop is waiting now and the amount is another one (water, electricity): never added by itself, "Which bill?" is asked.
+const smsAsksBill = (i) => i.type === 'expense' && !smsPicked(i) && smsBillCandidates(i).some((b) => b.nextDate && Math.abs(daysBetween(parseDate(b.nextDate), parseDate(i.date))) <= 14)
+    && !(i.refKeys || []).some((k) => state.recurring.some((b) => b.ref && billRefKey(b.ref) === k));
 const smsPartsPick = {};
 const smsBillCandidatesBase = (i) => {
     // (bills that wait for you: income always, expenses that don't log themselves)
@@ -6418,6 +6440,12 @@ const smsCardHtml = (i) => {
             return [['Tax taken (AIT)', `<span class="fee-pick" role="group" aria-label="Tax taken from interest"><button type="button" class="chip-btn" data-sms-tax="${escapeHtml(i.id)}:0" aria-pressed="${!(rate > 0)}">No tax</button><button type="button" class="chip-btn" data-sms-tax="${escapeHtml(i.id)}:${r}" aria-pressed="${rate > 0}">${r}% · ${escapeHtml(formatCurrency(round2(i.amount * r / 100), cur))}</button></span><span class="faint sms-charged-note">Banks take ${INTEREST_TAX_TYPICAL}% advance income tax from interest unless you gave them a self-declaration. Vela remembers your pick for this account.</span>`]];
         })() : []),
         ...(() => {
+            const who = match ? [] : smsSameIncome(i);
+            if (!who.length) return [];
+            const pick = smsPicked(i);
+            return [['Which one is it?', `<span class="fee-pick bill-pick" role="group" aria-label="Which income is it">${who.map((x) => `<button type="button" class="chip-btn" data-sms-bill="${escapeHtml(i.id)}:${escapeHtml(x.id)}" aria-pressed="${pick === x.id}">${escapeHtml(x.name)} <span class="faint">· ${escapeHtml(shortDate(x.due))}</span></button>`).join('')}<button type="button" class="chip-btn" data-sms-bill="${escapeHtml(i.id)}:none" aria-pressed="${pick === 'none'}">None of these</button></span>`]];
+        })(),
+        ...(() => {
             const bills = smsBillCandidates(i);
             if (!bills.length || (i.refKeys || []).some((k) => bills.some((b) => b.ref && billRefKey(b.ref) === k))) return [];
             const pick = smsBillPick[i.id];
@@ -6454,7 +6482,7 @@ const smsCardHtml = (i) => {
     </li>`;
 };
 // Clear enough to add with one tap: read with confidence, not a reversal or card payment, and its account is known.
-const smsAddAllReady = (i) => i.confidence === 'high' && i.type !== 'reversal' && i.type !== 'cardpay' && !!(smsMatchFor(i) || smsAccountFor(i));
+const smsAddAllReady = (i) => i.confidence === 'high' && i.type !== 'reversal' && i.type !== 'cardpay' && !!(smsMatchFor(i) || (smsAccountFor(i) && !smsAsksWho(i)));
 // Banks often send two different messages for one payment (a card alert and an account debit). Those are shown
 // as one card: "Add once" (the usual) or "They're 2 payments". Each message is in at most one pair.
 const smsSplitPairs = new Set();
@@ -6643,7 +6671,7 @@ const smsApply = (i, accountId) => {
     if (i.feeKind === 'transfer' && acc) addBankFee(i, acc, rec.id);
     if (i.kind === 'interest' && acc) addInterestTax(i, acc, rec.id);
     if (i.billRef) rec.billRef = i.billRef;
-    const matched = settleExpectedWith(rec, i.refKeys || [], smsBillPick[i.id] || null);
+    const matched = settleExpectedWith(rec, i.refKeys || [], smsPicked(i));
     // The bill it paid didn't know its number yet: learn it, so next month's SMS finds it by itself.
     if (i.billRef && rec.recurringId) {
         const b = state.recurring.find((x) => x.id === rec.recurringId);
@@ -6693,7 +6721,8 @@ const expectedMatchFor = (rec, refKeys = []) => {
 };
 const settleExpectedWith = (rec, refKeys = [], billId = null) => {
     const forced = billId && state.recurring.find((b) => b.id === billId);
-    const m = forced ? { kind: 'bill', bill: forced } : billId === 'none' ? null : expectedMatchFor(rec, refKeys);
+    const waits = !forced && billId && state.transactions.find((t) => t.id === billId && t.id !== rec.id && isWaitingPay(t));
+    const m = forced ? { kind: 'bill', bill: forced } : waits ? { kind: 'tx', tx: waits } : billId === 'none' ? null : expectedMatchFor(rec, refKeys);
     if (!m) return null;
     if (m.kind === 'bill') {
         const b = m.bill;
@@ -6723,6 +6752,7 @@ const smsAdd = (id) => {
     const i = smsQueue.find((x) => x.id === id);
     if (!i) return;
     if (smsAlreadyRecorded(i)) { showToast('That transaction is already in Vela.', 'info'); smsHandled([id]); return; }
+    if (!smsMatchFor(i) && smsAsksWho(i)) { showSmsSheet(); showToast(`${formatCurrency(i.amount, i.currency)} fits more than one income. Tap which one it is first.`, 'info'); return; }
     const accountId = smsChosenAccount(i);
     if (!accountId) { askSmsAccount(i, () => smsAdd(id)); return; }
     if (!smsApply(i, accountId)) return;
@@ -6860,6 +6890,7 @@ const smsEditSaved = (record) => {
     smsEditing = null;
     record.pending = false;
     record.bank = bankMeta(i);
+    if (smsPicked(i) && !record.recurringId) settleExpectedWith(record, i.refKeys || [], smsPicked(i));
     // Saved with the amount and date Vela read: the message was understood. Corrected: start learning that bank again.
     smsLearn(i, Math.abs(record.amount - i.amount) <= 0.005 && record.currency === i.currency && record.date === i.date);
     saveState();
@@ -7100,7 +7131,7 @@ const smsTakeNow = (messages) => {
     fresh.sort((x, y) => (x.date < y.date ? 1 : -1));
     // Optional: confident detections with nothing to match are added straight away.
     if (p.autoAdd && isPremium()) {
-        const auto = fresh.filter((i) => i.confidence === 'high' && i.type !== 'reversal' && i.type !== 'cardpay' && !smsMatchFor(i) && smsAccountFor(i));
+        const auto = fresh.filter((i) => i.confidence === 'high' && i.type !== 'reversal' && i.type !== 'cardpay' && !smsMatchFor(i) && !smsAsksWho(i) && !smsAsksBill(i) && smsAccountFor(i));
         auto.forEach((i) => smsApply(i, smsAccountFor(i)));
         if (auto.length) {
             showToast(`Added ${plural(auto.length, 'bank transaction')} automatically`, 'success');
@@ -7254,7 +7285,7 @@ const initSms = () => {
         await scanSms(!add);
         if (add) {
             const i = smsQueue.find((x) => x.id === e.id || (x.sourceIds || []).includes(e.id));
-            const direct = i && (i.type === 'expense' || i.type === 'income' || i.type === 'atm') && !smsMatchFor(i)
+            const direct = i && (i.type === 'expense' || i.type === 'income' || i.type === 'atm') && !smsMatchFor(i) && !smsAsksWho(i)
                 && !i.checks.some((c) => /same as another/.test(c)) && !!smsAccountFor(i);
             if (direct) smsAdd(i.id);
             if (smsQueue.length) showSmsSheet();
@@ -9137,10 +9168,11 @@ const setTxKind = (kind) => {
     $('tx-kind-field').hidden = false;
     $('tx-kind-label').textContent = income ? 'Kind of income' : 'Kind of expense';
     $('tx-kind-group').setAttribute('aria-label', income ? 'Kind of income' : 'Kind of expense');
-    $('tx-repeat-row').hidden = !(txKind === 'fixed' && !editing);
+    $('tx-repeat-row').hidden = !(txKind === 'fixed' && !fromBill);
     $('tx-repeat-text').textContent = income ? 'Expect it every month' : 'Repeats every month';
     $('tx-repeat-desc').textContent = income
         ? 'Vela shows it as expected each month and counts it only when you tap Received.'
+        : editing && editing.bank ? 'Adds it to Plan > Fixed every month and reminds you. The next bank message marks it paid.'
         : 'Adds it to your fixed expenses, logs it each month and reminds you.';
     $('tx-kind-hint').textContent = fromBill
         ? `Logged from your fixed ${income ? 'income' : 'expense'} "${(state.recurring.find((b) => b.id === editing.recurringId) || {}).name || editing.desc}". Change it in Plan > Fixed.`
@@ -9444,6 +9476,30 @@ const restoreTxDraft = (type) => {
     return true;
 };
 
+// An entry marked Fixed later becomes a monthly payment in Plan > Fixed too (or joins the one that is already there).
+// Dates that have passed are not logged again: it is next expected from today on. One that came from a bank message
+// doesn't log itself: the next bank message marks it paid, so it is never counted twice.
+const makeFixedFrom = (record, amount, currency) => {
+    const key = (x) => String(x || '').trim().toLowerCase();
+    const acc0 = record.accountId || (state.accounts[0] && state.accounts[0].id) || null;
+    const mine = state.recurring.filter((b) => !b.parts && b.type === record.type && (!b.accountId || b.accountId === acc0) && key(b.name) === key(record.desc)
+        && (record.type === 'expense' ? !(b.ref && record.billRef) || billRefKey(b.ref) === billRefKey(record.billRef) : sameMoney(b.amount, b.currency, amount, currency)))
+        .sort((a, b) => Math.abs(toDisplay(a.amount, a.currency) - toDisplay(amount, currency)) - Math.abs(toDisplay(b.amount, b.currency) - toDisplay(amount, currency)))[0];
+    if (mine) {
+        if (!record.pending && !waitingForBill(mine) && Math.abs(daysBetween(parseDate(mine.nextDate), parseDate(record.date))) <= (mine.frequency === 'weekly' ? 3 : 14)) settleExpectedWith(record, [], mine.id);
+        else record.recurringId = mine.id;
+        return { bill: mine, joined: true };
+    }
+    const day = parseDate(record.date).getDate();
+    const later = state.transactions.filter((t) => t.id !== record.id && t.type === record.type && !t.pending && t.date > record.date && t.accountId === record.accountId && key(t.desc) === key(record.desc)).map((t) => t.date);
+    let next = advanceDate(record.date, 'monthly', day);
+    for (let n = 0; n < 600 && (next < todayISO() || later.some((d) => Math.abs(daysBetween(parseDate(d), parseDate(next))) <= 14)); n++) next = advanceDate(next, 'monthly', day);
+    const bill = { id: generateId(), type: record.type, name: record.desc, amount, currency, category: record.category, frequency: 'monthly', nextDate: next, anchorDay: day, autoLog: record.type === 'expense' && !record.bank, accountId: record.accountId, createdAt: Date.now() };
+    state.recurring.push(bill);
+    record.recurringId = bill.id;
+    queueSync('recurring', bill.id, 'upsert', false);
+    return { bill, joined: false };
+};
 const openEditTx = (id) => {
     smsEditing = null;
     const t = state.transactions.find((x) => x.id === id);
@@ -9455,6 +9511,7 @@ const openEditTx = (id) => {
     txCatTouched = true;
     txSub = t.sub || null; txSubTouched = true; txCredit = t.onCredit === true; txGame = t.game || '';
     txKind = t.fixed ? 'fixed' : 'variable';
+    setSwitch($('tx-repeat'), !!t.fixed && !!t.bank && !t.once); // a bank payment marked Fixed that Plan doesn't know yet
     txKindTouched = true;
     fillAccountSelect($('tx-account'), t.accountId);
     $('tx-account-field').hidden = state.accounts.length < 2;
@@ -9585,7 +9642,6 @@ const submitTx = async () => {
 
     let record;
     if (prev) {
-        const idx = state.transactions.findIndex((t) => t.id === id);
         const waiting = date > todayISO() || txWaiting;
         record = { ...prev, type: txType, desc, amount: saveAmount, currency: saveCurrency, category, date, note, accountId, receipt, fixed: txKind === 'fixed' || !!prev.recurringId, pending: waiting };
         if (cleanTime($('tx-time').value)) record.time = $('tx-time').value; else delete record.time;
@@ -9601,7 +9657,16 @@ const submitTx = async () => {
         if (prev.pending && !waiting) { record.paidAt = new Date().toISOString(); record.dueDate = prev.dueDate || prev.date; cancelPaymentReminders(`tx:${id}`); }
         if (!prev.pending && waiting) delete record.paidAt;
         if (prev.pending !== waiting) setTimeout(scheduleReminders, 0);
-        state.transactions[idx] = record;
+        if (record.fixed && !record.recurringId) {
+            if (isOn($('tx-repeat'))) {
+                delete record.once;
+                const f = makeFixedFrom(record, amount, currency);
+                setTimeout(() => showToast(f.joined ? `${f.bill.name} is with your fixed ${txType === 'income' ? 'income' : 'expense'} in Plan now. Next: ${shortDate(f.bill.nextDate)}.` : `${f.bill.name} is in Plan › Fixed now. Next: ${shortDate(f.bill.nextDate)}.`, 'success'), 500);
+                setTimeout(scheduleReminders, 0);
+            } else record.once = true;
+        } else delete record.once;
+        const at = state.transactions.findIndex((t) => t.id === id); // joining a payment may have removed a waiting copy
+        state.transactions[at] = record;
         teachBillRef(record);
     } else {
         record = { id: generateId(), type: txType, desc, amount: saveAmount, currency: saveCurrency, category, date, note, createdAt: Date.now(), recurringId: null, accountId, receipt, fixed: txKind === 'fixed', pending: date > todayISO() || txWaiting };
@@ -15394,6 +15459,8 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.9', art: 'plan', tint: '#22c55e', tint2: '#2b7bff', title: 'Mark it Fixed later', text: 'Forgot? Open an old payment and tap Fixed. It joins Plan › Fixed with its next date.', go: ['Open Plan', () => { planTab = 'bills'; switchTab('plan'); }] },
+    { v: '5.8.9', art: 'chat', tint: '#8b3dff', tint2: '#22c55e', title: 'Same amount? Vela asks', text: 'When two people send you the same amount, you pick who it is from.' },
     { v: '5.8.7', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ec4899', tint2: '#8b3dff', title: 'Your story counts everything', text: 'Every payment of the month is in it now, also one from before you typed your balance. Bank payments still waiting are one tap away.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
     { v: '5.8.7', art: 'colors', tint: '#2b7bff', tint2: '#ec4899', title: 'Bigger text, still neat', text: 'All four text sizes fit your phone now, on every screen.', go: ['Customize', () => openLook('color')] },
     { v: '5.8.2', art: 'pay', tint: '#12b981', tint2: '#2b7bff', title: 'Bank SMS, read for you', text: 'Turn on SMS tracking in Settings and Vela reads your bank SMS on this phone and prepares each entry. You confirm it.', android: true, go: ['Open Settings', () => switchTab('settings')] },
@@ -17419,7 +17486,7 @@ const initEvents = () => {
         }
         if (d.activityStatus) { swapActivity('#activity-status', () => { activityStatus = d.activityStatus; }); return; }
         if (d.statusFilter) { activityStatus = d.statusFilter; activityType = 'all'; activityCategory = 'all'; activityView = 'list'; switchTab('activity'); return; }
-        if (d.txKind) { txKindTouched = true; setTxKind(d.txKind); return; }
+        if (d.txKind) { txKindTouched = true; if (d.txKind === 'fixed' && txKind !== 'fixed' && $('tx-id').value) setSwitch($('tx-repeat'), true); setTxKind(d.txKind); return; }
         if (d.txStatus) { setTxStatus(d.txStatus === 'waiting'); return; }
         if (d.pick) { const p = txPicks[Number(d.pick)]; if (p) applyPick(p); return; }
         if (d.brandPick) { pickDescBrand(d.brandPick); return; }
