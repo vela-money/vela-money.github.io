@@ -1,7 +1,7 @@
 {
   "v": "5.8.3",
   "playV": "5.8.0",
-  "testV": "5.8.13",
+  "testV": "5.8.14",
   "get": "",
   "new": [
     "Dark and light change without freezing",
@@ -9,7 +9,7 @@
     "Customize has a new look, inside and out"
   ],
   "testNew": [
-    "The Update ready message comes faster",
+    "The update message tells you what is new",
     "The month story shows its amounts when balances are hidden",
     "Every page of the story moves like liquid"
   ]

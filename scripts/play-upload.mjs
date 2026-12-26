@@ -60,8 +60,10 @@ if (syncVersion) {
   await call('DELETE', `${API}/edits/${edit.id}`);
   for (const t of ['internal', 'alpha']) {
     const rel = ((tracks.find((x) => x.track === t) || {}).releases || []).find((x) => x.status === 'completed');
-    const { releases = [] } = await call('GET', `${API}/tracks/${t}/releases`);
-    const live = rel && releases.some((x) => x.releaseName === rel.name && /_PUBLISHED$/.test(x.releaseLifecycleState || ''));
+    // Google limits how often the review state can be read. Internal testing has no review: a completed release is enough.
+    let releases = null;
+    try { releases = (await call('GET', `${API}/tracks/${t}/releases`)).releases || []; } catch (e) { console.log(`${t}: the state could not be read (${/quota/i.test(e.message) ? 'Google\'s limit, try later' : e.message.slice(0, 120)})`); }
+    const live = rel && (!releases ? t === 'internal' : releases.some((x) => x.releaseName === rel.name && /_PUBLISHED$/.test(x.releaseLifecycleState || '')));
     if (!live || !/^\d+\.\d+\.\d+$/.test(rel.name)) { console.log(`${t}: ${rel ? rel.name : 'nothing'} is not live yet, left as it was`); continue; }
     const list = (((rel.releaseNotes || [])[0] || {}).text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
     if (t === 'internal') Object.assign(d, { testV: rel.name, testNew: list }); else Object.assign(d, { v: rel.name, playV: rel.name, new: list });
