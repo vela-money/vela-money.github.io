@@ -1951,12 +1951,12 @@ export async function run() {
     await T('Update ready asks Google Play: an internal tester hears about a version the website does not know; none there = no card; no answer = version.json', async () => {
         const keep = { cap: window.Capacitor, told: localStorage.getItem('vela-update'), fetch: window.fetch, open: window.open };
         const auth = $('auth-overlay-container').classList; const was = auth.contains('active'); const fails = [];
-        let answer = { available: true, code: 999 }, started = 0, opened = '', startOk = true, playV = '5.8.0';
+        let answer = { available: true, code: 999 }, started = 0, opened = '', startOk = true, playV = '5.8.0', testV = '';
         const ready = () => (0, eval)('updateReady');
         try {
             auth.remove('active'); for (const id of [...g('openSheets')]) await close(id);
             window.open = (u) => { opened = u; };
-            window.fetch = (u, o) => (/version\.json/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ v: '5.8.0', playV, new: ['A'] }))) : keep.fetch(u, o));
+            window.fetch = (u, o) => (/version\.json/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ v: '5.8.0', playV, testV, new: ['A'] }))) : keep.fetch(u, o));
             window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { getInfo: async () => ({ version: '5.8.10' }) }, PlayUpdate: { check: async () => { if (!answer) throw new Error('x'); return answer; }, start: async () => { started++; if (!startOk) throw new Error('x'); } } } };
             localStorage.removeItem('vela-update'); (0, eval)('updateShownThisStart = false');
             await g('checkUpdate')(true); await wait(300);
@@ -1965,6 +1965,13 @@ export async function run() {
             startOk = false; await g('goUpdate')(ready()); if (!/play\.google\.com/.test(opened)) fails.push('no Play page after a failed start');
             answer = { available: false, code: 0 }; playV = '99.0.0'; await g('checkUpdate')(true); await wait(200);
             if (ready() || !$('btn-update').hidden || $('update-card')) fails.push('card with nothing on Play');
+            testV = '99.1.0'; await g('checkUpdate')(true); await wait(200); // not an internal tester: this Vela is older than everyone's
+            if (ready()) fails.push('internal version told to everyone');
+            playV = '5.8.0'; await g('checkUpdate')(true); await wait(200); // the Play Store on the phone still remembers the old answer
+            if (!ready() || ready().v !== '99.1.0' || !$('update-card')) fails.push('tester not told'); else $('update-card').remove();
+            testV = g('APP_VERSION'); await g('checkUpdate')(true); await wait(200);
+            if (ready()) fails.push('told about its own version');
+            playV = '99.0.0'; testV = '';
             answer = null; await g('checkUpdate')(true); await wait(200);
             if (!ready() || ready().v !== '99.0.0') fails.push('no fallback');
         } finally {

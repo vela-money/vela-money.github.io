@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.12';
+const APP_VERSION = '5.8.13';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15649,13 +15649,21 @@ const updateFrom = (d, fromPlay) => {
 };
 // Google Play itself knows best: each person's own version (internal testers get one before the others). null: it can't
 // say (not installed from Google Play, or an older Vela), so version.json is used.
+// The Play Store on a phone can remember "nothing new" for hours. testV in version.json is the version on internal
+// testing: told only to a Vela that is already newer than what everyone else has (so an internal tester's).
+const updateForTester = (d) => {
+    const clean = (x) => (/^\d+(\.\d+){1,2}$/.test(String(x || '')) ? String(x) : '');
+    const testV = clean(d && d.testV), others = Math.max(num3(clean(d && d.v) || 0), num3(clean(d && d.playV) || 0));
+    if (!testV || !others || num3(APP_VERSION) <= others || num3(testV) <= num3(APP_VERSION)) return null;
+    return { v: testV, to: PLAY_URL, list: [], play: true };
+};
 const updateFromPlay = async (d) => {
     const plugin = nativePlugin('PlayUpdate');
     if (!plugin) return null;
     try {
         const r = await plugin.check();
         const known = updateFrom(d, true); // its name and what is new, when the website has them
-        return { ready: r && r.available ? { v: known ? known.v : '', key: `code${r.code}`, to: PLAY_URL, list: known ? known.list : [], play: true } : null };
+        return { ready: r && r.available ? { v: known ? known.v : '', key: `code${r.code}`, to: PLAY_URL, list: known ? known.list : [], play: true } : updateForTester(d) };
     } catch (e) { return null; }
 };
 const goUpdate = async (u) => {

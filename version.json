@@ -1,6 +1,7 @@
 {
   "v": "5.8.3",
   "playV": "5.8.0",
+  "testV": "5.8.12",
   "get": "",
   "new": ["Dark and light change without freezing", "Scroll and tap while the screen changes", "Customize has a new look, inside and out"]
 }
