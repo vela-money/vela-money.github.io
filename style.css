@@ -8203,6 +8203,15 @@ body.is-premium .prm-tag { display: none; }
 .game-pick { margin-top: 14px; }
 .game-pick .field-label { display: block; margin-bottom: 6px; }
 .game-list { max-height: 216px; overflow-y: auto; overscroll-behavior: contain; }
+/* How many of the game (5.8.15) */
+.qty-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.qty-text { min-width: 0; }
+.game-pick .qty-text .field-label { margin-bottom: 2px; }
+.qty-pick { display: flex; align-items: center; flex: none; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.qty-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+.qty-btn:active { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.qty-btn:disabled { opacity: 0.35; cursor: default; }
+.qty-num { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; text-align: center; }
 
 /* 5.0.3 — one smooth entrance per screen, then still.
    is-still: the screen is open; refreshing it draws the same things again without playing them again. */

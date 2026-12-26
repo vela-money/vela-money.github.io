@@ -93,7 +93,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="style.css?v=5.8.14">
+    <link rel="stylesheet" href="style.css?v=5.8.15">
 </head>
 <body data-view="dashboard">
     <!-- On a phone's browser: Vela is an app, so it shows the Android app first (Google Play soon), with the browser as a choice. -->
@@ -1019,6 +1019,14 @@
                                     <input type="text" id="tx-game" class="input" placeholder="Search games or type any name" maxlength="60" autocomplete="off" enterkeyhint="done">
                                 </div>
                                 <div class="brand-suggest game-list" id="tx-game-list" role="group" aria-label="Games"></div>
+                                <div class="qty-row">
+                                    <div class="qty-text"><label class="field-label" for="tx-qty">How many?</label><span class="field-hint" id="tx-qty-hint" aria-live="polite"></span></div>
+                                    <div class="qty-pick">
+                                        <button type="button" class="qty-btn" id="tx-qty-less" aria-label="One less"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+                                        <input type="text" id="tx-qty" class="qty-num" inputmode="numeric" maxlength="3" value="1" autocomplete="off" enterkeyhint="done">
+                                        <button type="button" class="qty-btn" id="tx-qty-more" aria-label="One more"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </fieldset>
@@ -2668,7 +2676,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-    <script src="app.js?v=5.8.14"></script>
+    <script src="app.js?v=5.8.15"></script>
     <script>if (window.velaStart) window.velaStart();</script>
     <i id="vela-drawn" hidden></i>
     <script>

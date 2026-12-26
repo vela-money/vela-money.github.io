@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.14';
+const APP_VERSION = '5.8.15';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -798,6 +798,7 @@ const reestimateFx = (acc) => {
 };
 const fxNote = (t) => (t.fx ? `${formatCurrency(t.fx.amount, t.fx.currency)}${t.fx.estimated ? ' · estimated charge' : ''}` : '');
 // The day an account's balance was typed in (when it was added, or when its balance was last corrected).
+const cleanQty = (v) => Math.min(999, Math.max(1, Math.floor(Number(v)) || 1));
 const cleanTime = (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
 const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 // When an entry happened in the day: its own time, or the time on the bank SMS.
@@ -908,6 +909,7 @@ const normalizeTx = (t, forcedType) => {
         ...(type === 'expense' && t.feeEstimated === true ? { feeEstimated: true } : {}),
         ...(type === 'expense' && typeof t.sub === 'string' && t.sub.trim() ? { sub: t.sub.trim().slice(0, 30) } : {}),
         ...(type === 'expense' && typeof t.game === 'string' && t.game.trim() ? { game: t.game.trim().slice(0, 60) } : {}),
+        ...(type === 'expense' && t.sub === 'Games' && cleanQty(t.qty) > 1 ? { qty: cleanQty(t.qty) } : {}), // how many were bought; the amount is for all of them
         ...(type === 'expense' && t.onCredit === true ? { onCredit: true } : {}),
         ...(type !== 'transfer' && t.once === true && !t.recurringId ? { once: true } : {}), // fixed, but only this one time
         ...(type === 'income' && typeof t.inBudget === 'boolean' ? { inBudget: t.inBudget } : {}),
@@ -4587,7 +4589,7 @@ const txRow = (t, { showDate = true, withAccount = viewId() === 'all' && state.a
     const signed = `${t.fx && t.fx.estimated ? '≈ ' : ''}${formatSigned(t.type === 'income' ? value : -value, dcur())}`;
     const orig = t.fx ? `<span class="tx-orig-inline">${escapeHtml(fxNote(t))}</span>` : t.currency !== dcur() ? `<span class="tx-orig-inline">${escapeHtml(formatCurrency(t.amount, t.currency))}</span>` : '';
     const sec = t.sectionId ? secById(t.sectionId) : null;
-    const label = `${accName ? `${t.type === 'income' ? 'Into' : 'From'} ${accName} · ` : ''}${showDate ? cat.name : (t.note || cat.name)}${t.game ? ` · ${t.game}` : t.sub && showDate ? ` · ${t.sub}` : ''}${t.onCredit ? ' · on credit' : ''}${sec ? ` · ${sec.name}` : ''}${(() => { const b = t.recurringId && state.recurring.find((x) => x.id === t.recurringId); return b && b.ref ? ` · ${refLabel(b.ref)}` : t.billRef ? ` · ${refLabel(t.billRef)}` : ''; })()}${t.beforeBalance ? ' · before balance date' : ''}`;
+    const label = `${accName ? `${t.type === 'income' ? 'Into' : 'From'} ${accName} · ` : ''}${showDate ? cat.name : (t.note || cat.name)}${t.game ? ` · ${t.game}` : t.sub && (showDate || t.qty > 1) ? ` · ${t.sub}` : ''}${t.qty > 1 ? ` × ${t.qty}` : ''}${t.onCredit ? ' · on credit' : ''}${sec ? ` · ${sec.name}` : ''}${(() => { const b = t.recurringId && state.recurring.find((x) => x.id === t.recurringId); return b && b.ref ? ` · ${refLabel(b.ref)}` : t.billRef ? ` · ${refLabel(t.billRef)}` : ''; })()}${t.beforeBalance ? ' · before balance date' : ''}`;
     const st = t.pending ? payStatus(t.date) : null;
     const waitingStrip = t.pending ? `<div class="tx-confirm" data-status="${st}"><span>${st === 'overdue' ? `${t.type === 'income' ? 'Expected' : 'Was due'} ${escapeHtml(shortDate(t.date))}` : st === 'due' ? (t.type === 'income' ? 'Expected today' : 'Due today') : `Due ${escapeHtml(shortDate(t.date))}`}</span><button type="button" class="btn btn-xs ${t.type === 'income' ? 'btn-income' : 'btn-primary'}" data-pay="tx:${escapeHtml(t.id)}">${icon('i-check', 'ic ic-sm')} ${t.type === 'income' ? 'Mark as received' : 'Mark as paid'}</button></div>` : '';
     return `<li class="${t.pending ? 'tx-li-pending' : ''}"><button type="button" class="tx" data-edit-tx="${escapeHtml(t.id)}" data-upcoming="${isUpcoming(t)}">
@@ -9412,7 +9414,7 @@ const openAddTx = (type = 'expense', opts = {}) => {
     txCatTouched = false;
     txKind = 'variable';
     txKindTouched = false;
-    txSub = null; txSubTouched = false; txCredit = false; txGame = '';
+    txSub = null; txSubTouched = false; txCredit = false; txGame = ''; txQty = 1;
     setSwitch($('tx-repeat'), true);
     $('tx-id').value = '';
     $('btn-delete-tx').hidden = true;
@@ -9509,7 +9511,7 @@ const openEditTx = (id) => {
     txHistory = historyStats();
     resetTxSession();
     txCatTouched = true;
-    txSub = t.sub || null; txSubTouched = true; txCredit = t.onCredit === true; txGame = t.game || '';
+    txSub = t.sub || null; txSubTouched = true; txCredit = t.onCredit === true; txGame = t.game || ''; txQty = cleanQty(t.qty);
     txKind = t.fixed ? 'fixed' : 'variable';
     setSwitch($('tx-repeat'), !!t.fixed && !!t.bank && !t.once); // a bank payment marked Fixed that Plan doesn't know yet
     txKindTouched = true;
@@ -10232,11 +10234,25 @@ const gameChoices = (q, plain = false) => {
     return [...new Set(mine.concat(GAMES.filter((g) => g[2]).slice(0, 18).map((g) => g[1])))].slice(0, 18);
 };
 let txGame = '';
+// How many of the game were bought (2 copies, 5 top-ups). The amount stays the total; Vela shows the price of one.
+let txQty = 1;
+const renderTxQty = () => {
+    const input = $('tx-qty');
+    if (!input) return;
+    if (document.activeElement !== input) input.value = txQty;
+    $('tx-qty-less').disabled = txQty <= 1;
+    $('tx-qty-more').disabled = txQty >= 999;
+    const amount = toNumber($('tx-amount').value, 0);
+    $('tx-qty-hint').textContent = txQty > 1 && amount > 0
+        ? `${formatCurrency(round2(amount / txQty), normCur($('tx-currency').value))} each`
+        : 'The amount is for all of them.';
+};
 const renderTxGame = () => {
     const row = $('tx-game-row');
     if (!row) return;
     row.hidden = !(txType === 'expense' && txSub === 'Games');
     if (row.hidden) return;
+    renderTxQty();
     if (!GAMES_MORE) loadMoreGames();
     const input = $('tx-game');
     if (document.activeElement !== input) input.value = txGame;
@@ -10273,6 +10289,7 @@ const applyTxMarks = (record) => {
     if (list && txSub && list.includes(txSub)) record.sub = txSub; else delete record.sub;
     const game = String(txGame || '').trim().slice(0, 60);
     if (record.sub === 'Games' && game) record.game = (gameOf(game) || [0, game])[1]; else delete record.game;
+    if (record.sub === 'Games' && txQty > 1) record.qty = txQty; else delete record.qty;
     if (record.type === 'expense' && txCredit) record.onCredit = true; else delete record.onCredit;
 };
 const BRAND_KINDS = [
@@ -15463,6 +15480,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.15', art: 'plan', tint: '#8b3dff', tint2: '#2b7bff', title: 'How many did you buy?', text: 'Two copies of a game, or five top-ups? Set How many on a game and Vela shows × 2 and the price of one.' },
     { v: '5.8.12', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ff2a5f', tint2: '#ff8a3d', title: 'Your story, now in liquid', text: 'Every page moves like water. Amounts show also when your balance is hidden; tap the eye in the story to hide them.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
     { v: '5.8.10', android: true, art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Updates come to you', text: 'Vela asks Google Play for your newest version and updates right here.' },
     { v: '5.8.9', art: 'plan', tint: '#22c55e', tint2: '#2b7bff', title: 'Mark it Fixed later', text: 'Forgot? Open an old payment and tap Fixed. It joins Plan › Fixed with its next date.', go: ['Open Plan', () => { planTab = 'bills'; switchTab('plan'); }] },
@@ -17943,7 +17961,7 @@ const initEvents = () => {
         renderTxSuggest();
         updatePriceHint();
     });
-    $('tx-currency').addEventListener('change', () => { renderTxSuggest(); updatePriceHint(); updateChargedRow(); });
+    $('tx-currency').addEventListener('change', () => { renderTxSuggest(); updatePriceHint(); updateChargedRow(); renderTxQty(); });
     $('tx-charged').addEventListener('input', () => { txChargedTouched = true; updateChargedRow(); });
     $('tx-desc').addEventListener('input', (e) => { if (e.isTrusted) $('tx-desc').dataset.typing = '1'; onTxDescInput(); });
     $('account-name').addEventListener('input', () => { updateAccountNameLogo(); accountFeeHint(state.accounts.find((x) => x.id === $('account-id').value)); });
@@ -18051,12 +18069,17 @@ const initEvents = () => {
     $('tx-repeat').addEventListener('click', (e) => setSwitch(e.currentTarget, !isOn(e.currentTarget)));
     $('budget-category').addEventListener('change', syncBudgetModeUi);
     $('tx-date').addEventListener('change', updateDateHint);
-    $('tx-amount').addEventListener('input', () => { updatePriceHint(); updateChargedRow(); });
+    $('tx-amount').addEventListener('input', () => { updatePriceHint(); updateChargedRow(); renderTxQty(); });
     $('tx-category-picker').addEventListener('change', () => { txCatTouched = true; syncTxSectionToCategory(); renderTxSub(); });
     $('tx-sub-pick').addEventListener('click', (e) => { const b = e.target.closest('[data-tx-sub]'); if (!b) return; txSub = txSub === b.dataset.txSub ? null : b.dataset.txSub; txSubTouched = true; renderTxSub(); haptic(); });
     $('tx-credit').addEventListener('click', () => { txCredit = !txCredit; updateCreditRow(); haptic(); });
     $('tx-game').addEventListener('input', (e) => { txGame = e.target.value.trim(); renderTxGame(); });
     $('tx-game').addEventListener('focus', renderTxGame);
+    $('tx-qty').addEventListener('input', (e) => { txQty = cleanQty(e.target.value); renderTxQty(); });
+    $('tx-qty').addEventListener('focus', (e) => e.target.select());
+    $('tx-qty').addEventListener('blur', () => { $('tx-qty').value = txQty; });
+    $('tx-qty-less').addEventListener('click', () => { txQty = cleanQty(txQty - 1); $('tx-qty').value = txQty; renderTxQty(); haptic(); });
+    $('tx-qty-more').addEventListener('click', () => { txQty = cleanQty(txQty + 1); $('tx-qty').value = txQty; renderTxQty(); haptic(); });
     $('tx-game').addEventListener('blur', () => setTimeout(renderTxGame, 200));
     $('tx-game-list').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-game-pick]')) e.preventDefault(); });
     $('tx-game-list').addEventListener('click', (e) => {

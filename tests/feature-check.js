@@ -5348,6 +5348,36 @@ export async function run() {
             || `row ${rowShown}, chip ${!!chip}, saved ${!!t}, icon ${html.includes('game-eldenring')}, typed ${picked}`;
     });
 
+    await T('A game entry keeps how many were bought (x 3), shows the price of one, and the amount stays the total', async () => {
+        const keep = JSON.stringify(s().transactions);
+        const $ = (id) => document.getElementById(id);
+        g('openAddTx')('expense');
+        await wait(500);
+        $('tx-desc').value = 'Steam'; $('tx-desc').dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(200);
+        $('tx-amount').value = '3000'; $('tx-amount').dispatchEvent(new Event('input', { bubbles: true }));
+        $('tx-game').value = 'Elden Ring'; $('tx-game').dispatchEvent(new Event('input', { bubbles: true }));
+        $('tx-qty-more').click(); $('tx-qty-more').click();
+        const hint = $('tx-qty-hint').textContent;
+        $('tx-form').requestSubmit();
+        await wait(600);
+        const t = s().transactions.find((x) => x.game === 'Elden Ring' && x.qty === 3);
+        const row = t ? g('txRow')(t) : '';
+        const again = t ? g('normalizeState')(JSON.parse(JSON.stringify(s()))).transactions.find((x) => x.id === t.id) : null;
+        if (t) { g('openEditTx')(t.id); await wait(500); }
+        const shown = $('tx-qty').value;
+        $('tx-qty').value = '1'; $('tx-qty').dispatchEvent(new Event('input', { bubbles: true }));
+        $('tx-form').requestSubmit();
+        await wait(600);
+        const one = t && s().transactions.find((x) => x.id === t.id);
+        g('openAddTx')('expense'); await wait(400);
+        const fresh = $('tx-qty').value;
+        g('closeSheet')('modal-tx'); await wait(300);
+        s().transactions = JSON.parse(keep); g('saveState')();
+        const out = { hint, amount: t && t.amount, row: /Elden Ring × 3/.test(row), again: again && again.qty, shown, one: one && one.qty, fresh };
+        return (/1,000(\.00)? each/.test(hint) && out.amount === 3000 && out.row && out.again === 3 && shown === '3' && one && one.qty === undefined && fresh === '1') || JSON.stringify(out);
+    });
+
     await T('Big game list: Batman: Arkham City, Watch Dogs, ICARUS and GTA (short name) are found with icons', async () => {
         await g('loadMoreGames')();
         const pick = (q) => g('gameChoices')(q);
