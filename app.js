@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.11';
+const APP_VERSION = '5.8.12';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15348,6 +15348,9 @@ const artCount = (el, from, to, ms, alive) => new Promise((end) => {
     requestAnimationFrame(step);
 });
 // Each picture: its html, and what moves in it (alive() is false once the slide is left).
+// Liquid in a glass: k is how full (0 to 1). It rises, sloshes and settles; only transforms move, so it stays smooth.
+const LIQUID_WAVE = '<svg viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10C33 -3 67 -3 100 10S167 23 200 10 267 -3 300 10 367 23 400 10V20H0z"/></svg>';
+const liquid = (k) => `<s class="lq" style="--k:${k.toFixed(3)}"><s class="lq-in">${LIQUID_WAVE}${LIQUID_WAVE}</s></s>`;
 const STORY_ART = {
     hello: {
         html: () => `<div class="art-hello"><i></i><i></i><i></i>${Array.from({ length: 14 }, (_, i) => `<s style="--a:${Math.round(i * 25.7)}deg;--d:${(i % 5) * 0.22}s;--r:${[118, 150, 134][i % 3]}px"></s>`).join('')}<span><svg aria-hidden="true"><use href="#logo-sail"/></svg></span></div>`
@@ -15428,9 +15431,10 @@ const STORY_ART = {
     lock: {
         html: () => `<div class="art-lock"><div class="art-pin" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span>${icon('i-lock')}</span><b>Only you</b></div>`
     },
-    wrapHello: { html: (w) => `<div class="art-wrap"><i></i><i></i><i></i><b>${escapeHtml(w.name.slice(0, 3))}</b><span>${w.y}</span></div>` },
+    // the drop fills as the month goes by
+    wrapHello: { html: (w) => `<div class="art-wrap"><i></i><i></i><i></i><u>${liquid(Math.min(0.86, w.last / daysInMonth(w.y, w.m)))}</u><b>${escapeHtml(w.name.slice(0, 3))}</b><span>${w.y}</span></div>` },
     wrapSpent: {
-        html: (w) => `<div class="art-spent"><b>${escapeHtml(wrapMoney(w.spent))}</b>${w.prev > 0 ? `<div><p><i style="--k:${Math.max(0.06, w.prev / Math.max(w.prev, w.spent)).toFixed(3)}"></i>Before</p><p class="is-now"><i style="--k:${Math.max(0.06, w.spent / Math.max(w.prev, w.spent)).toFixed(3)}"></i>${escapeHtml(w.name.slice(0, 3))}</p></div>` : ''}</div>`,
+        html: (w) => `<div class="art-spent"><b>${escapeHtml(wrapMoney(w.spent))}</b>${w.prev > 0 ? `<div><p><i>${liquid(Math.max(0.05, (w.prev / Math.max(w.prev, w.spent)) * 0.92))}</i>Before</p><p class="is-now"><i>${liquid(Math.max(0.05, (w.spent / Math.max(w.prev, w.spent)) * 0.92))}</i>${escapeHtml(w.name.slice(0, 3))}</p></div>` : ''}</div>`,
         run: async (box, alive, w) => {
             const el = box.querySelector('b');
             if (storyHidden || calmMotion()) return;
@@ -15439,12 +15443,12 @@ const STORY_ART = {
         }
     },
     wrapCats: { html: (w) => `<div class="art-cats">${w.cats.map(([c, v], i) => `<p style="--w:${Math.max(14, Math.round((v / w.cats[0][1]) * 100))}%;--d:${0.15 + i * 0.2}s">${catBadge(c, 'expense')}<span><b>${escapeHtml(catById(c).name)}</b><i></i></span><em>${escapeHtml(wrapMoney(v))}</em></p>`).join('')}</div>` },
-    wrapShop: { html: (w) => `<div class="art-shop"><i></i><i></i><span>${entryBadge(w.shop.name, w.shop.cat, 'expense')}</span><b>\u00d7${w.shop.n}</b></div>` },
+    wrapShop: { html: (w) => `<div class="art-shop"><i></i><i></i><u></u><u></u><u></u><span>${entryBadge(w.shop.name, w.shop.cat, 'expense')}</span><b>\u00d7${w.shop.n}</b></div>` },
     wrapDays: { html: (w) => { const most = Math.max(1, ...Object.values(w.days)), lead = new Date(w.y, w.m, 1).getDay(); return `<div class="art-days">${'<i class="is-off"></i>'.repeat(lead)}${Array.from({ length: daysInMonth(w.y, w.m) }, (_, i) => { const d = i + 1, v = w.days[d] || 0; return `<i class="${d > w.last ? 'is-later' : v ? (v / most < 0.35 ? 'is-dim' : '') : 'is-quiet'}${w.top.d === d ? ' is-top' : ''}" style="--o:${v ? Math.max(0.25, Math.min(1, v / most + 0.15)).toFixed(2) : 1};--d:${(i * 0.025).toFixed(2)}s">${d}</i>`; }).join('')}</div>`; } },
-    // Kept: a white ring of the income that stayed. Over: a red ring of how much more was spent than came in.
+    // Kept: a glass ball filled with the income that stayed. Over: red, how much more was spent than came in.
     wrapKept: { html: (w) => {
         const over = w.income > 0 && w.net < 0, pct = Math.abs(w.rate), fill = w.income > 0 ? Math.min(100, pct) : 0;
-        return `<div class="art-plan${over ? ' is-over' : ''}"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/>${fill ? `<circle cx="100" cy="100" r="82" class="art-ring" pathLength="100" style="stroke-dasharray:${fill} 100"/>` : ''}</svg><span><b>${w.income > 0 ? `${pct}%` : '\u2013'}</b><small>${over ? 'over' : 'kept'}</small></span></div>`;
+        return `<div class="art-plan${over ? ' is-over' : ''}"><u class="art-ball" data-fill="${fill}">${fill ? liquid(fill / 100) : ''}</u><span><b>${w.income > 0 ? `${pct}%` : '\u2013'}</b><small>${over ? 'over' : 'kept'}</small></span></div>`;
     } },
     member: { html: () => `<div class="art-member">${Array.from({ length: 12 }, (_, i) => `<s style="--a:${i * 30}deg;--d:${(i % 4) * 0.3}s"></s>`).join('')}${memberCard()}</div>` },
     report: { html: () => `<div class="art-page"><i></i><i></i><div>${[46, 82, 60, 95, 70].map((h, i) => `<b style="--h:${h}%;--d:${0.2 + i * 0.12}s"></b>`).join('')}</div><i></i><i></i><i></i><span>PDF</span></div>` },
@@ -15459,7 +15463,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
-    { v: '5.8.11', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ff2a5f', tint2: '#ff8a3d', title: 'Your story shows its numbers', text: 'Amounts show in the month story now, also when your balance is hidden. Tap the eye in the story to hide them.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
+    { v: '5.8.12', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ff2a5f', tint2: '#ff8a3d', title: 'Your story, now in liquid', text: 'Every page moves like water. Amounts show also when your balance is hidden; tap the eye in the story to hide them.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
     { v: '5.8.10', android: true, art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Updates come to you', text: 'Vela asks Google Play for your newest version and updates right here.' },
     { v: '5.8.9', art: 'plan', tint: '#22c55e', tint2: '#2b7bff', title: 'Mark it Fixed later', text: 'Forgot? Open an old payment and tap Fixed. It joins Plan › Fixed with its next date.', go: ['Open Plan', () => { planTab = 'bills'; switchTab('plan'); }] },
     { v: '5.8.9', art: 'chat', tint: '#8b3dff', tint2: '#22c55e', title: 'Same amount? Vela asks', text: 'When two people send you the same amount, you pick who it is from.' },

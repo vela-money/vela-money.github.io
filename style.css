@@ -8446,8 +8446,10 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 .art-plan > svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .art-plan circle { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 17; }
 .art-plan .art-ring { stroke: #fff; stroke-linecap: round; stroke-dasharray: 72 100; animation: artFill 1.7s cubic-bezier(0.3, 0, 0.2, 1) both; filter: drop-shadow(0 0 10px var(--t2)); }
-.art-plan.is-over .art-ring { stroke: #ff5c7f; }
 @keyframes artFill { from { stroke-dasharray: 0 100; } }
+.art-ball { position: absolute; inset: 4%; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.32), inset 18px 14px 34px -20px rgba(255, 255, 255, 0.8); --lq: #1fbf8a; --lq2: #07684b; }
+.art-plan.is-over .art-ball { --lq: #f0416a; --lq2: #8c1038; }
+.art-plan > .art-ball + span { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); }
 .art-plan > span { position: absolute; display: grid; justify-items: center; }
 .art-plan > span b { font-family: var(--font-display); font-size: 2.9rem; line-height: 1; }
 .art-plan > span small { font-size: 0.95rem; opacity: 0.85; }
@@ -8639,6 +8641,8 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 @media (min-width: 900px) { .specials { grid-template-columns: 1fr 1fr; } .sp-story { display: flex; align-items: flex-end; min-height: 250px; } .sp-story h2 { font-size: 2.1rem; } }
 .art-wrap { position: relative; display: grid; place-items: center; align-content: center; width: min(70vw, 36vh, 300px); aspect-ratio: 1; }
 .art-wrap > b { font-family: var(--font-display); font-size: min(27vw, 14vh, 116px); line-height: 0.95; letter-spacing: -0.06em; animation: artPop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.art-wrap > u { position: absolute; inset: 9%; border-radius: 50%; overflow: hidden; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28), inset 16px 12px 30px -18px rgba(255, 255, 255, 0.7); --lq: #c04bff; --lq2: #ff2a5f; }
+.art-wrap > b, .art-wrap > span { position: relative; text-shadow: 0 2px 14px rgba(20, 0, 40, 0.5); }
 .art-wrap > span { font-size: 1.2rem; font-weight: 700; opacity: 0.85; }
 .art-wrap > i { position: absolute; inset: 0; border-radius: 42% 58% 55% 45% / 50% 42% 58% 50%; border: 3px solid #ffd23f; animation: wrapSpin 13s linear infinite; }
 .art-wrap > i:nth-of-type(2) { inset: 7%; border-color: #7dd3fc; animation-duration: 9s; animation-direction: reverse; }
@@ -8648,22 +8652,39 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 .art-spent > b { font-family: var(--font-display); font-size: clamp(2.3rem, 12vw, 4rem); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .art-spent > div { display: flex; gap: 26px; height: min(24vh, 180px); }
 .art-spent p { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; margin: 0; height: 100%; font-weight: 700; font-size: 0.95rem; line-height: 1.4; }
-.art-spent p i { display: block; flex: none; width: 66px; height: calc((100% - 1.4em - 8px) * var(--k)); border-radius: 18px 18px 8px 8px; background: rgba(255, 255, 255, 0.28); transform-origin: 50% 100%; animation: pageBar 1.2s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.art-spent .is-now i { background: #fff; }
+.art-spent p i { position: relative; display: block; flex: none; width: 74px; height: calc(100% - 1.4em - 8px); border-radius: 26px; overflow: hidden; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3), inset 10px 0 14px -10px rgba(255, 255, 255, 0.5); --lq: #8f86b8; --lq2: #575078; }
+.art-spent .is-now i { --lq: #ff9a5c; --lq2: #ff2a5f; --lq-d: 0.25s; }
+/* Liquid (liquid() in app.js) */
+.lq { position: absolute; inset: 0; text-decoration: none; transform: translateY(calc((1 - var(--k)) * 100%)); animation: lqRise 2.2s var(--lq-d, 0.1s) cubic-bezier(0.3, 0, 0.3, 1) both; }
+.lq-in { position: absolute; left: -15%; width: 130%; top: 0; bottom: -30%; background: linear-gradient(var(--lq), var(--lq2) 80%); transform-origin: 50% 0; animation: lqSlosh 3.2s var(--lq-d, 0.1s) ease-out both; }
+.lq-in svg { position: absolute; left: 0; bottom: calc(100% - 1px); width: 200%; height: 12px; fill: var(--lq); animation: lqWave 2.6s linear infinite; }
+.lq-in svg + svg { height: 18px; opacity: 0.45; animation-duration: 4.3s; animation-direction: reverse; }
+@keyframes lqRise { from { transform: translateY(115%); } 62% { transform: translateY(calc((1 - var(--k)) * 100% - 5%)); } 82% { transform: translateY(calc((1 - var(--k)) * 100% + 2%)); } }
+@keyframes lqSlosh { 0% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 48% { transform: rotate(7deg); } 68% { transform: rotate(-4deg); } 85% { transform: rotate(2deg); } 100% { transform: none; } }
+@keyframes lqWave { to { transform: translateX(-50%); } }
 .art-cats { display: grid; gap: 14px; width: min(100%, 380px); }
 .art-cats p { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; margin: 0; padding: 14px 16px; border-radius: 22px; background: rgba(16, 13, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); animation: storyUp 0.6s var(--d) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .art-cats span:not(.cat-badge) { min-width: 0; }
 .art-cats b { display: block; font-size: 1rem; }
-.art-cats p i { display: block; width: var(--w); height: 9px; margin-top: 7px; border-radius: 9px; background: #fff; transform-origin: 0 50%; animation: storyBar 1s calc(var(--d) + 0.25s) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.art-cats p i::after { content: ''; position: absolute; inset: 0 0 0 -120px; background: repeating-linear-gradient(100deg, transparent 0 22px, rgba(255, 255, 255, 0.75) 42px, transparent 62px 120px); animation: lqFlow 2.2s linear infinite; }
+@keyframes lqFlow { to { transform: translateX(120px); } }
+.art-cats p i { position: relative; overflow: hidden; display: block; width: var(--w); height: 12px; margin-top: 7px; border-radius: 9px; background: linear-gradient(90deg, #39a0ff, #2fe0b0); transform-origin: 0 50%; animation: storyBar 1s calc(var(--d) + 0.25s) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .art-cats em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .art-shop { position: relative; display: grid; place-items: center; width: min(62vw, 32vh, 260px); aspect-ratio: 1; }
-.art-shop > span { display: grid; place-items: center; width: 130px; height: 130px; border-radius: 40px; background: #fff; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.7); animation: artPop 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+/* a puddle of two slow blobs, and drops that jump out of it */
+.art-shop > u { position: absolute; inset: 9%; border-radius: 41% 59% 54% 46% / 52% 43% 57% 48%; background: linear-gradient(140deg, #ffb52e, #ec4899); animation: wrapSpin 11s linear infinite; }
+.art-shop > u + u { inset: 13% 5% 5% 13%; border-radius: 57% 43% 45% 55% / 44% 56% 44% 56%; background: linear-gradient(40deg, #ff7a3d, #ffcf4a); opacity: 0.75; animation-duration: 8s; animation-direction: reverse; }
+.art-shop > u + u + u { inset: auto auto 50% 46%; width: 24px; height: 24px; border-radius: 50%; background: #ffcf4a; opacity: 1; animation: lqJump 2.8s ease-in-out infinite; }
+@keyframes lqJump { 0%, 100% { transform: translateY(0) scale(0.6); } 45%, 55% { transform: translate(34px, -150px) scale(1, 1.12); } 88% { transform: translate(58px, -20px) scale(0.8, 1.3); } }
+.art-shop > span { position: relative; display: grid; place-items: center; width: 130px; height: 130px; border-radius: 40px; background: #fff; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.7); animation: artPop 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 .art-shop > span > * { transform: scale(2); }
 .art-shop > b { position: absolute; right: 8%; bottom: 10%; padding: 8px 18px; border-radius: 999px; background: #17122b; font-size: 1.5rem; animation: artPop 0.6s 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) both; }
 .art-shop > i { position: absolute; inset: 12%; border-radius: 50%; border: 2px solid #fff; opacity: 0; animation: artRing 3s ease-out infinite; }
 .art-shop > i + i { animation-delay: 1.5s; }
 .art-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; width: min(100%, 44vh, 360px); }
-.art-days i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 32%; background: rgba(255, 255, 255, var(--o)); color: #17122b; font-style: normal; font-size: 0.8rem; font-weight: 700; animation: artPop 0.4s var(--d) cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.art-days i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 32%; background: rgba(255, 255, 255, var(--o)); color: #17122b; font-style: normal; font-size: 0.8rem; font-weight: 700; animation: lqDrop 0.7s var(--d) ease-out both; }
+/* each day lands like a drop and settles */
+@keyframes lqDrop { 0% { opacity: 0; transform: translateY(-46px) scale(0.5, 1.1); border-radius: 50%; } 45% { opacity: 1; transform: translateY(3px) scale(1.2, 0.72); border-radius: 50%; } 70% { transform: translateY(-3px) scale(0.92, 1.1); } }
 .art-days .is-off { visibility: hidden; }
 .art-days .is-dim { color: #fff; }
 .art-days .is-quiet { background: #22c55e; color: #04220f; }

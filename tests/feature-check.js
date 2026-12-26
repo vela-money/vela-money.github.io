@@ -2121,7 +2121,7 @@ export async function run() {
             if (!keep.was) g('toggleHideAll')();
             s().transactions = [ex('a', 100, d1), ex('b', 200, d1), ex('c', 300, d1), ex('z', 400, lm)]; g('saveState')();
             g('playMonth')(0); await wait(200); g('storyGo')(1); await wait(1900);
-            const big = document.querySelector('.art-spent b').textContent; const [h1, h2] = [...document.querySelectorAll('.art-spent i')].map((i) => i.offsetHeight); const bars = Math.abs(h1 / h2 - 400 / 600) < 0.03; const shows = bars && !dots() && /600/.test(big) && /200/.test($('story').querySelector('.story-text p').textContent);
+            const big = document.querySelector('.art-spent b').textContent; const [h1, h2] = [...document.querySelectorAll('.art-spent .lq')].map((i) => Number(i.style.getPropertyValue('--k'))); const bars = Math.abs(h1 / h2 - 400 / 600) < 0.03; const shows = bars && !dots() && /600/.test(big) && /200/.test($('story').querySelector('.story-text p').textContent);
             eye().click(); await wait(100); const hides = dots() && eye().getAttribute('aria-pressed') === 'true' && $('story').querySelector('.story-bars .is-now') === $('story').querySelectorAll('.story-bars i')[1];
             eye().click(); await wait(100); const back = !dots();
             return (g('hideAll') && shows && hides && back) || JSON.stringify({ big, h1, h2, shows, hides, back });
@@ -2147,7 +2147,7 @@ export async function run() {
             const w = g('wrapData')(lm.getFullYear(), lm.getMonth());
             const same = g('monthStats')(lm.getFullYear(), lm.getMonth()).spent === w.spent; // an entry already in the balance is still spending, as on Insights
             const q = g('smsQueue'); q.push({ id: 'wq', type: 'expense', date: L(5), amount: 5, currency: cur }); const hi = g('wrapSlides')(w)[0], told = /^1 bank payment still waiting/.test(hi.note) && !!hi.go && hi.go[0] === 'Add them'; q.pop(); const quietNote = q.length || !g('wrapSlides')(w)[0].note;
-            const ring = (net, rate, income = 100) => { const d = document.createElement('div'); d.innerHTML = g('STORY_ART').wrapKept.html({ net, rate, income }); const r = d.querySelector('.art-ring'); return `${r ? parseFloat(r.style.strokeDasharray) : 0} ${d.textContent}`; };
+            const ring = (net, rate, income = 100) => { const d = document.createElement('div'); d.innerHTML = g('STORY_ART').wrapKept.html({ net, rate, income }); const r = d.querySelector('.art-ball'); return `${r.querySelector('.lq') ? r.dataset.fill : 0} ${d.textContent}`; };
             const rings = ring(-43, -43) === '43 43%over' && ring(50, 50) === '50 50%kept' && ring(-250, -250) === '100 250%over' && /^0 /.test(ring(-5, 0, 0));
             const numbers = rings && same && told && quietNote && w.spent === 650 && w.income === 1300 && w.prev === 400 && w.shop.n === 3 && w.shop.sum === 600 && w.top.d === 3 && w.top.v === 300 && w.cats[0][0] === 'Food' && w.quiet === g('daysInMonth')(lm.getFullYear(), lm.getMonth()) - 3;
             s().config.premiumDemo = null; const free = g('wrapSlides')(w); const two = free.length === 3 && /Premium/.test(free[2].title);
