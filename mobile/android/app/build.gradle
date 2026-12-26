@@ -7,8 +7,8 @@ android {
         applicationId "app.velamoney" // what Google Play and phones call the app; the namespace above is only the code's folder name
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 299
-        versionName "5.8.14"
+        versionCode 300
+        versionName "5.8.15"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
