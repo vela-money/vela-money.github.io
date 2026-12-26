@@ -8647,8 +8647,8 @@ html.is-still .tx-list > li, html.is-still .bubble { animation: none; }
 .art-spent { display: grid; justify-items: center; gap: 26px; width: 100%; }
 .art-spent > b { font-family: var(--font-display); font-size: clamp(2.3rem, 12vw, 4rem); letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .art-spent > div { display: flex; gap: 26px; height: min(24vh, 180px); }
-.art-spent p { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; margin: 0; height: 100%; font-weight: 700; font-size: 0.95rem; }
-.art-spent p i { display: block; width: 66px; height: var(--h); border-radius: 18px 18px 8px 8px; background: rgba(255, 255, 255, 0.28); transform-origin: 50% 100%; animation: pageBar 1.2s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.art-spent p { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; margin: 0; height: 100%; font-weight: 700; font-size: 0.95rem; line-height: 1.4; }
+.art-spent p i { display: block; flex: none; width: 66px; height: calc((100% - 1.4em - 8px) * var(--k)); border-radius: 18px 18px 8px 8px; background: rgba(255, 255, 255, 0.28); transform-origin: 50% 100%; animation: pageBar 1.2s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .art-spent .is-now i { background: #fff; }
 .art-cats { display: grid; gap: 14px; width: min(100%, 380px); }
 .art-cats p { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; margin: 0; padding: 14px 16px; border-radius: 22px; background: rgba(16, 13, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); animation: storyUp 0.6s var(--d) cubic-bezier(0.2, 0.8, 0.2, 1) both; }

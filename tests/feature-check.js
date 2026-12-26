@@ -2110,6 +2110,29 @@ export async function run() {
         return out;
     });
 
+    await T('The month story shows its amounts when the balance on Home is hidden, and its own eye hides them', async () => {
+        const st = s(); const cur = g('dcur')(); const now = new Date(); const d1 = iso(new Date(now.getFullYear(), now.getMonth(), 1)); const lm = iso(new Date(now.getFullYear(), now.getMonth() - 1, 5));
+        const keep = { tx: st.transactions, was: g('hideAll'), key: localStorage.getItem('VELA_HIDE_STORY') };
+        const ex = (id, amount, date) => ({ id, type: 'expense', desc: id, amount, currency: cur, category: 'Food', date, note: '', createdAt: 1, recurringId: null, accountId: null, receipt: null });
+        const dots = () => /\u2022/.test(document.querySelector('.story-page').textContent);
+        const eye = () => document.querySelector('[data-story="eye"]');
+        try {
+            if (g('storyHidden')) return 'the story starts hidden';
+            if (!keep.was) g('toggleHideAll')();
+            s().transactions = [ex('a', 100, d1), ex('b', 200, d1), ex('c', 300, d1), ex('z', 400, lm)]; g('saveState')();
+            g('playMonth')(0); await wait(200); g('storyGo')(1); await wait(1900);
+            const big = document.querySelector('.art-spent b').textContent; const [h1, h2] = [...document.querySelectorAll('.art-spent i')].map((i) => i.offsetHeight); const bars = Math.abs(h1 / h2 - 400 / 600) < 0.03; const shows = bars && !dots() && /600/.test(big) && /200/.test($('story').querySelector('.story-text p').textContent);
+            eye().click(); await wait(100); const hides = dots() && eye().getAttribute('aria-pressed') === 'true' && $('story').querySelector('.story-bars .is-now') === $('story').querySelectorAll('.story-bars i')[1];
+            eye().click(); await wait(100); const back = !dots();
+            return (g('hideAll') && shows && hides && back) || JSON.stringify({ big, h1, h2, shows, hides, back });
+        } finally {
+            if ($('story')) { g('closeStory')(); await wait(400); }
+            if (g('hideAll') !== keep.was) g('toggleHideAll')();
+            if (keep.key === null) localStorage.removeItem('VELA_HIDE_STORY');
+            s().transactions = keep.tx; g('saveState')();
+        }
+    });
+
     await T('Premium specials: the month story has the right numbers, a free account gets two pages and the lock; the forecast adds up and free accounts never get its numbers', async () => {
         const st = s(); const cur = g('dcur')(); const now = new Date(); const y = now.getFullYear(); const m = now.getMonth();
         const keep = { demo: st.config.premiumDemo, tx: st.transactions, rec: st.recurring, acc: st.accounts, sav: st.savings, view: g('viewId')(), auth: $('auth-overlay-container').classList.contains('active') };

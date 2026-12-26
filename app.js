@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.10';
+const APP_VERSION = '5.8.11';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15430,10 +15430,10 @@ const STORY_ART = {
     },
     wrapHello: { html: (w) => `<div class="art-wrap"><i></i><i></i><i></i><b>${escapeHtml(w.name.slice(0, 3))}</b><span>${w.y}</span></div>` },
     wrapSpent: {
-        html: (w) => `<div class="art-spent"><b>${escapeHtml(wrapMoney(w.spent))}</b>${w.prev > 0 ? `<div><p><i style="--h:${Math.max(6, Math.round((w.prev / Math.max(w.prev, w.spent)) * 100))}%"></i>Before</p><p class="is-now"><i style="--h:${Math.max(6, Math.round((w.spent / Math.max(w.prev, w.spent)) * 100))}%"></i>${escapeHtml(w.name.slice(0, 3))}</p></div>` : ''}</div>`,
+        html: (w) => `<div class="art-spent"><b>${escapeHtml(wrapMoney(w.spent))}</b>${w.prev > 0 ? `<div><p><i style="--k:${Math.max(0.06, w.prev / Math.max(w.prev, w.spent)).toFixed(3)}"></i>Before</p><p class="is-now"><i style="--k:${Math.max(0.06, w.spent / Math.max(w.prev, w.spent)).toFixed(3)}"></i>${escapeHtml(w.name.slice(0, 3))}</p></div>` : ''}</div>`,
         run: async (box, alive, w) => {
             const el = box.querySelector('b');
-            if (hideAll || calmMotion()) return;
+            if (storyHidden || calmMotion()) return;
             const t0 = performance.now();
             while (alive()) { const k = Math.min(1, (performance.now() - t0) / 1500); el.textContent = wrapMoney(w.spent * evenly(k)); if (k >= 1) return; await nap(30); }
         }
@@ -15459,6 +15459,7 @@ const STORY_ART = {
 const num3 = (v) => String(v).split('.').reduce((a, n) => a * 1000 + (Number(n) || 0), 0);
 // Newest first. v: the version it came with; free: only for free accounts; android: only in the Android app.
 const NEWS = () => [
+    { v: '5.8.11', art: 'wrapHello', data: wrapData(new Date().getFullYear(), new Date().getMonth()), tint: '#ff2a5f', tint2: '#ff8a3d', title: 'Your story shows its numbers', text: 'Amounts show in the month story now, also when your balance is hidden. Tap the eye in the story to hide them.', go: ['Play it', () => { switchTab('analytics'); playMonth(0); }] },
     { v: '5.8.10', android: true, art: 'update', tint: '#2b7bff', tint2: '#8b3dff', title: 'Updates come to you', text: 'Vela asks Google Play for your newest version and updates right here.' },
     { v: '5.8.9', art: 'plan', tint: '#22c55e', tint2: '#2b7bff', title: 'Mark it Fixed later', text: 'Forgot? Open an old payment and tap Fixed. It joins Plan › Fixed with its next date.', go: ['Open Plan', () => { planTab = 'bills'; switchTab('plan'); }] },
     { v: '5.8.9', art: 'chat', tint: '#8b3dff', tint2: '#22c55e', title: 'Same amount? Vela asks', text: 'When two people send you the same amount, you pick who it is from.' },
@@ -15568,7 +15569,9 @@ const storyKey = (e) => {
         b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus();
     }
 };
-const openStory = ({ slides, name, last, done }) => {
+const storyEye = () => `${icon(storyHidden ? 'i-eye-off' : 'i-eye')}`;
+// again: makes the pages once more, for a story with amounts that the eye shows and hides
+const openStory = ({ slides, name, last, done, again }) => {
     if (story || !slides.length) return;
     const el = document.createElement('div');
     el.id = 'story';
@@ -15578,7 +15581,7 @@ const openStory = ({ slides, name, last, done }) => {
     el.setAttribute('aria-labelledby', 'story-title');
     el.style.setProperty('--ms', `${STORY_MS}ms`);
     el.innerHTML = `<div class="story-in"><div class="story-bars" aria-hidden="true">${slides.map(() => '<i><b></b></i>').join('')}</div>
-        <div class="story-top"><svg aria-hidden="true"><use href="#logo-sail"/></svg><b>${escapeHtml(name)}</b><button type="button" data-story="close" aria-label="Close">${icon('i-x')}</button></div>
+        <div class="story-top"><svg aria-hidden="true"><use href="#logo-sail"/></svg><b>${escapeHtml(name)}</b>${again ? `<button type="button" data-story="eye" aria-label="Hide amounts" aria-pressed="${storyHidden}">${storyEye()}</button>` : ''}<button type="button" data-story="close" aria-label="Close">${icon('i-x')}</button></div>
         <div class="story-page"></div><div class="story-foot"></div></div>`;
     document.body.appendChild(el);
     document.body.classList.add('story-open');
@@ -15609,6 +15612,15 @@ const openStory = ({ slides, name, last, done }) => {
         const what = b.dataset.story;
         if (what === 'next') storyGo(story.at + 1);
         else if (what === 'back') storyGo(story.at - 1);
+        else if (what === 'eye') {
+            storyHidden = !storyHidden;
+            try { localStorage.setItem(STORY_HIDE_KEY, storyHidden ? '1' : '0'); } catch (err) { /* storage blocked */ }
+            b.innerHTML = storyEye();
+            b.setAttribute('aria-pressed', String(storyHidden));
+            story.slides = again();
+            el.querySelector('.story-bars .is-now').className = ''; void el.offsetWidth; // the page's time starts again too
+            storyGo(story.at);
+        }
         else if (what === 'go') closeStory(story.slides[story.at].go[1]);
         else closeStory();
     });
@@ -15713,7 +15725,11 @@ const checkUpdate = async (freshStart = false) => {
 /* ---- Premium specials on Insights: the month as a moving story, and what will be left at month end. ----
    Everything is worked out on this device from the person's own entries; nothing is sent anywhere. A free account
    plays the first two pages of the story, and sees that the forecast exists (its numbers are never put on the page). */
-const wrapMoney = (v) => (hideAll ? maskedMoney(dcur()) : formatWhole(v, dcur()));
+// The eye on Home hides balances only; spending stays readable on Insights, so the story shows it too. The story has
+// its own eye for when somebody is looking, remembered on this phone.
+const STORY_HIDE_KEY = 'VELA_HIDE_STORY';
+let storyHidden = (() => { try { return localStorage.getItem(STORY_HIDE_KEY) === '1'; } catch (e) { return false; } })();
+const wrapMoney = (v) => (storyHidden ? maskedMoney(dcur()) : formatWhole(v, dcur()));
 const wrapData = (y, m) => {
     const keep = scopeAll;
     scopeAll = true; // the whole person, not one account
@@ -15759,7 +15775,7 @@ const wrapSlides = (w) => {
 const playMonth = (back = 0) => {
     const now = new Date(), d = new Date(now.getFullYear(), now.getMonth() - back, 1), w = wrapData(d.getFullYear(), d.getMonth());
     if (w.n < 3) { showToast(`Only ${plural(w.n, 'entry', 'entries')} in ${w.name}. The story needs at least 3.`, 'info'); return; }
-    openStory({ slides: wrapSlides(w), name: `${w.name} in Vela`, last: 'Done' });
+    openStory({ slides: wrapSlides(w), again: () => wrapSlides(w), name: `${w.name} in Vela`, last: 'Done' });
 };
 // The first days of a month, with Premium: last month's story opens by itself, once.
 const monthStoryReady = (tries = 0) => {
