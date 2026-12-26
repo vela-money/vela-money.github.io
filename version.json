@@ -3,5 +3,14 @@
   "playV": "5.8.0",
   "testV": "5.8.13",
   "get": "",
-  "new": ["Dark and light change without freezing", "Scroll and tap while the screen changes", "Customize has a new look, inside and out"]
+  "new": [
+    "Dark and light change without freezing",
+    "Scroll and tap while the screen changes",
+    "Customize has a new look, inside and out"
+  ],
+  "testNew": [
+    "The Update ready message comes faster",
+    "The month story shows its amounts when balances are hidden",
+    "Every page of the story moves like liquid"
+  ]
 }

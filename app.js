@@ -8,7 +8,7 @@
 /* =========================================================================
    1. Constants
    ========================================================================= */
-const APP_VERSION = '5.8.13';
+const APP_VERSION = '5.8.14';
 // December: a Santa hat on Vela's logo (the app icon gets one too, see VelaIcon on Android).
 try { if (new Date().getMonth() === 11) document.documentElement.classList.add('is-december'); if (localStorage.getItem('vela-snow') === '0') document.documentElement.classList.add('no-snow'); } catch (e) { /* no document */ }
 const STORAGE_KEY = 'VELA_STATE';
@@ -15635,6 +15635,8 @@ const openStory = ({ slides, name, last, done, again }) => {
    is the newest: v for the app files we hand out, playV for Google Play (empty: not there yet). get: a page of ours with
    the new file (empty: none). Nothing about the person is sent; it is a plain read of one small file, twice a day at most.
    CHANGE version.json WITH EVERY RELEASE. The Google Play edition only ever points to Google Play (Google's rule). ---- */
+// Three short lines of what is new, from version.json
+const updateList = (a) => (Array.isArray(a) ? a : []).filter((x) => typeof x === 'string').slice(0, 3).map((x) => x.slice(0, 80));
 const UPDATE_KEY = 'vela-update';
 const UPDATE_EVERY = 12 * 3600 * 1000;
 let updateReady = null; // { v, to, list } when a newer one is out
@@ -15645,7 +15647,7 @@ const updateFrom = (d, fromPlay) => {
     if (!v || num3(v) <= num3(APP_VERSION)) return null;
     const onPlay = clean(d.playV) === v || fromPlay;
     const page = /^https:\/\/vela-money\.app\//.test(String(d.get || '')) ? String(d.get) : '';
-    return { v, to: onPlay ? PLAY_URL : page, list: (Array.isArray(d.new) ? d.new : []).filter((x) => typeof x === 'string').slice(0, 3).map((x) => x.slice(0, 80)) };
+    return { v, to: onPlay ? PLAY_URL : page, list: updateList(d.new) };
 };
 // Google Play itself knows best: each person's own version (internal testers get one before the others). null: it can't
 // say (not installed from Google Play, or an older Vela), so version.json is used.
@@ -15655,14 +15657,14 @@ const updateForTester = (d) => {
     const clean = (x) => (/^\d+(\.\d+){1,2}$/.test(String(x || '')) ? String(x) : '');
     const testV = clean(d && d.testV), others = Math.max(num3(clean(d && d.v) || 0), num3(clean(d && d.playV) || 0));
     if (!testV || !others || num3(APP_VERSION) <= others || num3(testV) <= num3(APP_VERSION)) return null;
-    return { v: testV, to: PLAY_URL, list: [], play: true };
+    return { v: testV, to: PLAY_URL, list: updateList(d.testNew), play: true };
 };
 const updateFromPlay = async (d) => {
     const plugin = nativePlugin('PlayUpdate');
     if (!plugin) return null;
     try {
         const r = await plugin.check();
-        const known = updateFrom(d, true); // its name and what is new, when the website has them
+        const known = updateForTester(d) || updateFrom(d, true); // its name and what is new, when the website has them
         return { ready: r && r.available ? { v: known ? known.v : '', key: `code${r.code}`, to: PLAY_URL, list: known ? known.list : [], play: true } : updateForTester(d) };
     } catch (e) { return null; }
 };
@@ -15679,8 +15681,8 @@ const showUpdate = () => {
     el.id = 'update-card';
     el.className = 'update-card';
     el.setAttribute('role', 'status');
-    el.innerHTML = `<div class="update-top"><span class="update-pic" aria-hidden="true"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><div><b>Update ready</b><small>${u.v ? `Vela ${escapeHtml(u.v)}` : 'On Google Play'} \u00b7 you have ${escapeHtml(APP_VERSION)}</small></div></div>
-        ${u.list.length ? `<ul>${u.list.map((x) => `<li>${icon('i-check', 'ic ic-sm')}${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
+    el.innerHTML = `<div class="update-top"><span class="update-pic" aria-hidden="true"><i></i><i></i><svg><use href="#logo-sail"/></svg></span><div><b>${u.v ? `Vela ${escapeHtml(u.v)} is ready` : 'Update ready'}</b><small>${u.v ? '' : 'On Google Play \u00b7 '}You have ${escapeHtml(APP_VERSION)}</small></div></div>
+        ${u.list.length ? `<h3>What\u2019s new</h3><ul>${u.list.map((x) => `<li>${icon('i-check', 'ic ic-sm')}${escapeHtml(x)}</li>`).join('')}</ul>` : ''}
         ${u.to ? '' : '<p>Ask the person who gave you Vela for the new app file. Install it over this one: your entries stay.</p>'}
         <div class="update-btns"><button type="button" class="btn btn-secondary" data-update="later">${u.to ? 'Later' : 'OK'}</button>${u.to ? '<button type="button" class="btn btn-primary" data-update="go">Update</button>' : ''}</div>`;
     el.addEventListener('click', (e) => {

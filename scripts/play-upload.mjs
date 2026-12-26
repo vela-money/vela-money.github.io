@@ -5,7 +5,10 @@
 // Note: Vela's Play account sends changes for review automatically, so a release can't be saved unsent from here:
 // without --send it commits with ?changesNotSentForReview only where Play allows it; use --library-only when a form
 // (for example the SMS permission declaration) must be filled in Play Console before review.
-import { readFileSync, statSync } from 'node:fs';
+// node scripts/play-upload.mjs --sync-version   after every release: writes what is really live on Google Play, with its
+// notes, into version.json (internal testing: testV, testNew; closed testing: v, playV, new). The app's update message
+// shows the version and these notes. Commit and push version.json after it.
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
 
 const PKG = 'app.velamoney';
@@ -16,9 +19,10 @@ const track = opt('track', 'alpha');
 const notes = opt('notes', '').split('|').map((s) => s.trim()).filter(Boolean);
 const send = args.includes('--send');
 const code = opt('code', ''); // a bundle already in the library: release it instead of uploading a file
+const syncVersion = args.includes('--sync-version');
 const show = args.includes('--show'); // only print what is on each track
 const libraryOnly = args.includes('--library-only'); // only put the bundle in the app bundle library (no release)
-if (!file && !code && !show) { console.error('Usage: node scripts/play-upload.mjs <file.aab> [--track=alpha] [--notes="a|b"] [--send]'); process.exit(1); }
+if (!file && !code && !show && !syncVersion) { console.error('Usage: node scripts/play-upload.mjs <file.aab> [--track=alpha] [--notes="a|b"] [--send]'); process.exit(1); }
 
 const key = JSON.parse(readFileSync(new URL('../owner/play-service-account.json', import.meta.url), 'utf8'));
 const b64 = (x) => Buffer.from(x).toString('base64url');
@@ -48,6 +52,22 @@ if (show) {
   // Review state of each release (IN_REVIEW, PUBLISHED, NOT_APPROVED, QUEUED...)
   for (const t of ['alpha', 'internal', 'production']) { try { const { releases = [] } = await call('GET', `${API}/tracks/${t}/releases`); releases.forEach((x) => console.log('state', t, x.releaseName, (x.releaseLifecycleState || '').replace('RELEASE_LIFECYCLE_STATE_', ''))); } catch (e) { console.log('state', t, e.message.slice(0, 160)); } }
   await call('DELETE', `${API}/edits/${edit.id}`);
+  process.exit(0);
+}
+if (syncVersion) {
+  const at = new URL('../version.json', import.meta.url), d = JSON.parse(readFileSync(at, 'utf8'));
+  const { tracks = [] } = await call('GET', `${API}/edits/${edit.id}/tracks`);
+  await call('DELETE', `${API}/edits/${edit.id}`);
+  for (const t of ['internal', 'alpha']) {
+    const rel = ((tracks.find((x) => x.track === t) || {}).releases || []).find((x) => x.status === 'completed');
+    const { releases = [] } = await call('GET', `${API}/tracks/${t}/releases`);
+    const live = rel && releases.some((x) => x.releaseName === rel.name && /_PUBLISHED$/.test(x.releaseLifecycleState || ''));
+    if (!live || !/^\d+\.\d+\.\d+$/.test(rel.name)) { console.log(`${t}: ${rel ? rel.name : 'nothing'} is not live yet, left as it was`); continue; }
+    const list = (((rel.releaseNotes || [])[0] || {}).text || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3);
+    if (t === 'internal') Object.assign(d, { testV: rel.name, testNew: list }); else Object.assign(d, { v: rel.name, playV: rel.name, new: list });
+    console.log(`${t}: ${rel.name}`, list);
+  }
+  writeFileSync(at, `${JSON.stringify(d, null, 2)}\n`);
   process.exit(0);
 }
 let up = { versionCode: code };
